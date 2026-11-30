@@ -25,7 +25,7 @@ badge.
 
 See the
 `Transaction Method Status Badge
-<https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/transaction-method-status-badge.html#ref_transaction_method_status_badge>`_
+<https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/transaction-method-status-badge.html#ref_transaction_method_status_badge>`_
 page in the User Guide for the full reference documentation.
 
 In a real SAF solution every step exposes one or more transaction methods

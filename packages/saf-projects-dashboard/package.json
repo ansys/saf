@@ -52,6 +52,9 @@
     "react": "16 - 19",
     "react-dom": "16 - 19"
   },
-  "author": "Dave Rojas <dave.rojas@synopsys.com>",
-  "license": "MIT"
+  "author": "ANSYS, Inc. <pyansys-core@synopsys.com>",
+  "license": "Apache-2.0",
+  "overrides": {
+    "minimatch": "^11.0.1"
+  }
 }

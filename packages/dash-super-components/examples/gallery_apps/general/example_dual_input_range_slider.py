@@ -22,7 +22,7 @@ A minimal Dash app showing how to use the
 :class:`~ansys.solutions.dash_super_components.DualInputRangeSlider` component.
 
 See the `Dual Input Range Slider
-<https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/dual-input-range-slider.html#ref_dual_input_range_slider>`_
+<https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/dual-input-range-slider.html#ref_dual_input_range_slider>`_
 page in the User Guide for the full reference documentation.
 
 .. note::

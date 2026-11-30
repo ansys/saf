@@ -305,7 +305,8 @@
     },
     "mocha": {
       "diff": "^8.0.3",
-      "serialize-javascript": "^7.0.3"
+      "serialize-javascript": "^7.0.3",
+      "minimatch": "^9.0.5"
     }
   }
 }

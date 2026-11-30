@@ -20,7 +20,7 @@
       - changed-files:
           - any-glob-to-any-file: ['**/poetry.lock']
           - any-glob-to-any-file: ['**/uv.lock']
-          - any-glob-to-any-file: ['extension/package-lock.json']
+          - any-glob-to-any-file: ['**/package-lock.json']
 
 'devops':
   - any:

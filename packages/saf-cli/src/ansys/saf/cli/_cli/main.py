@@ -599,6 +599,8 @@ def archive(
     try:
         stored_solution, _ = _resolve_input_solution(solution)
 
+        if extension:
+            extension = extension if extension.startswith(".") else f".{extension}"
         archive_solution(
             solution_root_dir=stored_solution.root_dir,
             archive_name=filename or stored_solution.name,

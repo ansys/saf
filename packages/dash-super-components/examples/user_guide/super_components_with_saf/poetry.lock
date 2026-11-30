@@ -259,31 +259,31 @@ optislang = ["ansys-optislang-core (>=1.4,<2.0)", "click (>=8.1.7,<9.0.0)", "fas
 
 [[package]]
 name = "ansys-saf-product-manager"
-version = "0.5.0"
+version = "0.6.0"
 description = "SAF Product Manager"
 optional = false
-python-versions = "<4.0,>=3.11"
+python-versions = "<4,>=3.11"
 groups = ["desktop"]
 files = [
-    {file = "ansys_saf_product_manager-0.5.0-py3-none-any.whl", hash = "sha256:633755e4276da5c94f947e18fcc49570146713f21809da40bf85e37754e83907"},
-    {file = "ansys_saf_product_manager-0.5.0.tar.gz", hash = "sha256:2dceaf50969a5277da994fcd6323d0246d7a5def8cb7d9f6f3564ca49f641f15"},
+    {file = "ansys_saf_product_manager-0.6.0-py3-none-any.whl", hash = "sha256:447f534ac76f5cb06831441d9e06fa2cb4918adcf3ddd8d95ede7e8d81a53925"},
+    {file = "ansys_saf_product_manager-0.6.0.tar.gz", hash = "sha256:c82d2152488a10f401af34e3c87242a31d7991b39594a5fdf293c562f21e6c81"},
 ]
 
 [package.dependencies]
 ansys-bdm-api = ">=0.5.0,<1.0"
 ansys-bdm-shared-volume = ">=0.4.0,<1.0"
-ansys-saf-glow-engine = ">=2.3.dev0,<3.0"
+ansys-saf-glow-engine = ">=2.3.dev0,<3.0.0"
 ansys-saf-product-configuration = ">=0.25.0,<1.0"
 
 [package.extras]
-aedt = ["aiohttp (>=3.14.2,<4.0.0)", "ansys-tools-visualization-interface", "contourpy (<=1.3.2) ; python_version == \"3.11\"", "contourpy (>=1.3.3) ; python_version >= \"3.12\"", "fast-simplification (>=0.1.7)", "httpx2 (>=2.5.0,<3.0.0)", "ipython (>=7.30.0)", "jupyterlab (>=4.6.2)", "matplotlib (>=3.5.0)", "openpyxl (>=3.1.0)", "osmnx (>=2.0.0)", "pandas (>=1.1.0)", "pyaedt (>=1.0.0,<2.0.0)", "pyvista[io] (>=0.38.0,<0.49)", "requests", "rpds-py (>=0.18.1,<2026) ; python_version >= \"3.11\" and python_version < \"3.13\"", "rpds-py (>=2026.5.1) ; python_version >= \"3.13\"", "rpyc (>=6.0.0)", "scikit-rf (>=0.30.0)", "scipy (<=1.15.3) ; python_version < \"3.11\"", "scipy (>=1.17.1) ; python_version >= \"3.11\"", "tables (<3.11) ; python_version >= \"3.11\" and python_version < \"3.13\"", "tables (>=3.11.1) ; python_version >= \"3.13\"", "typer (>=0.20.0)", "vtk (>=9.0,<9.7)"]
-all = ["aiohttp (>=3.14.2,<4.0.0)", "ansys-fluent-core (>=0.39,<1.0) ; python_version >= \"3.11\" and python_version < \"3.15\"", "ansys-geometry-core (>=0.14.1,<1.0)", "ansys-mapdl-core (>=0.73.0,<1.0) ; python_version >= \"3.11\" and python_version < \"3.15\"", "ansys-mechanical-core (>=0.12,<1.0) ; python_version >= \"3.11\" and python_version < \"3.15\"", "ansys-optislang-core (>=1.4.0,<2.0.0)", "ansys-tools-visualization-interface", "beartype (>=0.22.9,<0.23)", "contourpy (<=1.3.2) ; python_version == \"3.11\"", "contourpy (>=1.3.3) ; python_version >= \"3.12\"", "fast-simplification (>=0.1.7)", "httpx2 (>=2.5.0,<3.0.0)", "ipython (>=7.30.0)", "jupyterlab (>=4.6.2)", "matplotlib (>=3.5.0)", "openpyxl (>=3.1.0)", "osmnx (>=2.0.0)", "pandas (>=1.1.0)", "pyaedt (>=1.0.0,<2.0.0)", "pyansys-tools-report", "pyvista[io] (>=0.38.0,<0.49)", "requests", "rpds-py (>=0.18.1,<2026) ; python_version >= \"3.11\" and python_version < \"3.13\"", "rpds-py (>=2026.5.1) ; python_version >= \"3.13\"", "rpyc (>=6.0.0)", "scikit-rf (>=0.30.0)", "scipy (<=1.15.3) ; python_version < \"3.11\"", "scipy (>=1.17.1) ; python_version >= \"3.11\"", "tables (<3.11) ; python_version >= \"3.11\" and python_version < \"3.13\"", "tables (>=3.11.1) ; python_version >= \"3.13\"", "typer (>=0.20.0)", "vtk (>=9.0,<9.7)"]
-fluent = ["ansys-fluent-core (>=0.39,<1.0) ; python_version >= \"3.11\" and python_version < \"3.15\"", "httpx2 (>=2.5.0,<3.0.0)", "pyansys-tools-report"]
+aedt = ["aiohttp (>=3.14.2,<4.0.0)", "ansys-tools-visualization-interface (>=0.1.0,<1.0)", "contourpy (<=1.3.2) ; python_full_version == \"3.11.*\"", "contourpy (>=1.3.3,<2.0.0) ; python_full_version >= \"3.12.0\"", "fast-simplification (>=0.1.7,<1.0)", "httpx2 (>=2.5.0,<3.0.0)", "ipython (>=7.30.0)", "jupyterlab (>=4.6.2,<5.0.0)", "matplotlib (>=3.5.0,<4.0.0)", "openpyxl (>=3.1.0,<4.0.0)", "osmnx (>=2.0.0,<3.0.0)", "pandas (>=1.1.0)", "pyaedt (>=1.0.0,<2.0.0)", "pyvista[io] (>=0.38.0,<0.49)", "requests (>=2.0.0,<3.0.0)", "rpds-py (>=0.18.1,<2026) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.13.0\"", "rpds-py (>=2026.5.1) ; python_full_version >= \"3.13.0\"", "rpyc (>=6.0.0,<7.0.0)", "scikit-rf (>=0.30.0,<1.0)", "scipy (<=1.15.3) ; python_full_version < \"3.11.0\"", "scipy (>=1.17.1,<2.0.0) ; python_full_version >= \"3.11.0\"", "tables (<3.11) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.13.0\"", "tables (>=3.11.1,<4.0.0) ; python_full_version >= \"3.13.0\"", "typer (>=0.20.0,<1.0)", "vtk (>=9.0,<9.7)"]
+all = ["aiohttp (>=3.14.2,<4.0.0)", "ansys-fluent-core (>=0.39,<1.0) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.15.0\"", "ansys-geometry-core (>=0.14.1,<1.0)", "ansys-mapdl-core (>=0.73.0,<1.0) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.15.0\"", "ansys-mechanical-core (>=0.12,<1.0) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.15.0\"", "ansys-optislang-core (>=1.4.0)", "ansys-tools-visualization-interface (>=0.1.0,<1.0)", "beartype (>=0.22.9,<0.23)", "contourpy (<=1.3.2) ; python_full_version == \"3.11.*\"", "contourpy (>=1.3.3,<2.0.0) ; python_full_version >= \"3.12.0\"", "fast-simplification (>=0.1.7,<1.0)", "httpx2 (>=2.5.0,<3.0.0)", "ipython (>=7.30.0)", "jupyterlab (>=4.6.2,<5.0.0)", "matplotlib (>=3.5.0,<4.0.0)", "openpyxl (>=3.1.0,<4.0.0)", "osmnx (>=2.0.0,<3.0.0)", "pandas (>=1.1.0)", "pyaedt (>=1.0.0,<2.0.0)", "pyansys-tools-report", "pyvista[io] (>=0.38.0,<0.49)", "requests (>=2.0.0,<3.0.0)", "rpds-py (>=0.18.1,<2026) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.13.0\"", "rpds-py (>=2026.5.1) ; python_full_version >= \"3.13.0\"", "rpyc (>=6.0.0,<7.0.0)", "scikit-rf (>=0.30.0,<1.0)", "scipy (<=1.15.3) ; python_full_version < \"3.11.0\"", "scipy (>=1.17.1,<2.0.0) ; python_full_version >= \"3.11.0\"", "tables (<3.11) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.13.0\"", "tables (>=3.11.1,<4.0.0) ; python_full_version >= \"3.13.0\"", "typer (>=0.20.0,<1.0)", "vtk (>=9.0,<9.7)"]
+fluent = ["ansys-fluent-core (>=0.39,<1.0) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.15.0\"", "httpx2 (>=2.5.0)", "pyansys-tools-report"]
 geometry = ["ansys-geometry-core (>=0.14.1,<1.0)", "beartype (>=0.22.9,<0.23)"]
-mapdl = ["ansys-mapdl-core (>=0.73.0,<1.0) ; python_version >= \"3.11\" and python_version < \"3.15\""]
-mechanical = ["ansys-mechanical-core (>=0.12,<1.0) ; python_version >= \"3.11\" and python_version < \"3.15\""]
-optislang-wrapper = ["ansys-optislang-core (>=1.4.0,<2.0.0)", "httpx2 (>=2.5.0,<3.0.0)"]
-visor = ["httpx2 (>=2.5.0,<3.0.0)"]
+mapdl = ["ansys-mapdl-core (>=0.73.0,<1.0) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.15.0\""]
+mechanical = ["ansys-mechanical-core (>=0.12,<1.0) ; python_full_version >= \"3.11.0\" and python_full_version < \"3.15.0\""]
+optislang-wrapper = ["ansys-optislang-core (>=1.4.0)", "httpx2 (>=2.5.0)"]
+visor = ["httpx2 (>=2.5.0)", "numpy (>=1.26.0,<3)"]
 
 [[package]]
 name = "ansys-solutions-dash-super-components"

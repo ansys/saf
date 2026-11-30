@@ -175,7 +175,7 @@ jobs:
     name: "Unit tests"
     needs: change-detection
     if: ${{ needs.change-detection.outputs.run-checks == 'true' }}
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: read # Read the source code of the extension
     steps:

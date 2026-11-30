@@ -245,6 +245,12 @@ jobs:
         shell: bash
         run: moon run ${PACKAGE}:vulnerability-check
 
+      - name: Upload vulnerability report
+        if: ${{ always() && hashFiles(format('dist/packages/{0}-vuln.md', needs.pre-certification.outputs.library-name))
+          != '' }}
+        shell: bash
+        run: cat "dist/packages/${PACKAGE}-vuln.md" >> $GITHUB_STEP_SUMMARY
+
       - uses: ansys/saf-devops/check-deps-vulnerabilities@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
         with:
           python-version: ${{ vars.PYTHON_VERSION }}
@@ -307,7 +313,7 @@ jobs:
           - "3.12"
           - "3.13"
           - "3.14"
-    uses: ./.github/workflows/_test.yml
+    uses: $/.github/workflows/_test.yml
     with:
       python-version: ${{ matrix.python-version }}
       tests-groups-file-path: .github/workflows/tests_groups_definitions/${{ needs.pre-certification.outputs.library-name
@@ -345,7 +351,7 @@ jobs:
           - "3.12"
           - "3.13"
           - "3.14"
-    uses: ./.github/workflows/_test.yml
+    uses: $/.github/workflows/_test.yml
     with:
       python-version: ${{ matrix.python-version }}
       tests-groups-file-path: .github/workflows/tests_groups_definitions/${{ needs.pre-certification.outputs.library-name
@@ -388,7 +394,7 @@ jobs:
           - mechanical
           - optislang
           - visor
-    uses: ./.github/workflows/_test.yml
+    uses: $/.github/workflows/_test.yml
     with:
       python-version: ${{ matrix.python-version }}
       tests-groups-file-path: .github/workflows/tests_groups_definitions/${{ needs.pre-certification.outputs.library-name
@@ -430,7 +436,7 @@ jobs:
         ui-framework:
           - "dash"
           - "none"
-    uses: ./.github/workflows/_test_generated_solution.yml
+    uses: $/.github/workflows/_test_generated_solution.yml
     with:
       use-encryption: ${{ matrix.use-encryption }}
       ui-framework: ${{ matrix.ui-framework }}
@@ -455,7 +461,7 @@ jobs:
           - "3.12"
           - "3.13"
           - "3.14"
-    uses: ./.github/workflows/_build.yml
+    uses: $/.github/workflows/_build.yml
     with:
       library-name: ${{ needs.pre-certification.outputs.library-name }}
       python-version: ${{ matrix.python-version }}

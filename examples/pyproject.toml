@@ -42,10 +42,17 @@ ansys-saf-sdk = {version = "^0.5.0", extras = ["core-pim", "instance-management-
 ansys-tools-visualization-interface = "^0.12.1"
 ansys-visor-viewer = "^1.0.1"
 h5py = "^3.12"
-numpy = "^1.26.4"
+numpy = { version = "*" }
 pillow = "^13.0.0"
 scipy = "^1.15"
 vtk = "^9.6.1"
+# Mitigate descendant-combinator DoS (GHSA-mmhr-3c5m-f64f
+# and exponential ReDoS in selector compilation (GHSA-6655-6qjp-jx7x).
+# Version 4.x requires Python >=3.11.5; older interpreters retain the vulnerable 2.x fallback.
+soupsieve = [
+    { version = "^2.10", python = "<3.11.5" },
+    { version = "^4.0", python = ">=3.11.5" },
+]
 
 [tool.poetry.group.desktop]
 optional = true
@@ -55,7 +62,7 @@ ansys-saf-sdk = {version = "^0.5.0", extras = ["desktop"], allow-prereleases = t
 [tool.poetry.group.ui]
 optional = true
 [tool.poetry.group.ui.dependencies]
-ansys-solutions-dash-super-components = {version = "0.2.dev7", allow-prereleases = true}
+ansys-solutions-dash-super-components = {version = "0.2.dev8", allow-prereleases = true}
 dash = "^3.0.0"
 dash_bootstrap_components = {version = "^1.2"} # required by solution_desktop_deployment
 dash-extensions = ">=0.1.13"
@@ -81,7 +88,6 @@ pytest-pycodestyle = "^2.5.0"
 pytest-pythonpath = "^0.7"
 pytest-xdist = "^3.0.2"
 pytest-mock = "^3.12"
-tox = "^4.4.0"
 selenium = "^4.0"
 
 [tool.poetry.group.build]

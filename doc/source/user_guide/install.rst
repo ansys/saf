@@ -75,7 +75,15 @@ The installation installs all necessary dependencies. You can monitor its progre
 The ``saf install`` command
 ----------------------------
 
-The ``saf install`` command sets up the solution's virtual environment within the application root directory, installs Poetry, and uses it to install the dependencies defined in the application's ``pyproject.toml`` file.
+The ``saf install`` command detects whether the solution uses UV or Poetry and installs
+the solution and its dependencies into ``.venv`` within the application root directory.
+Existing Poetry solutions retain their installation behavior and display a deprecation
+notice. Installing a solution does not convert it to another backend.
+
+For UV solutions, install UV and make its executable available on ``PATH`` before
+running ``saf install``. SAF uses its current Python interpreter, which must satisfy
+the solution's ``[project].requires-python`` requirement. UV creates or updates
+``uv.lock`` as necessary; an up-to-date lock retains its resolved versions.
 
 
 .. _ug-install-saf-command-options:
@@ -102,11 +110,13 @@ The following ``saf install`` options are available:
      - Default value
 
    * - ``-F``, ``--force-clear-all``
-     - Cleans up the workspace by deleting the existing ``.venv``, ``.poetry/.venv``, ``.poetry/.cache``, and ``poetry.lock``.
+     - Cleans up the workspace by deleting the existing ``.venv`` and the solution's lockfile (``uv.lock`` or ``poetry.lock``).
+       For Poetry, also deletes ``.poetry/.venv`` and ``.poetry/.cache``.
      - Disabled
 
    * - ``-f``, ``--force-clear``
-     - Cleans up the workspace by deleting the existing ``.venv``, ``.poetry/.venv``, and ``.poetry/.cache``.
+     - Cleans up the workspace by deleting the existing ``.venv`` while preserving the lockfile.
+       For Poetry, also deletes ``.poetry/.venv`` and ``.poetry/.cache``.
      - Disabled
 
    * - ``--env-file``
@@ -124,37 +134,88 @@ The following ``saf install`` options are available:
 Virtual environment installation
 --------------------------------
 
-Under the hood, ``saf install`` creates two isolated virtual environments:
+For UV solutions, UV creates and manages the solution's ``.venv`` directly.
+SAF explicitly targets this environment even when another environment is active.
+It does not create a Poetry environment or configure Poetry sources for a UV solution.
+
+**For Poetry-based solutions**, ``saf install`` creates two isolated virtual environments:
 
 - ``.poetry/.venv``: Poetry's own environment, keeping the dependency manager separate from the solution.
 - ``.venv``: The solution's virtual environment, managed by Poetry and populated with all packages from ``pyproject.toml``.
 
 A symbolic link connects the two so that Poetry can transparently manage ``.venv`` without conflicts, as illustrated in the following diagram:
 
+.. image:: ../_static/images/saf_install_light.svg
+    :alt: Diagram showing the two virtual environments created by saf install and the symbolic link between them
+    :class: saf-light-only
+
 .. image:: ../_static/images/saf_install.svg
     :alt: Diagram showing the two virtual environments created by saf install and the symbolic link between them
+    :class: saf-dark-only
+
+**For UV-based solutions**, ``saf install`` runs ``uv sync`` to create and populate ``.venv``.
+It does not create a separate environment for the dependency manager. UV can update ``uv.lock``
+if the lock file no longer matches ``pyproject.toml``.
+
+.. image:: ../_static/images/saf_install_uv_light.svg
+    :alt: SAF runs uv sync using UV from PATH. UV reads pyproject.toml and uv.lock and installs the solution and selected dependencies into .venv.
+    :class: saf-light-only
+
+.. image:: ../_static/images/saf_install_uv.svg
+    :alt: SAF runs uv sync using UV from PATH. UV reads pyproject.toml and uv.lock and installs the solution and selected dependencies into .venv.
+    :class: saf-dark-only
 
 .. attention::
 
-    **Private sources:** If your application's ``pyproject.toml`` file declares a private source, you are prompted to provide credentials during installation.
+    **Poetry private sources:** If your application's ``pyproject.toml`` file declares a private Poetry source, you are prompted to provide credentials during installation.
 
     The system validates your credentials and securely stores them as user-level environment variables for future use. If invalid credentials are provided, you are prompted to re-enter them. You can cancel the credential prompt at any time by pressing :kbd:`Ctrl+C`.
 
+    For **UV-based solutions**, set the index credentials before installation; SAF does not prompt for them.
+
     For more detailed information, see :ref:`user_guide_install_manage_private_sources`.
+
+UV private indexes
+~~~~~~~~~~~~~~~~~~
+
+UV solutions use UV's native index and authentication configuration, not Poetry's
+credential prompts or ``POETRY_HTTP_BASIC_*`` variables. For example:
+
+.. code-block:: toml
+
+    [[tool.uv.index]]
+    name = "private"
+    url = "https://packages.example.com/simple"
+    authenticate = "always"
+
+Provide ``UV_INDEX_PRIVATE_USERNAME`` and ``UV_INDEX_PRIVATE_PASSWORD`` through the
+environment or the solution's ``.env`` file (or the file selected with ``--env-file``).
+Do not commit credentials. UV also supports its native credential store, netrc,
+and configured keyring authentication. SAF passes this configuration to UV rather
+than translating Poetry credentials.
+
+See the `UV authentication documentation <https://docs.astral.sh/uv/concepts/authentication/>`_
+for the supported mechanisms and their precedence.
 
 
 .. _ug-install-dependency-groups:
 
 Solution dependency groups
 ---------------------------
-Poetry supports the concept of dependency groups, which are sets of packages that can be installed together. This allows you to install only the dependencies you need for a particular use case, such as development, testing, or documentation.
+
+Both backends support dependency groups, which allow installing dependencies for a
+particular use case, such as development, testing, or documentation. UV groups are
+defined in ``[dependency-groups]``; Poetry groups are defined in ``[tool.poetry.group]``.
 
 Solution dependencies defined in the ``pyproject.toml`` file are organized into groups that can be installed selectively using the ``-d/--dependencies`` option of the ``saf install`` command.
 
 Main dependencies
 ~~~~~~~~~~~~~~~~~
 
-The packages listed under ``[tool.poetry.dependencies]`` in ``pyproject.toml`` (the runtime or "main" dependencies) are always installed by ``saf install``. These are not a named dependency group---they are the project's direct dependencies, such as ``ansys-saf-glow-engine`` and ``ansys-saf-product-manager`` in the solution template.
+The runtime or "main" dependencies in ``pyproject.toml`` are always installed by ``saf install``.
+Poetry lists them under ``[tool.poetry.dependencies]``; UV lists them in the ``dependencies``
+array under ``[project]``. These are not a named dependency group. UV lists named groups under
+``[dependency-groups]``.
 
 Default optional groups
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -165,6 +226,10 @@ Additional optional groups
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Other optional groups may be defined for a project. In the solution template, ``tests`` and ``style`` are available but are not installed by default.
+
+For UV, SAF disables UV's default group selection and requests only the groups
+selected by SAF. A configured UV default group, such as ``dev``, is not implicitly
+installed. ``-d all`` requests every group declared in ``[dependency-groups]``.
 
 Control which groups are installed
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -204,13 +269,15 @@ Manage solution dependencies
 
 Managing dependencies involves adding, updating, or removing individual packages in a solution's virtual environment, and keeping the environment reproducible and consistent with the packages declared in its ``pyproject.toml`` file.
 
-Both SAF CLI and Solutions Manager manage dependencies by driving Poetry, the dependency management system used by SAF solutions. You can use either method, depending on your preference and workflow.
+Use the dependency manager that matches your solution. The SAF CLI instructions below cover both
+Poetry and UV. The Solutions Manager **Dependencies** view instructions below describe the Poetry workflow.
 
 .. tab-set::
 
     .. tab-item:: SAF CLI
 
-        To use SAF CLI to add, update, or remove individual packages, run Poetry commands inside the solution's virtual environment.
+        For Poetry, run Poetry commands inside the solution's virtual environment.
+        For UV, run the UV commands below from the solution root.
 
     .. tab-item:: Solutions Manager
 
@@ -229,10 +296,10 @@ Both SAF CLI and Solutions Manager manage dependencies by driving Poetry, the de
            The dependency groups shown are populated from the solution's ``pyproject.toml`` file. Expand a group to view the packages installed in the solution environment.
 
            .. note::
-               Packages installed from a private source are marked with a lock icon. For more information, see :ref:`user_guide_install_manage_dependencies_private_packages`.
+               To see the source of a package, hover over it in the view. For more information about private sources, see :ref:`user_guide_install_manage_dependencies_private_packages`.
 
            .. tip::
-               If the environment falls out of sync with ``pyproject.toml`` or ``poetry.lock`` (for example, after a manual edit), the view shows a warning. To reconcile the environment, click :guilabel:`Sync Dependencies` or the sync icon in the view's title bar.
+               If the environment falls out of sync with ``pyproject.toml`` or ``poetry.lock`` (for example, after a manual edit), the view shows a warning. To reconcile the environment, click :guilabel:`Sync Dependencies` in the notification or select the **Sync Dependencies** item in the view.
 
 .. seealso::
     For more information about using Poetry for dependency management, see the official `Poetry <https://python-poetry.org/docs/>`_ documentation.
@@ -249,6 +316,21 @@ Add a dependency
     .. tab-item:: SAF CLI
 
         To add a dependency using Poetry, run ``poetry add`` inside the solution's environment.
+
+        For UV, use ``uv add`` to update the project and lock file and sync the environment:
+
+        .. code-block:: bash
+
+            uv add <package-name>
+
+        To add a dependency to a group and let SAF install it, use ``--no-sync`` and then
+        run ``saf install`` with the full list of groups you want. This is useful when the
+        group is not included in the default selection:
+
+        .. code-block:: bash
+
+            uv add --no-sync --group <group> <package-name>
+            saf install -d <group-1>,<group-2>
 
         .. seealso::
             For the full set of ``poetry add`` options, see the official Poetry `add <https://python-poetry.org/docs/cli/#add>`_ command documentation.
@@ -309,6 +391,13 @@ Update a dependency
         .. seealso::
             For the full set of ``poetry update`` options, see the official Poetry `update <https://python-poetry.org/docs/cli/#update>`_ command documentation.
 
+        For UV, update the package within its existing version constraint, then install the result:
+
+        .. code-block:: bash
+
+            uv lock --upgrade-package <package-name>
+            saf install
+
 
     .. tab-item:: Solutions Manager
 
@@ -319,8 +408,6 @@ Update a dependency
            .. image:: /_static/images/solutions-manager-dependencies-update-button.png
             :alt: Update Dependency icon
             :width: 45%
-
-        #. In the confirmation dialog at the bottom right corner of the window, click :guilabel:`Yes`.
 
            Solutions Manager runs the equivalent ``poetry update`` command and shows a progress notification, followed by a success or failure message.
 
@@ -345,6 +432,18 @@ Remove a dependency
         .. seealso::
             For the full set of ``poetry remove`` options, see the official Poetry `remove <https://python-poetry.org/docs/cli/#remove>`_ command documentation.
 
+        For UV, remove the dependency from the project and lock file, then recreate the
+        solution environment so it no longer contains packages that are not required:
+
+        .. code-block:: bash
+
+            uv remove --no-sync <package-name>
+            saf install -f
+
+        If the dependency belongs to a group, pass ``--group <group>`` to ``uv remove``.
+        When recreating the environment, include any non-default groups you still need
+        in the full group list passed to ``saf install`` with ``-d``.
+
 
     .. tab-item:: Solutions Manager
 
@@ -368,7 +467,14 @@ Remove a dependency
 Version constraints
 --------------------
 
-When adding a dependency, you specify a version constraint that tells Poetry which versions of the package are acceptable. Commonly used formats include:
+When adding a dependency, you specify a version constraint that tells the dependency manager
+which versions are acceptable. For UV, use standard Python requirement syntax:
+
+.. code-block:: bash
+
+    uv add "numpy>=2,<3"
+
+Commonly used formats for Poetry include:
 
 * **Exact version**: ``1.0.0`` or ``1.0``
 * **Caret requirement**: ``^1.0.0`` (allows releases that don't change the leftmost non-zero version component)
@@ -392,7 +498,7 @@ Dependencies installed from a private source, such as the PyAnsys private PyPI i
 Before you add, update, or remove a private package, valid credentials for its source must already be available, as described in :ref:`user_guide_install_manage_private_sources`. Neither SAF CLI nor Solutions Manager prompts for credentials as part of these actions.
 
 .. note::
-    In Solutions Manager, these packages are marked with a lock icon in the **Dependencies** view.
+    In Solutions Manager, hover over a package in the **Dependencies** view to see its source.
     The **Add Dependency** command does not specify a source explicitly.
 
 
@@ -416,14 +522,26 @@ The ``saf execute`` command
 The ``saf execute`` command prepends the solution's ``.venv`` to :envvar:`PATH`, so the solution's Python
 interpreter and installed packages take precedence over any other environment on the system.
 
+.. image:: ../_static/images/saf_execute_light.svg
+   :width: 100%
+   :alt: Diagram showing how saf execute runs a command in the solution's .venv, for Poetry and UV solutions
+   :class: saf-light-only
+
 .. image:: ../_static/images/saf_execute.svg
    :width: 100%
-   :alt: Diagram showing how saf execute injects the solution environment into PATH
+   :alt: Diagram showing how saf execute runs a command in the solution's .venv, for Poetry and UV solutions
+   :class: saf-dark-only
+
+``saf execute`` works the same way for Poetry-based and UV-based solutions. It also unsets
+:envvar:`VIRTUAL_ENV` and runs ``<command>`` from the solution's root directory, so that the dependency
+manager acts on the solution's ``.venv`` rather than on another active environment.
 
 .. warning::
 
-   If the binary called in ``<command>`` is not present in the solution's environment, binaries
-   found in other environments on :envvar:`PATH` are used as a fallback.
+   The executable called in ``<command>`` must be present in the solution's environment. Otherwise,
+   ``saf execute`` fails. The only exception is ``uv``, which is installed outside the solution's
+   environment and is taken from :envvar:`PATH`. Programs that the executable starts in turn are looked up
+   on :envvar:`PATH`, where the solution's environment comes first.
 
 
 .. _ug-install-saf-execute-options:
@@ -483,6 +601,27 @@ Manage private sources
 
 For applications that use private sources that require authentication, you can pre-configure credentials to avoid interactive prompts during installation.
 
+.. rubric:: UV-based solutions
+
+For a named UV index, declare the source in ``pyproject.toml``. For example, to use a
+private index only for a specific package:
+
+.. code-block:: toml
+
+    [[tool.uv.index]]
+    name = "my-private-source"
+    url = "https://packages.example.com/simple"
+    explicit = true
+
+    [tool.uv.sources]
+    my-private-package = { index = "my-private-source" }
+
+Set :envvar:`UV_INDEX_MY_PRIVATE_SOURCE_USERNAME` and :envvar:`UV_INDEX_MY_PRIVATE_SOURCE_PASSWORD`
+before installing. ``saf install`` also loads these variables from the solution's ``.env``
+file if they are not already set in the shell. Set them in the shell when running UV
+directly. Do not put credentials in the index URL or commit them to source control.
+
+.. rubric:: Poetry-based solutions
 
 .. rubric:: Credential precedence order
 
@@ -607,4 +746,3 @@ If you have both user session variables and a ``.env`` file for the ``my-private
     If the installation fails, see :ref:`troubleshooting_installation` for common problems and their workarounds.
     On machines behind a corporate proxy or a TLS-inspecting firewall, see also
     :ref:`troubleshooting_corporate_environment`.
-

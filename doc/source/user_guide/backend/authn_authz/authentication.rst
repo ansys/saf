@@ -61,12 +61,10 @@ The roles configured with :envvar:`GLOW_AUTH_REQUIRED_ROLES` and :envvar:`GLOW_A
         - Extract user information and make it available within a transaction
         - Send requests back to the Solution API server
 
-The on-premises mode requires, at least, the following environment variables to be set:
+The on-premises mode requires, at least, the following environment variables to be set. Set :envvar:`GLOW_DEPLOYMENT` to ``MultiContainer`` or ``SingleContainer``, depending on your deployment:
 
 .. code-block:: bash
 
-    # MultiContainer or SingleContainer, depending on your deployment.
-    # DockerCompose is still accepted as a legacy alias of MultiContainer.
     GLOW_DEPLOYMENT=MultiContainer
     GLOW_AUTH_DISABLED=False
 

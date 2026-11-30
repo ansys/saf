@@ -22,7 +22,7 @@ A minimal Dash app showing how to use the
 :class:`~ansys.solutions.dash_super_components.InputForm` component.
 
 See the `Input Form
-<https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/input-form.html#ref_input_form>`_
+<https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/input-form.html#ref_input_form>`_
 page in the User Guide for the full reference documentation.
 
 .. note::

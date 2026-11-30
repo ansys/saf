@@ -240,14 +240,19 @@ def test_saf_archive_with_archive_path(mocked_stored_solution: SolutionRegistry,
     assert result.exit_code == 0
 
 
-def test_saf_archive_with_custom_extension(mocked_stored_solution: SolutionRegistry, mocked_archiver: MagicMock):
+@pytest.mark.parametrize("extension", ["mock-ext", ".mock-ext"])
+def test_saf_archive_with_custom_extension(
+    mocked_stored_solution: SolutionRegistry,
+    mocked_archiver: MagicMock,
+    extension: str,
+):
     runner = CliRunner()
-    result = runner.invoke(saf, ["archive", "--extension", "mock-ext"])
+    result = runner.invoke(saf, ["archive", "--extension", extension])
     mocked_archiver.assert_called_once_with(
         solution_root_dir=mocked_stored_solution.root_dir,
         archive_name=mocked_stored_solution.name,
         archive_path=None,
-        archive_extension="mock-ext",
+        archive_extension=".mock-ext",
     )
     assert result.exit_code == 0
 

@@ -215,12 +215,11 @@ def test_saf_archive_with_archive_path(mocked_stored_solution: SolutionRegistry,
 def test_saf_archive_with_custom_extension(mocked_stored_solution: SolutionRegistry, mocked_archiver: MagicMock, extension: str):
     runner = CliRunner()
     result = runner.invoke(saf, ["archive", "--extension", extension])
-    expected_extension = ".mock-ext"
     mocked_archiver.assert_called_once_with(
         solution_root_dir=mocked_stored_solution.root_dir,
         archive_name=mocked_stored_solution.name,
         archive_path=None,
-        archive_extension=expected_extension,
+        archive_extension=".mock-ext",
     )
     assert result.exit_code == 0
 

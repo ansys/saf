@@ -1,20 +1,27 @@
-"""Build the benchmark solution for one backend from the shared fixture.
+"""Build the benchmark solution for one backend and size from the shared fixture.
 
 The fixture is one SAF solution used by both backends:
 
-* ``fixture/solution/``       README and source code, identical for Poetry and UV.
-* ``fixture/dependencies.toml`` the only list of dependencies.
-* ``fixture/poetry.lock`` and ``fixture/uv.lock`` locks with identical versions.
+* ``fixture/solution/``         README and source code, identical for Poetry and UV.
+* ``fixture/dependencies.toml`` the only list of dependencies; its ``[sizes]``
+  section lists what each larger size adds.
+* ``fixture/poetry.lock`` and ``fixture/uv.lock`` base locks with identical versions.
 
 :func:`write_solution` copies the solution, writes the backend's
-``pyproject.toml`` from ``dependencies.toml``, and adds the matching lock file.
-The result is a normal SAF solution, so ``saf install``, ``saf build``, and the
-installer run exactly as they would on a real project.
+``pyproject.toml`` from ``dependencies.toml`` (plus the size's additions), and
+adds the matching lock file. The result is a normal SAF solution, so
+``saf install``, ``saf build``, and the installer run exactly as they would on a
+real project.
 
-Run this script with ``--relock`` after editing ``dependencies.toml``: it
-locks both backends, keeping the current versions where possible, and only
-writes the locks when Poetry and UV resolved exactly the same versions.
-``--check`` only verifies that the committed locks still match each other.
+Larger sizes have no committed locks. :func:`make_size_locks` makes them from
+the committed base locks, so every base version is kept and only the added
+packages are resolved. The benchmark does this once per session, before any
+timed run, and stores the locks with the results.
+
+Run this script with ``--relock`` after editing ``dependencies.toml``: it locks
+both backends, keeping the current versions where possible, and only writes the
+locks when Poetry and UV resolved exactly the same versions. ``--check``
+verifies that the committed locks still match each other.
 
 Only the standard library is used, so the WSL worker can import this module.
 """
@@ -22,7 +29,7 @@ Only the standard library is used, so the WSL worker can import this module.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import os
 from pathlib import Path
@@ -35,6 +42,7 @@ import tomllib
 
 FIXTURE_DIRECTORY = Path(__file__).resolve().parent / "fixture"
 BACKENDS = ("poetry", "uv")
+BASE_SIZE = "small"
 LOCK_FILES = {"poetry": "poetry.lock", "uv": "uv.lock"}
 PROJECT_NAME = "saf-solutions-benchmark-solution"
 AUTHOR = "ANSYS, Inc."
@@ -71,26 +79,63 @@ class Requirement:
         return cls(match.group("name"), extras, match.group("specifier").replace(" ", ""), match.group("marker"))
 
 
+def _sizes_table(fixture: Path = FIXTURE_DIRECTORY) -> dict[str, dict[str, list[str]]]:
+    """Return the ``[sizes]`` section of ``dependencies.toml`` (``{size: {group: [requirements]}}``)."""
+    data = tomllib.loads((fixture / "dependencies.toml").read_text(encoding="utf-8"))
+    sizes = data.get("sizes", {})
+    if BASE_SIZE in sizes:
+        raise ValueError(f"[sizes] must not define '{BASE_SIZE}': it is the [dependencies] lists as they are.")
+    groups = set(data["dependencies"])
+    for size, additions in sizes.items():
+        unknown = sorted(set(additions) - groups)
+        if unknown:
+            raise ValueError(f"Size '{size}' adds to unknown groups: {', '.join(unknown)}.")
+    return sizes
+
+
+def available_sizes(fixture: Path = FIXTURE_DIRECTORY) -> tuple[str, ...]:
+    """Return the base size followed by the sizes of ``[sizes]`` in ``dependencies.toml``."""
+    return (BASE_SIZE, *_sizes_table(fixture))
+
+
+def size_additions(fixture: Path, size: str) -> dict[str, list[Requirement]]:
+    """Return ``{group: added requirements}`` for ``size`` (nothing for the base size)."""
+    if size == BASE_SIZE:
+        return {}
+    table = _sizes_table(fixture)
+    if size not in table:
+        raise ValueError(f"Unknown size '{size}'. Available: {', '.join(available_sizes(fixture))}.")
+    return {group: [Requirement.parse(str(item)) for item in items] for group, items in table[size].items()}
+
+
 @dataclass(frozen=True)
 class Dependencies:
     """Content of ``dependencies.toml``."""
 
     requires_python: str
     poetry_version: str
+    uv_version: str
     saf_cli_version: str
     groups: dict[str, list[Requirement]]
 
     @classmethod
-    def load(cls, fixture: Path = FIXTURE_DIRECTORY) -> Dependencies:
-        """Load and validate ``dependencies.toml``."""
+    def load(cls, fixture: Path = FIXTURE_DIRECTORY, size: str = BASE_SIZE) -> Dependencies:
+        """Load ``dependencies.toml`` and add the requirements of ``size``."""
         data = tomllib.loads((fixture / "dependencies.toml").read_text(encoding="utf-8"))
         solution = data["solution"]
         groups = {name: [Requirement.parse(item) for item in items] for name, items in data["dependencies"].items()}
         if "main" not in groups:
             raise ValueError("dependencies.toml must define a 'main' dependency list.")
+        for group, items in size_additions(fixture, size).items():
+            present = {requirement.name.lower().replace("_", "-") for requirement in groups.get(group, [])}
+            for requirement in items:
+                if requirement.name.lower().replace("_", "-") in present:
+                    raise ValueError(f"Size '{size}' adds {requirement.name} to group '{group}', which already has it.")
+            groups.setdefault(group, []).extend(items)
         return cls(
             requires_python=str(solution["requires-python"]),
             poetry_version=str(solution["poetry-version"]),
+            uv_version=str(solution["uv-version"]),
             saf_cli_version=str(solution["saf-cli-version"]),
             groups=groups,
         )
@@ -216,13 +261,33 @@ def pyproject_text(backend: str, dependencies: Dependencies | None = None) -> st
     raise ValueError(f"Unknown backend: {backend}")
 
 
-def write_solution(backend: str, destination: Path, fixture: Path = FIXTURE_DIRECTORY, *, with_lock: bool = True) -> Path:
-    """Write the complete solution of ``backend`` into ``destination`` and return it."""
-    dependencies = Dependencies.load(fixture)
+def write_solution(
+    backend: str,
+    destination: Path,
+    fixture: Path = FIXTURE_DIRECTORY,
+    *,
+    size: str = BASE_SIZE,
+    locks: Path | None = None,
+    poetry_version: str | None = None,
+    with_lock: bool = True,
+) -> Path:
+    """Write the complete solution of ``backend`` and ``size`` into ``destination`` and return it.
+
+    ``locks`` is the folder holding the size's lock files; the base size uses the
+    committed locks of the fixture. See :func:`make_size_locks`. ``poetry_version``
+    replaces the Poetry version of ``dependencies.toml`` (``build-system-version``,
+    which SAF uses to install Poetry); it does not change the requirements, so the
+    locks stay valid.
+    """
+    dependencies = Dependencies.load(fixture, size)
+    if poetry_version:
+        dependencies = replace(dependencies, poetry_version=poetry_version)
     shutil.copytree(fixture / "solution", destination, ignore=COPY_EXCLUSIONS)
     (destination / "pyproject.toml").write_text(pyproject_text(backend, dependencies), encoding="utf-8")
     if with_lock:
-        lock = fixture / LOCK_FILES[backend]
+        if locks is None and size != BASE_SIZE:
+            raise ValueError(f"Size '{size}' needs its locks; create them with make_size_locks().")
+        lock = (locks or fixture) / LOCK_FILES[backend]
         if not lock.is_file():
             raise FileNotFoundError(f"Lock file not found: {lock}. Run 'python fixture_builder.py --relock'.")
         shutil.copy2(lock, destination / LOCK_FILES[backend])
@@ -266,35 +331,66 @@ def lock_commands(backend: str, dependencies: Dependencies, upgrade: bool) -> li
     return [*poetry, "lock", *(["--regenerate"] if upgrade else [])]
 
 
-def relock(upgrade: bool) -> int:
-    """Lock both backends and write the locks only when their versions match."""
-    dependencies = Dependencies.load()
+def lock_both(size: str, destination: Path, *, upgrade: bool = False, fixture: Path = FIXTURE_DIRECTORY) -> int:
+    """Lock both backends for ``size`` into ``destination``, starting from the base locks.
+
+    The committed base locks are the starting point, so Poetry and UV keep every
+    base version and only resolve what ``size`` adds (unless ``upgrade``). The
+    locks are written only when both backends resolved exactly the same versions.
+    """
+    dependencies = Dependencies.load(fixture, size)
     with tempfile.TemporaryDirectory(prefix="saf-benchmark-lock-") as temporary:
         root = Path(temporary)
         new_locks: dict[str, Path] = {}
         for backend in BACKENDS:
-            project = write_solution(backend, root / backend, with_lock=False)
-            current = FIXTURE_DIRECTORY / LOCK_FILES[backend]
-            if current.is_file():
-                shutil.copy2(current, project / LOCK_FILES[backend])
+            project = write_solution(backend, root / backend, fixture, size=size, with_lock=False)
+            base = fixture / LOCK_FILES[backend]
+            if base.is_file():
+                shutil.copy2(base, project / LOCK_FILES[backend])
             environment = os.environ.copy()
             # Keep Poetry's virtual environment out of the user's cache and the project in-tree.
             environment["POETRY_VIRTUALENVS_IN_PROJECT"] = "true"
-            print(f"Locking {backend}...", flush=True)
+            print(f"Locking {backend} ({size})...", flush=True)
             subprocess.run(lock_commands(backend, dependencies, upgrade), cwd=project, env=environment, check=True)
             new_locks[backend] = project / LOCK_FILES[backend]
 
         differences = version_differences(new_locks["poetry"], new_locks["uv"])
         if differences:
-            print("Poetry and UV resolved different versions; the locks were NOT updated:")
+            print(f"Poetry and UV resolved different versions for '{size}'; the locks were NOT written:")
             print_differences(differences)
-            print("Pin the listed packages in dependencies.toml, then run --relock again.")
+            print("Pin the listed packages in dependencies.toml, then lock again.")
             return 1
+        destination.mkdir(parents=True, exist_ok=True)
         for backend, lock in new_locks.items():
-            shutil.copy2(lock, FIXTURE_DIRECTORY / LOCK_FILES[backend])
+            shutil.copy2(lock, destination / LOCK_FILES[backend])
         count = len(locked_versions(new_locks["uv"]))
-        print(f"Updated poetry.lock and uv.lock: {count} packages, identical versions in both.")
+        print(f"Wrote {size} locks to {destination}: {count} packages, identical versions in both.")
     return 0
+
+
+def make_size_locks(size: str, destination: Path, fixture: Path = FIXTURE_DIRECTORY) -> Path:
+    """Create the locks of ``size`` in ``destination`` (once) and return the folder.
+
+    Existing locks are reused, so a session and its ``--rerun-failed`` use the
+    same versions. Every base version is kept; only the size's additions are new.
+    """
+    if size == BASE_SIZE:
+        return fixture
+    if all((destination / name).is_file() for name in LOCK_FILES.values()):
+        return destination
+    if lock_both(size, destination, fixture=fixture) != 0:
+        raise RuntimeError(f"Could not create identical Poetry and UV locks for size '{size}'.")
+    base = locked_versions(fixture / LOCK_FILES["uv"])
+    sized = locked_versions(destination / LOCK_FILES["uv"])
+    changed = {name: (base[name], sized[name]) for name in base if name in sized and base[name] != sized[name]}
+    if changed:
+        raise RuntimeError(f"Size '{size}' changed base versions, which would skew the comparison: {changed}")
+    return destination
+
+
+def relock(upgrade: bool) -> int:
+    """Lock the base fixture again after editing ``dependencies.toml``."""
+    return lock_both(BASE_SIZE, FIXTURE_DIRECTORY, upgrade=upgrade)
 
 
 def check() -> int:
@@ -325,16 +421,32 @@ def main(argv: list[str] | None = None) -> int:
         metavar=("BACKEND", "DIRECTORY"),
         help="Write the complete solution of BACKEND (poetry or uv) into DIRECTORY, e.g. to inspect it.",
     )
+    action.add_argument(
+        "--lock-size",
+        nargs=2,
+        metavar=("SIZE", "DIRECTORY"),
+        help="Create the locks of SIZE (on top of the base locks) in DIRECTORY, e.g. to check a new size.",
+    )
     parser.add_argument("--upgrade", action="store_true", help="With --relock: resolve the latest allowed versions.")
+    parser.add_argument(
+        "--size",
+        default=BASE_SIZE,
+        help=f"With --write: size to write ({', '.join(available_sizes())}). Needs --locks for larger sizes.",
+    )
+    parser.add_argument("--locks", type=Path, help="With --write: folder holding the size's lock files.")
     arguments = parser.parse_args(argv)
     if arguments.relock:
         return relock(arguments.upgrade)
     if arguments.check:
         return check()
+    if arguments.lock_size:
+        size, directory = arguments.lock_size
+        print(make_size_locks(size, Path(directory).resolve()))
+        return 0
     backend, directory = arguments.write
     if backend not in BACKENDS:
         parser.error(f"BACKEND must be one of: {', '.join(BACKENDS)}")
-    print(write_solution(backend, Path(directory)))
+    print(write_solution(backend, Path(directory), size=arguments.size, locks=arguments.locks))
     return 0
 
 

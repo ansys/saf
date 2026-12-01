@@ -21,7 +21,9 @@ result is also printed as a ``BENCHMARK_RESULT=`` marker.
 from __future__ import annotations
 
 import argparse
+import contextlib
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -31,18 +33,22 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from typing import Any, TextIO
+import urllib.request
+import zipfile
 
-from fixture_builder import write_solution
-from network_usage import NetworkSampler, measure_internet_speed
+from fixture_builder import available_sizes, write_solution
+from stage_phases import split_phases
 
 STAGES = ("install", "build", "launch")
 NETWORKS = ("online", "offline")
 BACKENDS = ("poetry", "uv")
-# Sizes add dependencies to the shared fixture; "small" is the fixture as is.
-SIZES = ("small",)
+# Sizes add dependencies to the shared fixture ([sizes] in fixture/dependencies.toml);
+# "small" is the fixture as is.
+SIZES = available_sizes()
 INSTALLER_GLOB = "*-installer*"
 # Windows installers end in .exe; Linux installers have no suffix.
 INSTALLER_SUFFIXES = {".exe", ""}
@@ -90,26 +96,41 @@ def command_text(command: list[str | Path]) -> str:
     return subprocess.list2cmdline([str(argument) for argument in command])
 
 
+def make_tree_writable(path: Path) -> None:
+    """Give the owner read, write, and execute rights on every directory and file below ``path``.
+
+    Tools leave read-only trees behind: virtualenv stores pip as a read-only
+    image (``dr-xr-xr-x``) on Linux, Windows marks some files read-only. A
+    directory without write permission cannot have its entries removed.
+    """
+    for root, directories, files in os.walk(path):
+        for name in directories:
+            with contextlib.suppress(OSError):
+                os.chmod(os.path.join(root, name), stat.S_IRWXU)
+        for name in files:
+            file_path = os.path.join(root, name)
+            with contextlib.suppress(OSError):
+                if not os.path.islink(file_path):
+                    os.chmod(file_path, os.stat(file_path).st_mode | stat.S_IWUSR)
+    with contextlib.suppress(OSError):
+        os.chmod(path, stat.S_IRWXU)
+
+
 def remove_tree(path: Path) -> None:
-    """Remove a directory tree, retrying for transient Windows file locks."""
-    if not path.exists():
-        return
-
-    def make_writable(function: Any, failed_path: str, _excinfo: Any) -> None:
-        os.chmod(failed_path, stat.S_IWRITE)
-        function(failed_path)
-
+    """Remove a directory tree, including read-only parts, retrying for transient Windows file locks."""
     for attempt in range(1, 11):
+        if not path.exists():
+            return
         try:
-            if sys.version_info >= (3, 12):
-                shutil.rmtree(path, onexc=make_writable)
-            else:
-                shutil.rmtree(path, onerror=make_writable)
+            shutil.rmtree(path)
             return
         except OSError:
             if attempt == 10:
                 raise
-            time.sleep(1.0)
+            # Read-only directories or files (virtualenv, Windows attributes): open them up, then retry.
+            make_tree_writable(path)
+            if attempt > 1:
+                time.sleep(1.0)
 
 
 
@@ -173,66 +194,41 @@ class Recorder:
         cwd: Path,
         environment: dict[str, str],
         timeout: float | None,
-        network: dict[str, Any] | None = None,
     ) -> tuple[float, list[tuple[float, str]]]:
-        """Run ``command`` and return its wall time and time-stamped output lines.
-
-        When ``network`` is given, it receives the traffic measured while the
-        command ran (see :mod:`network_usage`).
-        """
+        """Run ``command`` and return its wall time and time-stamped output lines."""
         normalized = [str(argument) for argument in command]
         self.note(f"\n[{utc_now()}] $ {command_text(normalized)}")
         self.note(f"    cwd: {cwd}")
-        if network is not None:
-            # Internet speed test (same file every run), before the timer and the counters start.
-            network["internet_speed"] = measure_internet_speed()
-            speed_text = f"{network['internet_speed'] / 1e6:.2f} MB/s" if network["internet_speed"] else "failed"
-            self.note(f"    internet speed test (not timed): {speed_text}")
-        sampler = NetworkSampler() if network is not None else None
-        if sampler is not None:
-            sampler.__enter__()
         lines: list[tuple[float, str]] = []
         started = time.perf_counter()
+        process = subprocess.Popen(
+            normalized,
+            cwd=cwd,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+        if process.stdout is None:
+            raise StageError("The command did not provide an output stream.")
         try:
-            process = subprocess.Popen(
-                normalized,
-                cwd=cwd,
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
-            )
-            if process.stdout is None:
-                raise StageError("The command did not provide an output stream.")
-            try:
-                for line in process.stdout:
-                    offset = time.perf_counter() - started
-                    text = line.rstrip("\r\n")
-                    lines.append((offset, text))
-                    self._stream.write(f"[{offset:9.3f}s] {text}\n")
-                self._stream.flush()
-                returncode = process.wait(timeout=timeout)
-            except subprocess.TimeoutExpired as error:
-                process.kill()
-                process.wait()
-                raise StageError(f"Command timed out after {timeout} s: {command_text(normalized)}") from error
-        finally:
-            if sampler is not None:
-                sampler.__exit__(None, None, None)
-                network.update(sampler.result())
+            for line in process.stdout:
+                offset = time.perf_counter() - started
+                text = line.rstrip("\r\n")
+                lines.append((offset, text))
+                self._stream.write(f"[{offset:9.3f}s] {text}\n")
+            self._stream.flush()
+            returncode = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            process.kill()
+            process.wait()
+            raise StageError(f"Command timed out after {timeout} s: {command_text(normalized)}") from error
         elapsed = time.perf_counter() - started
         self.note(f"[{utc_now()}] exit code {returncode} after {elapsed:.3f} s")
-        if network and network.get("downloaded_bytes") is not None:
-            speed = network.get("download_speed")
-            self.note(
-                f"    network: {network['downloaded_bytes'] / 1e6:.1f} MB received, "
-                f"{network['download_seconds']:.1f} s downloading"
-                + (f", download rate {speed / 1e6:.2f} MB/s" if speed else ""),
-            )
         if returncode != 0:
             tail = "\n".join(text for _, text in lines[-80:])
             cause = next((text.strip() for _, text in reversed(lines) if text.strip()), "no output")
@@ -316,10 +312,15 @@ def directory_size(path: Path) -> int:
     return total
 
 
-def tool_versions(saf: str, environment: dict[str, str]) -> dict[str, str]:
-    """Collect tool versions for the report header."""
+def tool_versions(saf: str, environment: dict[str, str], poetry_version: str | None) -> dict[str, str]:
+    """Collect tool versions for the report header.
+
+    ``uv`` is looked up on the run's own ``PATH`` (the requested version comes
+    first there), not on the worker's. Poetry is the version SAF installs.
+    """
     versions: dict[str, str] = {"python": platform.python_version(), "platform": platform.platform()}
-    for name, command in {"saf": [saf, "--version"], "uv": ["uv", "--version"]}.items():
+    uv = shutil.which("uv", path=environment.get("PATH")) or "uv"
+    for name, command in {"saf": [saf, "--version"], "uv": [uv, "--version"]}.items():
         try:
             completed = subprocess.run(
                 command,
@@ -333,6 +334,8 @@ def tool_versions(saf: str, environment: dict[str, str]) -> dict[str, str]:
             versions[name] = (completed.stdout or completed.stderr).strip().splitlines()[0]
         except (OSError, IndexError, subprocess.SubprocessError):
             versions[name] = "unavailable"
+    if poetry_version:
+        versions["poetry"] = poetry_version
     return versions
 
 
@@ -366,17 +369,83 @@ def copy_poetry_credentials_to_uv(solution: Path, environment: dict[str, str]) -
     return copied
 
 
-def prepare_workspace(fixture: Path, backend: str, workspace: Path) -> Path:
-    """Write the backend's solution from the shared fixture and return its root.
+def prepare_workspace(
+    fixture: Path,
+    backend: str,
+    workspace: Path,
+    size: str = "small",
+    locks: Path | None = None,
+    poetry_version: str | None = None,
+) -> Path:
+    """Write the backend's solution of ``size`` from the shared fixture and return its root.
 
     The solution is a normal SAF solution: the shared code, the backend's
-    generated ``pyproject.toml``, and its committed lock file. Call this before
+    generated ``pyproject.toml``, and its lock file (the committed base lock, or
+    the session's locks for larger sizes). ``poetry_version`` sets the Poetry
+    version SAF installs (``build-system-version``). Call this before
     :func:`sandbox_environment`, which creates directories inside the workspace.
     """
     if workspace.exists():
         remove_tree(workspace)
     workspace.mkdir(parents=True)
-    return write_solution(backend, workspace / "solution", fixture)
+    return write_solution(
+        backend, workspace / "solution", fixture, size=size, locks=locks, poetry_version=poetry_version,
+    )
+
+
+def uv_wheel_tag() -> str:
+    """Return the platform part of the uv wheel name for this machine."""
+    machine = platform.machine().lower()
+    system = platform.system()
+    if system == "Windows" and machine in ("amd64", "x86_64"):
+        return "win_amd64"
+    if system == "Windows" and machine in ("arm64", "aarch64"):
+        return "win_arm64"
+    if system == "Linux" and machine in ("x86_64", "amd64"):
+        return "manylinux_2_17_x86_64"
+    if system == "Linux" and machine in ("aarch64", "arm64"):
+        return "manylinux_2_17_aarch64"
+    raise StageError(f"No uv wheel known for {system} {machine}; remove uv_version from the configuration.")
+
+
+def provide_uv(version: str, tools: Path) -> Path:
+    """Return a folder holding the ``uv`` executables of ``version``, downloading them once per session.
+
+    The SAF CLI and the installer use the first ``uv`` on ``PATH``, so the worker
+    puts this folder first on ``PATH`` for the runs. The wheel comes from PyPI and
+    its SHA-256 is checked; only the executables are kept (no Python package).
+    """
+    target = tools / f"uv-{version}"
+    executable = target / ("uv.exe" if os.name == "nt" else "uv")
+    if executable.is_file():
+        return target
+    with urllib.request.urlopen(f"https://pypi.org/pypi/uv/{version}/json", timeout=60) as response:
+        files = json.load(response)["urls"]
+    tag = uv_wheel_tag()
+    wheel = next((item for item in files if item["filename"].endswith(".whl") and tag in item["filename"]), None)
+    if wheel is None:
+        raise StageError(f"uv {version} has no wheel for {tag} on PyPI.")
+    tools.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=tools) as temporary:
+        archive = Path(temporary) / wheel["filename"]
+        with urllib.request.urlopen(wheel["url"], timeout=300) as response, archive.open("wb") as handle:
+            shutil.copyfileobj(response, handle)
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != wheel["digests"]["sha256"]:
+            raise StageError(f"Checksum mismatch for {wheel['filename']}.")
+        staging = Path(temporary) / "bin"
+        staging.mkdir()
+        with zipfile.ZipFile(archive) as content:
+            for name in content.namelist():
+                if "/scripts/" in name and not name.endswith("/"):
+                    extracted = staging / Path(name).name
+                    extracted.write_bytes(content.read(name))
+                    if os.name != "nt":
+                        extracted.chmod(extracted.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        if not (staging / executable.name).is_file():
+            raise StageError(f"{wheel['filename']} does not contain {executable.name}.")
+        # Rename last, so an interrupted download never looks complete.
+        staging.replace(target)
+    return target
 
 
 def reuse_or_build_installer(
@@ -439,42 +508,65 @@ def run_stage(arguments: argparse.Namespace) -> dict[str, Any]:
         "installer_reused": None,
         "installer_bytes": None,
         "venv_bytes": None,
-        "downloaded_bytes": None,
-        "download_seconds": None,
-        "download_speed": None,
-        "internet_speed": None,
+        "cache": "warm" if arguments.warm_cache else "cold",
         "workspace": str(workspace),
         "error": None,
     }
     environment = os.environ.copy()
     shortcuts: list[Path] = []
-    # Filled by the timed command; kept for failed runs too (a slow network can cause a timeout).
-    network: dict[str, Any] = {}
     try:
         print("Preparing workspace.", flush=True)
         preparation_started = time.perf_counter()
-        solution = prepare_workspace(fixture, arguments.backend, workspace)
+        locks = Path(arguments.locks).expanduser().resolve() if arguments.locks else None
+        solution = prepare_workspace(
+            fixture, arguments.backend, workspace, arguments.size, locks, arguments.poetry_version or None,
+        )
         environment = sandbox_environment(workspace, arguments.isolate_caches)
         copied = copy_poetry_credentials_to_uv(solution, environment)
         if copied:
             preparation_log.note(f"Mapped Poetry credentials to UV variables: {', '.join(copied)}")
         probe_started = time.perf_counter()
-        result["tools"] = tool_versions(arguments.saf, environment)
+        if arguments.uv_version:
+            # The requested uv comes first on PATH for every command of the run (SAF CLI and installer).
+            uv_directory = provide_uv(arguments.uv_version, Path(arguments.tools).expanduser().resolve())
+            environment["PATH"] = os.pathsep.join(filter(None, [str(uv_directory), environment.get("PATH")]))
+            preparation_log.note(f"Using uv {arguments.uv_version} from {uv_directory}")
+        poetry_version = None
+        if arguments.backend == "poetry":
+            poetry_version = arguments.poetry_version or tomllib.loads(
+                (solution / "pyproject.toml").read_text(encoding="utf-8"),
+            )["build-system-requirements"]["build-system-version"]
+        result["tools"] = tool_versions(arguments.saf, environment, poetry_version)
         result["tools"]["saf_path"] = arguments.saf
-        # Exclude the version probe from the reported preparation time.
+        # Exclude the version probe and the uv download from the reported preparation time.
         preparation_started += time.perf_counter() - probe_started
 
         if arguments.stage == "install":
+            if arguments.warm_cache:
+                # Warm cache: an un-timed install fills this run's own package caches (uv, pip, and
+                # Poetry's .poetry/.cache), then only the environments are removed. The timed
+                # `saf install` repeats the full setup, but finds every package in the caches.
+                print("Preparing: saf install to fill the package caches (not timed)", flush=True)
+                preparation_log.run(
+                    [arguments.saf, "install"],
+                    cwd=solution,
+                    environment=environment,
+                    timeout=arguments.timeout,
+                )
+                for environment_directory in (solution / ".venv", solution / ".poetry" / ".venv"):
+                    if environment_directory.exists():
+                        remove_tree(environment_directory)
+                        preparation_log.note(f"Removed {environment_directory} (caches kept)")
             result["preparation_seconds"] = time.perf_counter() - preparation_started
             print("Running: saf install", flush=True)
-            elapsed, _ = stage_log.run(
+            elapsed, lines = stage_log.run(
                 [arguments.saf, "install"],
                 cwd=solution,
                 environment=environment,
                 timeout=arguments.timeout,
-                network=network,
             )
             result["stage_seconds"] = elapsed
+            result.update(split_phases("install", lines, elapsed))
             venv = solution / ".venv"
             result["venv_bytes"] = directory_size(venv) if venv.is_dir() else None
 
@@ -488,14 +580,14 @@ def run_stage(arguments: argparse.Namespace) -> dict[str, Any]:
             )
             result["preparation_seconds"] = time.perf_counter() - preparation_started
             print(f"Running: saf build ({arguments.network})", flush=True)
-            elapsed, _ = stage_log.run(
+            elapsed, lines = stage_log.run(
                 saf_build_command(arguments.saf, arguments.network),
                 cwd=solution,
                 environment=environment,
                 timeout=arguments.timeout,
-                network=network,
             )
             result["stage_seconds"] = elapsed
+            result.update(split_phases("build", lines, elapsed))
             installer = find_installer(solution)
             result["installer_bytes"] = installer.stat().st_size
             if arguments.installer_cache:
@@ -508,7 +600,9 @@ def run_stage(arguments: argparse.Namespace) -> dict[str, Any]:
             installer, reused = reuse_or_build_installer(arguments, solution, preparation_log, environment)
             result["installer_reused"] = reused
             result["installer_bytes"] = installer.stat().st_size
-            install_target = workspace / "installed"
+            # Short name on purpose: the installed solution is deep, and Windows refuses to
+            # load a DLL whose path is over 260 characters (seen with sqlalchemy's .pyd files).
+            install_target = workspace / "i"
             install_target.mkdir(parents=True, exist_ok=True)
             result["preparation_seconds"] = time.perf_counter() - preparation_started
             print("Running: installer --no-ui", flush=True)
@@ -517,7 +611,6 @@ def run_stage(arguments: argparse.Namespace) -> dict[str, Any]:
                 cwd=workspace,
                 environment=environment,
                 timeout=arguments.timeout,
-                network=network,
             )
             result["stage_seconds"] = elapsed
             result.update(launch_phases(lines, elapsed))
@@ -525,7 +618,7 @@ def run_stage(arguments: argparse.Namespace) -> dict[str, Any]:
             result["venv_bytes"] = directory_size(install_target)
 
         result["status"] = "passed"
-    except (OSError, StageError, subprocess.SubprocessError) as error:
+    except (OSError, StageError, subprocess.SubprocessError, KeyError, ValueError, zipfile.BadZipFile) as error:
         result["error"] = str(error).splitlines()[0] if str(error) else type(error).__name__
         result["network_error"] = bool(NETWORK_ERROR_PATTERN.search(str(error)))
         stage_log.note(f"\nFAILED: {error}")
@@ -537,12 +630,12 @@ def run_stage(arguments: argparse.Namespace) -> dict[str, Any]:
             except OSError as error:
                 stage_log.note(f"Could not remove shortcut {shortcut}: {error}")
         if not arguments.keep_workspace:
+            # Cleanup comes after the timed command: a failure here must never lose the measured result.
             try:
                 remove_tree(workspace)
-            except OSError as error:
+            except Exception as error:  # noqa: BLE001
                 stage_log.note(f"Could not remove workspace {workspace}: {error}")
         result["finished"] = utc_now()
-        result.update({key: value for key, value in network.items() if key in result})
         stage_log.close()
         preparation_log.close()
         (run_directory / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
@@ -557,6 +650,10 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--backend", choices=BACKENDS, required=True)
     parser.add_argument("--size", choices=SIZES, required=True)
     parser.add_argument("--fixture", required=True, help="Shared fixture directory (solution/, dependencies.toml, locks).")
+    parser.add_argument("--locks", default="", help="Folder with the lock files of a size larger than small.")
+    parser.add_argument("--poetry-version", default="", help="Poetry version SAF installs (default: dependencies.toml).")
+    parser.add_argument("--uv-version", default="", help="uv version put first on PATH (default: uv on PATH).")
+    parser.add_argument("--tools", default="", help="Folder where the requested uv is downloaded once per session.")
     parser.add_argument("--workspace", required=True, help="Scratch directory for this run.")
     parser.add_argument("--run-directory", required=True, help="Directory that receives logs and result.json.")
     parser.add_argument("--saf", default="saf", help="SAF CLI executable.")
@@ -567,7 +664,12 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         "--no-isolate-caches",
         dest="isolate_caches",
         action="store_false",
-        help="Use the user's Poetry/UV/pip caches (warm-cache measurement).",
+        help="Use the user's Poetry/UV/pip caches instead of empty caches inside the run's workspace.",
+    )
+    parser.add_argument(
+        "--warm-cache",
+        action="store_true",
+        help="install only: fill the run's caches with an un-timed install, then time a fresh install.",
     )
     return parser.parse_args(argv)
 

@@ -4,10 +4,10 @@ This directory automates a Poetry-versus-UV comparison. It benchmarks three SAF 
 `saf build`, and the launch of the generated installer. Other parts of the
 solution lifecycle are not measured.
 
-Each step runs on prepared, minimal but real SAF solutions (one per backend).
-Only the `small` size is available for now; larger sizes will be added later.
-The size concerns the number of dependencies. The harness stores logs for every
-run and writes a Markdown report with the measured numbers.
+Each step runs on prepared, minimal but real SAF solutions (one per backend),
+in two sizes: `small` and `medium`. The size concerns the number of
+dependencies. The harness stores logs for every run and writes a Markdown
+report with the measured numbers.
 
 The structure follows the sibling `installation_stage` benchmark.
 
@@ -26,7 +26,7 @@ Each case varies:
 | `--mode` | `dev`, `prod` | both |
 | `--stage` | `install`, `build`, `launch` (narrows `--mode`) | all stages of the selected modes |
 | `--os` | `Windows`, `Linux` (Linux runs through WSL on Windows) | current OS |
-| `--size` | `small` | all available sizes |
+| `--size` | `small`, `medium` | all |
 | `--backend` | `poetry`, `uv` | both |
 | `--network` | `online`, `offline` (build and launch only) | both |
 | `--run N` | number of runs per case | 3 |
@@ -39,15 +39,15 @@ solution and only the backend differs:
 ```text
 fixture/
   solution/            README.md and src/ (shared by both backends)
-  dependencies.toml    the only list of dependencies
-  poetry.lock          committed locks; both pin exactly the same versions
+  dependencies.toml    the only list of dependencies; [sizes] lists what larger sizes add
+  poetry.lock          committed base locks; both pin exactly the same versions
   uv.lock
 ```
 
 Before each run, `fixture_builder.py` copies `solution/`, writes the Poetry or
-UV `pyproject.toml` from `dependencies.toml`, and adds the matching lock file.
-The result is a normal SAF solution, so `saf install`, `saf build`, and the
-installer run exactly as on a real project. Use
+UV `pyproject.toml` from `dependencies.toml` plus the size's additions, and adds
+the matching lock file. The result is a normal SAF solution, so `saf install`,
+`saf build`, and the installer run exactly as on a real project. Use
 `python fixture_builder.py --write uv <dir>` to look at a generated solution.
 
 The solution is a stripped-down SAF template solution. It keeps only what
@@ -57,7 +57,7 @@ steps, `main.py`, UI app and layout page). Documentation, tests, CI files,
 deployment files, UI assets, and images are left out, and so are the `tests`
 and `style` dependency groups.
 
-`dependencies.toml` keeps three things in mind:
+`dependencies.toml` keeps four things in mind:
 
 - `ansys-saf-desktop-installer==1.20.0` is pinned directly in the `build`
   group instead of using `ansys-saf-sdk[build]`, which still pins 1.19.0.
@@ -66,10 +66,31 @@ and `style` dependency groups.
 - The `doc` group is declared but empty. `saf-desktop-installer` runs
   `poetry export --with desktop,ui,doc` for Poetry offline packages and fails
   when the group does not exist.
+- `poetry-version` and `uv-version` are the versions that made `poetry.lock`
+  and `uv.lock`, and the lowest versions the benchmark accepts.
+
+### Sizes
 
 | Size | Dependencies |
 |---|---|
 | `small` | The fixture as is: `ansys-saf-sdk` with the `desktop`, `ui`, and `build` groups (162 packages). |
+| `medium` | `small` + pinned binary wheels in the `ui` group: `duckdb`, `orjson`, `lz4`, `xxhash` (166 packages). |
+
+Only the base locks are committed. When a session selects a larger size, the
+harness first makes that size's locks, once and not timed, in
+`results/<session>/locks/<size>/`. They start from the committed base locks, so
+every base version is kept and only the added packages are resolved; the
+session stops if Poetry and UV disagree or a base version would change.
+`--rerun-failed` reuses the same locks.
+
+To add a size, add a `[sizes.<name>]` table to `dependencies.toml` (only public
+packages) and check it:
+
+```powershell
+python fixture_builder.py --lock-size medium $env:TEMP\medium-locks
+```
+
+### Updating the base locks
 
 After editing `dependencies.toml`, update both locks (run from PowerShell or
 `cmd`, with `uv` on `PATH`; Poetry runs through `uv tool run`):
@@ -102,13 +123,57 @@ another file).
 | `fixture_directory` | Shared fixture folder. Default: `fixture`. |
 | `work_root` | Scratch workspaces and cached installers for native runs. Default: `.work`. |
 | `timeout_seconds` | Per-command timeout; `0` or `null` disables it. Default: 3600. |
-| `isolate_caches` | Cold Poetry/UV/pip cache per run. Default: `true`. |
+| `isolate_caches` | Each run gets its own empty Poetry/UV/pip caches inside its workspace. `false` uses the user's caches (not reproducible). Default: `true`. |
+| `poetry_version` | Poetry version to benchmark, such as `"2.5.1"`; at least `poetry-version` of `fixture/dependencies.toml`. Default: that version. |
+| `uv_version` | UV version to benchmark, such as `"0.13.7"`; at least `uv-version` of `fixture/dependencies.toml`. Default: the `uv` on `PATH`. |
 | `forward_environment` | Extra variable names forwarded to WSL. |
 | `wsl.distribution` | WSL distribution. Default: the WSL default distribution. |
 | `wsl.python`, `wsl.saf_executable` | Python and SAF CLI inside WSL. |
 | `wsl.work_root` | Linux-side scratch directory (kept off `/mnt` for realistic I/O). |
 
+### Choosing the Poetry and UV versions
+
+Set `poetry_version` and `uv_version` in `config.local.json` to benchmark
+specific versions, for example to compare two UV releases in two sessions:
+
+```json
+{ "poetry_version": "2.5.1", "uv_version": "0.13.7" }
+```
+
+Versions older than the ones that made the committed locks are refused (see
+below).
+
+- **Poetry**: SAF installs the Poetry version written in the solution's
+  `pyproject.toml` (`build-system-version`) for `saf install`, `saf build`, and
+  the launch. The harness writes `poetry_version` there instead of the value of
+  `dependencies.toml`.
+- **UV**: the SAF CLI and the installer use the first `uv` on `PATH`. The
+  harness downloads the requested `uv` wheel from PyPI once per session
+  (checksum verified, not timed), keeps only its executables in
+  `<work_root>/<session>/tools/`, and puts them first on `PATH` for every run
+  (also inside WSL, with the Linux build).
+- Both versions are checked on PyPI before the session starts, and the report
+  shows them in its header and in the Environment table.
+- **No older versions.** The committed locks were made with Poetry 2.5.1 and
+  uv 0.13.7 (`poetry-version` and `uv-version` in `fixture/dependencies.toml`).
+  The session stops before any run when `poetry_version` or `uv_version` is
+  lower, and, without `uv_version`, when the `uv` on `PATH` is lower. Older
+  versions would not keep the lock as it is: uv 0.9.2, for example, relocks
+  `uv.lock` inside the timed `saf install` (different pre-release setting),
+  adding resolution time to the measurement. Newer versions are accepted.
+- `fixture_builder.py --relock` and the larger-size locks still use the Poetry
+  version of `dependencies.toml` and the `uv` on `PATH`. When you relock with a
+  newer tool, also raise `poetry-version` or `uv-version` in
+  `dependencies.toml`, so the minimum follows the lock.
+
 ## Commands
+
+> **Run the benchmark alone on the machine.** Every run downloads packages,
+> writes thousands of files, and uses the CPU, so anything else running at the
+> same time changes the times: another benchmark session, large downloads or
+> uploads (OneDrive, Teams, a browser), Windows Update, or a heavy build. The
+> harness does not detect this. Close what you can, keep the machine plugged in,
+> and do not start a second session until the first one has finished.
 
 Run from this directory or with the full path:
 
@@ -142,23 +207,44 @@ python run_benchmarks.py --os Windows Linux --size small
 | `--dry-run` | Print the selected runs without running them. |
 | `--fail-fast` | Stop after the first failed run. |
 | `--keep-workspace` | Keep each run's `.venv`, `dist`, and installed files. |
-| `--warm-cache` | Use the user's package caches instead of a cold cache per run. |
+| `--warm-cache` | Install only: each run first fills its own package caches with an un-timed `saf install`, then times a fresh `saf install` that finds every package in them. See [Cold and warm cache](#cold-and-warm-cache). |
 | `--retries N` | Re-run a run up to N times on a fresh workspace after a transient failure (network drop, SAF's PyPI check failing, Windows temp-file lock). Default: 2. |
 | `--retry-delay SECONDS` | Wait before each retry, multiplied by the attempt number. Default: 60. |
-| `--rerun-failed` | With `--output-dir` of an existing session: re-run only the runs that did not pass, keep their old logs in `previousN/`, and rebuild the report. |
+| `--rerun-failed` | With `--output-dir` of an existing session: re-run only the runs of that session that did not pass (failed or never started), keep their old logs in `previousN/`, and rebuild the report. The session's own selection (`--os`, `--size`, `--run`, `--warm-cache`, ...) is reused unless you give selection options yourself. |
 
 Failed attempts are kept in `attemptN/` inside the run folder, and the report
 shows the number of attempts for every run. Other failures (for example a
 wrong password or a real build error) are never retried.
 
 ```powershell
-# After a long session, re-run only what failed (same selection options as the original run)
-python run_benchmarks.py --os Windows Linux --output-dir results\full_20261125 --rerun-failed
+# After a long session, re-run only what failed; the session's options are reused
+python run_benchmarks.py --output-dir results\20261201T090117Z --rerun-failed
+# Reusing the session's selection: --os Windows Linux --run 1
 ```
 
 Runs of a case alternate between Poetry and UV (`run1` Poetry, `run1` UV,
 `run2` Poetry, and so on) so that drift in machine or network speed affects
 both backends equally.
+
+### Cold and warm cache
+
+By default every run is **cold**: it gets its own empty Poetry, UV, and pip
+caches and downloads every package, like a first install on a new machine or
+in CI. Build and launch are always cold (the installer always runs on a clean
+machine).
+
+`--warm-cache` measures `saf install` when the packages are already cached,
+like a developer installing again on their own machine. Each run first runs
+`saf install` once (not timed) to fill its own caches, then removes only the
+environments (`.venv` and `.poetry/.venv`) and times a fresh `saf install`.
+SAF then repeats its whole setup (including installing Poetry), but every
+package comes from the cache. The caches stay inside the run's workspace, so
+warm runs are as reproducible as cold ones. Run cold and warm as two sessions:
+
+```powershell
+python run_benchmarks.py --stage install --run 5
+python run_benchmarks.py --warm-cache --run 5
+```
 
 ## Results
 
@@ -178,51 +264,88 @@ results/<timestamp>/
       result.json      timings, sizes, tool versions, status
 ```
 
-The report contains:
+The report contains only what compares the backends:
 
-- a Poetry versus UV table per stage with mean times and the faster backend;
-- statistics per case (mean, standard deviation, min, max, preparation time,
-  installer size, environment size);
-- the launch phase breakdown (startup/unpacking, deployment + dependency
-  installation, preload), based on the durations printed by the installer;
-- tool versions per OS, every individual run, and failures with log paths.
+- the session (command, host, cold or warm cache, passed and failed runs);
+- a Poetry versus UV table per stage: the median time per backend with the
+  fastest and slowest run, which one is faster by how much, and the passed
+  runs of each backend (install has no Network column: it has no online or
+  offline variant);
+- the median time of each phase per stage (see below);
+- tool versions per OS;
+- failures with log paths.
 
-### Internet connection per run
+Everything else measured for each run (phase times of every run, preparation
+time, installer and environment sizes, attempts) is kept in `results.json` and
+in each run's `result.json`.
 
-Every timed step downloads packages (the package caches start empty), so the
-connection affects the times. The individual runs table shows, for each run:
+The report uses the **median**, not the mean. A run can be much slower than the
+others (busy machine, stalled download, retry) but never much faster, so one
+slow run pulls the mean up. Example: Poetry runs of 119.0, 119.7, 120.9, 123.4,
+and 167.9 s have a mean of 130.2 s, a time no run actually took, but a median
+of 120.9 s. With the mean, such a run would also move the Poetry versus UV
+percentage by several points, depending only on which backend it hit. The
+fastest and slowest runs are shown next to the median, so a disturbed run
+stays visible.
 
-| Column | Meaning |
+### Phases
+
+Every stage is split into phases that add up to the stage time of each run, so
+a slow run shows which step was slow (the report shows the median of each phase,
+so its columns add up to about the total, not exactly). Install and build phases
+start at lines printed by
+`saf install` and `saf build` (each `stage.log` line is time-stamped, see
+`stage_phases.py`); launch phases use the durations printed by the installer.
+
+| Stage | Phases |
 |---|---|
-| Download (s) | time the timed command spent receiving data from the internet |
-| Download rate (MB/s) | how fast the tool downloaded during that time |
-| Internet speed (MB/s) | speed of the connection itself, measured just before the timed command |
+| install | Startup, Create venv (Poetry only), Install Poetry (Poetry only), Install packages, Dotnet, Preload |
+| build | Prepare, Python, Build environment, Solution wheel, Dependencies, Package installer |
+| launch | Startup, Deploy + dependencies, Preload |
 
-**Download rate is not the internet speed.** It depends on the connection *and*
-on how the tool downloads: UV fetches many packages at once, while pip (which
-installs Poetry before the solution's packages, in `saf install` and at launch)
-fetches one file at a time. On the same connection UV therefore usually shows
-a higher download rate; that is a real backend difference.
+`report.py` fills in install and build phases from `stage.log` for results
+recorded before phases were stored, so older sessions can be regenerated too.
 
-**Internet speed** is measured before every timed command (not timed, about
-4 s): the harness downloads the same public file (`plotly-7.2.0`, 9.7 MB, from
-`files.pythonhosted.org`) over 4 parallel connections, once to warm up and then
-again for about 3 s. It does not depend on the backend, so compare it across
-runs and sessions: a slow run with a normal internet speed was slowed by the
-tool or the machine, not by the network. If the test fails, the column shows
-`-` and the run continues.
+### How much the results vary
 
-The download time and rate come from the machine's network counters, read every
-0.25 s while the timed command runs (the downloaded MB is also kept in
-`result.json` and `stage.log`). Keep in mind:
+The report does not discuss the network. For presentations, measure once how
+much the times vary with the conditions (internet connection, machine load),
+from a few clean sessions, cold and warm:
 
-- Downloads overlap with unpacking and installing, so the download time is part
-  of the stage time, not something to subtract from it.
-- The counters cover the whole machine: other downloads running at the same
-  time are included.
-- On Windows, only physical network cards are counted (filter drivers such as
-  QoS, firewall, or VPN layers report the same traffic again). On Linux and WSL,
-  every interface except `lo` is counted.
+```powershell
+python report.py --variation results\<session1> results\<session2> results\<session3>
+```
+
+It prints three short tables, in seconds:
+
+1. **How much runs vary within a session**: the typical time of each case and
+   how much its runs differ from it, in s and %. The variation is calculated
+   with the standard deviation formula,
+   $s = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(t_i - \bar{t})^2}$, where $t_i$ are
+   the run times and $\bar{t}$ their mean; the percentage is $s / \bar{t}$.
+2. **How much the same case changes between sessions**: the lowest and highest
+   session median of each case and their difference. Medians, so one disturbed
+   run does not make a whole session look different. Needs two or more sessions
+   with the same cases and cache mode.
+3. **What a warm package cache saves**: cold and warm time of each `saf install`
+   case and the difference. Needs a cold and a `--warm-cache` session.
+
+It ends with a summary you can quote, for example:
+
+```text
+- Run to run, times vary by about +/-2%.
+- On another day, the same case is typically 4% different (at most 8%), with the internet connection and the machine load.
+- With a warm package cache, `saf install` is 14% faster with Poetry.
+- With a warm package cache, `saf install` is 33% faster with UV.
+```
+
+Only use sessions that ran alone on the machine, ideally on different days or
+times. A session that overlapped with another benchmark or a large download
+makes the numbers larger.
+
+To check why a single run was slow, compare its phase times (in its
+`result.json`) with the other runs of the same case: if a step that downloads
+nothing, such as Preload, is slow too, the machine was busy.
 
 To merge results, such as Windows and Linux sessions run separately, copy the
 run trees into one directory and regenerate the report:
@@ -233,6 +356,8 @@ python report.py results\<timestamp>
 
 ## Notes
 
+- Run one session at a time, with nothing heavy running beside it (see the
+  warning under [Commands](#commands)); the harness does not detect it.
 - On Windows, start the harness from PowerShell or `cmd`. A Git Bash/MSYS
   shell exports a Unix-style `PATH`, so `saf install` cannot find `uv` or
   start Poetry's helper process.
@@ -248,8 +373,8 @@ python report.py results\<timestamp>
 ```text
 run_benchmarks.py    command line, matrix, WSL dispatch, result tree
 lifecycle_stage.py   one timed stage in a sandboxed workspace (stdlib only)
-report.py            Markdown report; can regenerate from a result tree
-network_usage.py     network counters sampled during the timed command (stdlib only)
+report.py            Markdown report; can regenerate from a result tree; --variation across sessions
+stage_phases.py      splits install and build into phases from stage.log (stdlib only)
 fixture_builder.py   builds each run's solution from fixture/; --relock, --check, --write
-fixture/             shared solution, dependencies.toml, poetry.lock, uv.lock
+fixture/             shared solution, dependencies.toml (with [sizes]), base poetry.lock and uv.lock
 ```

@@ -11,7 +11,12 @@
 [solution]
 requires-python = ">=3.11,<3.15"
 # Poetry version used by saf-cli and saf-desktop-installer for the Poetry backend.
+# It made poetry.lock and is the lowest Poetry version the benchmark accepts.
 poetry-version = "2.5.1"
+# uv version that made uv.lock: the lowest uv version the benchmark accepts. Older
+# uv versions want to relock it (different pre-release setting), which would add
+# resolution time to the timed install.
+uv-version = "0.13.7"
 saf-cli-version = "4.5.dev0"
 
 [dependencies]
@@ -45,4 +50,18 @@ build = [
     "pyinstaller>=6.16,<7.0.0; python_version < '3.15'",
     "toml>=0.10.2,<0.11.0",
     "twine==6.0.1",
+]
+
+# Larger sizes: requirements added to a dependency group above. "small" is the
+# lists above as they are. A size only adds packages; its locks are made from
+# poetry.lock and uv.lock, so every base version stays the same. Only public
+# packages (no private index or credentials).
+[sizes.medium]
+# Pinned binary wheels without dependencies of their own: more and bigger
+# downloads, same solution code.
+ui = [
+    "duckdb==1.4.1",
+    "orjson==3.11.3",
+    "lz4==4.4.4",
+    "xxhash==3.6.0",
 ]

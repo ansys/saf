@@ -1,6 +1,6 @@
 """Benchmark SAF install, build, and installer launch with Poetry and UV.
 
-The harness builds one solution per backend from the shared fixture and
+The harness builds one solution per backend and size from the shared fixture and
 times three stages for both backends:
 
 * ``dev`` mode:  ``install`` (``saf install``) and ``build`` (``saf build``,
@@ -25,14 +25,17 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import platform
+import re
 import shlex
 import shutil
 import subprocess
 import sys
 import time
 from typing import Any
+import urllib.error
+import urllib.request
 
-from fixture_builder import LOCK_FILES
+from fixture_builder import BASE_SIZE, LOCK_FILES, Dependencies, available_sizes, make_size_locks
 from report import collect_records, write_reports
 
 SCRIPT_DIRECTORY = Path(__file__).resolve().parent
@@ -43,7 +46,9 @@ MODES = ("dev", "prod")
 MODE_STAGES = {"dev": ("install", "build"), "prod": ("launch",)}
 STAGES = ("install", "build", "launch")
 OPERATING_SYSTEMS = ("Windows", "Linux")
-SIZES = ("small",)
+# Sizes add dependencies to the shared fixture ([sizes] in fixture/dependencies.toml);
+# small is the fixture as is.
+SIZES = available_sizes()
 NETWORKS = ("online", "offline")
 BACKENDS = ("poetry", "uv")
 BACKEND_LABELS = {"poetry": "Poetry", "uv": "UV"}
@@ -53,6 +58,56 @@ DEFAULT_RUN_COUNT = 3
 FORWARDED_PREFIXES = ("POETRY_HTTP_BASIC_", "POETRY_CERTIFICATES_", "UV_INDEX_", "UV_DEFAULT_INDEX")
 FORWARDED_NAMES = ("ANSYS_GITHUB_PAT", "GITHUB_TOKEN", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY")
 PROGRESS_PREFIXES = ("Preparing", "Running")
+# A released version as published on PyPI (e.g. 2.5.1, 0.13.7, 2.1.0rc1).
+VERSION_PATTERN = re.compile(r"^[0-9][0-9A-Za-z.!+-]*$")
+
+
+def tool_version(data: dict[str, Any], key: str) -> str | None:
+    """Return a tool version from the configuration, or None when it is not set."""
+    value = data.get(key)
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str) or not VERSION_PATTERN.match(value.strip()):
+        raise ValueError(f"'{key}' must be a version string such as \"2.5.1\", got {value!r}.")
+    return value.strip()
+
+
+def version_key(version: str) -> tuple[tuple[int, ...], int]:
+    """Return a sortable key: the release numbers, then 1 for a final release, 0 for a pre/dev release.
+
+    ``2.5.1rc1`` therefore sorts below ``2.5.1``; ``2.5.1.post1`` and ``2.5.1+local`` count as ``2.5.1``.
+    """
+    match = re.match(r"^(?:\d+!)?(\d+(?:\.\d+)*)(.*)$", version.strip().lower())
+    if match is None:
+        raise ValueError(f"Unsupported version: {version!r}")
+    release = tuple(int(part) for part in match.group(1).split("."))
+    release += (0,) * (4 - len(release))  # 2.5 == 2.5.0
+    suffix = match.group(2).split("+", 1)[0]
+    final = 0 if re.match(r"^[.-]?(a|b|c|rc|alpha|beta|pre|preview|dev)", suffix) else 1
+    return release, final
+
+
+def check_minimum(tool: str, version: str, minimum: str) -> None:
+    """Refuse a tool version lower than the one the committed locks were made with."""
+    if version_key(version) < version_key(minimum):
+        raise ValueError(
+            f"{tool} {version} is older than {minimum}, the version that made the committed lock "
+            f"(fixture/dependencies.toml). Use {minimum} or newer.",
+        )
+
+
+def check_published(package: str, version: str) -> None:
+    """Fail early when ``package==version`` is not published on PyPI (one quick request)."""
+    url = f"https://pypi.org/pypi/{package}/{version}/json"
+    try:
+        with urllib.request.urlopen(url, timeout=30):
+            return
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise ValueError(f"{package} {version} is not published on PyPI.") from error
+        raise ValueError(f"Could not check {package} {version} on PyPI: HTTP {error.code}") from error
+    except (OSError, urllib.error.URLError) as error:
+        raise ValueError(f"Could not check {package} {version} on PyPI: {error}") from error
 
 
 @dataclass(frozen=True)
@@ -106,8 +161,13 @@ class HarnessConfig:
     work_root: Path = SCRIPT_DIRECTORY / ".work"
     timeout_seconds: float | None = 3600.0
     isolate_caches: bool = True
+    # Tool versions to benchmark; None keeps the default (Poetry from dependencies.toml, UV on PATH).
+    poetry_version: str | None = None
+    uv_version: str | None = None
     forward_environment: list[str] = field(default_factory=list)
     wsl: WslSettings = field(default_factory=WslSettings)
+    # Lock files of sizes larger than small, made once per session (results/<session>/locks/<size>).
+    size_locks: dict[str, Path] = field(default_factory=dict)
 
     @classmethod
     def from_file(cls, path: Path) -> HarnessConfig:
@@ -128,6 +188,8 @@ class HarnessConfig:
             config.timeout_seconds = None if timeout in (None, 0) else float(timeout)
         if "isolate_caches" in data:
             config.isolate_caches = bool(data["isolate_caches"])
+        config.poetry_version = tool_version(data, "poetry_version")
+        config.uv_version = tool_version(data, "uv_version")
         config.forward_environment = [str(name) for name in data.get("forward_environment", [])]
         wsl = data.get("wsl") or {}
         if not isinstance(wsl, dict):
@@ -206,7 +268,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         nargs="+",
         type=case_insensitive(SIZES),
         metavar="SIZE",
-        help="Solution size: small. Default: all available sizes.",
+        help=f"Solution size: {', '.join(SIZES)}. Default: all.",
     )
     selection.add_argument(
         "--backend",
@@ -226,7 +288,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         "--run",
         dest="run_count",
         type=positive_integer,
-        default=DEFAULT_RUN_COUNT,
+        default=None,
         metavar="N",
         help=f"Number of runs for every selected case (default: {DEFAULT_RUN_COUNT}).",
     )
@@ -248,7 +310,8 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     control.add_argument(
         "--warm-cache",
         action="store_true",
-        help="Use the user's Poetry/UV/pip caches instead of a cold cache per run.",
+        help="install only: each run first fills its own package caches with an un-timed `saf install`, "
+        "then times a fresh `saf install` that finds every package in them. Default stage: install.",
     )
     control.add_argument(
         "--retries",
@@ -389,6 +452,33 @@ def validate(config: HarnessConfig, plan: list[PlannedRun]) -> None:
         if host == "Windows" and os_name == "Linux":
             continue
         raise ValueError(f"{os_name} cases cannot run on {host}.")
+    minimums = Dependencies.load(config.fixture_directory)
+    if config.poetry_version and any(item.backend == "poetry" for item in plan):
+        check_minimum("Poetry", config.poetry_version, minimums.poetry_version)
+        check_published("poetry", config.poetry_version)
+    if config.uv_version:
+        check_minimum("uv", config.uv_version, minimums.uv_version)
+        check_published("uv", config.uv_version)
+    elif any(item.os_name == host for item in plan):
+        # No uv_version: the runs use the uv on PATH, which must not be older either.
+        # (Linux runs through WSL use the WSL uv; it is reported in the Environment table.)
+        found = path_uv_version()
+        if found is None:
+            raise ValueError("No uv on PATH. Install uv or set 'uv_version' in the configuration.")
+        check_minimum("uv on PATH", found, minimums.uv_version)
+
+
+def path_uv_version() -> str | None:
+    """Return the version of the ``uv`` on ``PATH`` (e.g. ``0.13.7``), or None when there is none."""
+    uv = shutil.which("uv")
+    if uv is None:
+        return None
+    try:
+        output = subprocess.run([uv, "--version"], capture_output=True, text=True, timeout=60, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"\buv\s+([0-9][0-9A-Za-z.!+-]*)", output)
+    return match.group(1) if match else None
 
 
 def worker_arguments(
@@ -402,6 +492,11 @@ def worker_arguments(
     timeout: float | None,
     keep_workspace: bool,
     isolate_caches: bool,
+    locks: str = "",
+    poetry_version: str | None = None,
+    uv_version: str | None = None,
+    tools: str = "",
+    warm_cache: bool = False,
 ) -> list[str]:
     """Return the worker command-line arguments for one run."""
     arguments = [
@@ -424,12 +519,20 @@ def worker_arguments(
         "--installer-cache",
         installer_cache,
     ]
+    if locks:
+        arguments.extend(["--locks", locks])
+    if poetry_version:
+        arguments.extend(["--poetry-version", poetry_version])
+    if uv_version:
+        arguments.extend(["--uv-version", uv_version, "--tools", tools])
     if timeout:
         arguments.extend(["--timeout", str(timeout)])
     if keep_workspace:
         arguments.append("--keep-workspace")
     if not isolate_caches:
         arguments.append("--no-isolate-caches")
+    if warm_cache:
+        arguments.append("--warm-cache")
     return arguments
 
 
@@ -453,7 +556,9 @@ def build_command(
     arguments: argparse.Namespace,
 ) -> tuple[list[str], dict[str, str]]:
     """Return the worker command and environment for native or WSL execution."""
-    isolate = config.isolate_caches and not arguments.warm_cache
+    # Each run keeps its own caches inside its workspace; --warm-cache fills them first (not timed).
+    isolate = config.isolate_caches
+    locks = config.size_locks.get(item.size)
     case_key = "/".join(part for part in (item.os_name, item.size, item.network or "online", item.backend))
     if item.os_name == current_os():
         work_root = config.work_root / session
@@ -467,6 +572,11 @@ def build_command(
             timeout=config.timeout_seconds,
             keep_workspace=arguments.keep_workspace,
             isolate_caches=isolate,
+            locks=str(locks) if locks else "",
+            poetry_version=config.poetry_version,
+            uv_version=config.uv_version,
+            tools=str(work_root / "tools"),
+            warm_cache=arguments.warm_cache,
         )
         return [sys.executable, "-u", str(WORKER_SCRIPT), *worker], os.environ.copy()
 
@@ -482,7 +592,13 @@ def build_command(
         installer_cache=f"{work_root}/installers/{case_key}",
         timeout=config.timeout_seconds,
         keep_workspace=arguments.keep_workspace,
+        locks=to_wsl_path(locks) if locks else "",
         isolate_caches=isolate,
+        poetry_version=config.poetry_version,
+        uv_version=config.uv_version,
+        # Linux needs its own uv binary, kept on the Linux side with the workspaces.
+        tools=f"{work_root}/tools",
+        warm_cache=arguments.warm_cache,
     )
     # Every argument is quoted; the worker expands "~" itself with Linux's HOME.
     script = " ".join(
@@ -574,7 +690,8 @@ def run_one(
 ) -> dict[str, Any]:
     """Run one planned benchmark, retrying transient network failures, and return its record."""
     run_directory = output_root.joinpath(*item.relative_directory.parts)
-    if run_directory.exists() and any(run_directory.iterdir()):
+    # previousN/ holds the logs of an earlier session's run (see --rerun-failed); anything else means a clash.
+    if run_directory.exists() and any(not is_archive(path) for path in run_directory.iterdir()):
         raise FileExistsError(f"Run directory is not empty: {run_directory}")
     run_directory.mkdir(parents=True, exist_ok=True)
     record: dict[str, Any] = {
@@ -639,25 +756,126 @@ def run_passed(run_directory: Path) -> bool:
         return False
 
 
+def is_archive(path: Path) -> bool:
+    """Return whether ``path`` is a ``previousN/`` folder made by :func:`archive_previous_run`."""
+    return path.is_dir() and path.name.startswith("previous") and path.name[len("previous"):].isdigit()
+
+
 def archive_previous_run(run_directory: Path) -> None:
     """Move a previous (failed) run's files into ``previousN/`` before re-running it."""
-    if not run_directory.is_dir() or not any(run_directory.iterdir()):
+    if not run_directory.is_dir():
         return
+    leftovers = [path for path in run_directory.iterdir() if not is_archive(path)]
+    if not leftovers:
+        return  # nothing to keep, for example after an interrupted rerun
     number = 1
     while (run_directory / f"previous{number}").exists():
         number += 1
     archive = run_directory / f"previous{number}"
     archive.mkdir()
-    for path in list(run_directory.iterdir()):
-        if path != archive and not path.name.startswith("previous"):
-            path.replace(archive / path.name)
+    for path in leftovers:
+        path.replace(archive / path.name)
+
+
+def default_poetry_version(config: HarnessConfig) -> str:
+    """Return the Poetry version of ``dependencies.toml`` (used when the config sets none)."""
+    return Dependencies.load(config.fixture_directory).poetry_version
+
+
+def prepare_size_locks(config: HarnessConfig, plan: list[PlannedRun], output_root: Path) -> None:
+    """Make the locks of every selected size larger than small, once per session (not timed).
+
+    The locks start from the committed base locks, so every base version is kept
+    and only the size's additions are resolved; Poetry and UV must agree. They are
+    kept in ``<results>/locks/<size>/`` and reused by ``--rerun-failed``.
+    """
+    for size in sorted({item.size for item in plan if item.size != BASE_SIZE}, key=SIZES.index):
+        destination = output_root / "locks" / size
+        print(f"Preparing {size} locks (not timed): {destination}", flush=True)
+        config.size_locks[size] = make_size_locks(size, destination, config.fixture_directory)
+
+
+# Options that choose which runs a session contains; --rerun-failed reuses the session's own values.
+SELECTION_OPTIONS = {
+    "mode": "--mode",
+    "stage": "--stage",
+    "os_names": "--os",
+    "size": "--size",
+    "backend": "--backend",
+    "network": "--network",
+    "run_count": "--run",
+    "warm_cache": "--warm-cache",
+}
+
+
+def selection_of(arguments: argparse.Namespace) -> dict[str, Any]:
+    """Return the selection options of ``arguments`` that were given (None/False means not given)."""
+    return {name: getattr(arguments, name) for name in SELECTION_OPTIONS if getattr(arguments, name)}
+
+
+def selection_text(selection: dict[str, Any]) -> str:
+    """Return a selection as command-line options, e.g. ``--os Windows Linux --run 1``."""
+    parts: list[str] = []
+    for name, option in SELECTION_OPTIONS.items():
+        value = selection.get(name)
+        if value is True:
+            parts.append(option)
+        elif isinstance(value, list):
+            parts += [option, *map(str, value)]
+        elif value:
+            parts += [option, str(value)]
+    return " ".join(parts) or "(defaults)"
+
+
+def saved_selection(output_root: Path) -> dict[str, Any] | None:
+    """Return the selection a session was started with, from its ``results.json``.
+
+    Newer sessions store it; older ones only have the command line, which is parsed again.
+    """
+    results = output_root / "results.json"
+    if not results.is_file():
+        return None
+    settings = json.loads(results.read_text(encoding="utf-8")).get("settings", {})
+    if isinstance(settings.get("selection"), dict):
+        return settings["selection"]
+    command = settings.get("command")
+    if not command:
+        return None
+    original = parse_arguments(shlex.split(command, posix=False)[1:])
+    return selection_of(original)
+
+
+def apply_saved_selection(arguments: argparse.Namespace, output_root: Path) -> None:
+    """For ``--rerun-failed`` without selection options, reuse the session's own selection."""
+    if not arguments.rerun_failed or selection_of(arguments):
+        return  # explicit options on the command line win
+    saved = saved_selection(output_root)
+    if saved is None:
+        print("No saved selection found; using the defaults.", flush=True)
+        return
+    for name, value in saved.items():
+        setattr(arguments, name, value)
+    print(f"Reusing the session's selection: {selection_text(saved)}", flush=True)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Select, execute, and report the requested benchmark matrix."""
     arguments = parse_arguments(argv)
     config, config_file = load_config(arguments)
+    if arguments.rerun_failed and arguments.output_dir is not None:
+        apply_saved_selection(arguments, resolve_output_directory(arguments.output_dir))
+    selection = selection_of(arguments)  # what the user chose, saved so --rerun-failed can reuse it
+    if arguments.run_count is None:
+        arguments.run_count = DEFAULT_RUN_COUNT
+    if arguments.warm_cache and not arguments.stage and not arguments.mode:
+        # Build and launch always start from a clean machine; only saf install has a warm-cache case.
+        arguments.stage = ["install"]
     plan = build_plan(arguments)
+    if arguments.warm_cache and any(item.stage != "install" for item in plan):
+        raise ValueError(
+            "--warm-cache only applies to the install stage: build and launch always start from a clean "
+            "machine. Use --stage install (the default with --warm-cache).",
+        )
     validate(config, plan)
     output_root = resolve_output_directory(arguments.output_dir)
 
@@ -678,17 +896,23 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.rerun_failed:
         for item in plan:
             archive_previous_run(output_root.joinpath(*item.relative_directory.parts))
-        session = f"{output_root.name}-rerun"
+        # Scratch folder name only (results stay in output_root). Keep it as short as the
+        # original: installed solutions are deep, and Windows refuses DLL paths over 260 chars.
+        session = f"{output_root.name[:-1]}R"
     else:
         if output_root.exists() and any(output_root.iterdir()):
             raise FileExistsError(f"Output directory is not empty: {output_root}")
         output_root.mkdir(parents=True, exist_ok=True)
         session = output_root.name
+    prepare_size_locks(config, plan, output_root)
     settings = {
         "command": subprocess.list2cmdline([Path(sys.argv[0]).name, *(argv or sys.argv[1:])]),
+        "selection": selection,
         "config": str(config_file) if config_file else "defaults",
         "runs_per_case": arguments.run_count,
-        "cold_cache": config.isolate_caches and not arguments.warm_cache,
+        "cache": "warm" if arguments.warm_cache else ("cold" if config.isolate_caches else "user caches"),
+        "poetry_version": config.poetry_version or f"{default_poetry_version(config)} (dependencies.toml)",
+        "uv_version": config.uv_version or "uv on PATH",
         "host": platform.node(),
         "host_os": platform.platform(),
         "started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -737,10 +961,9 @@ def cleanup_wsl_session(config: HarnessConfig, session: str) -> None:
     if config.wsl.distribution:
         command.extend(["-d", config.wsl.distribution])
     target = f"{config.wsl.work_root.rstrip('/')}/{session}"
-    if target.startswith("~/"):
-        script = f'rm -rf -- "$HOME"/{shlex.quote(target[2:])}'
-    else:
-        script = f"rm -rf -- {shlex.quote(target)}"
+    quoted = f'"$HOME"/{shlex.quote(target[2:])}' if target.startswith("~/") else shlex.quote(target)
+    # virtualenv leaves read-only directories (dr-xr-xr-x); make them writable first, or rm cannot empty them.
+    script = f"chmod -R u+rwx -- {quoted} 2>/dev/null; rm -rf -- {quoted}"
     command.extend(["--", "bash", "-lc", script])
     subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=600)
 

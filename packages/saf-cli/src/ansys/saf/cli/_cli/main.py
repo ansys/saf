@@ -45,6 +45,7 @@ from ansys.saf.cli._config.const import (
     GLOW_UI_MODULE,
     GLOW_UI_PORT,
     PORTAL_UI_PORT,
+    SAF_ARCHIVE_IGNORE_PATHS,
     SAF_CLI_EXTERNAL_URL,
     SAF_DESKTOP_LOG_TO_FILES,
     UI_FRAMEWORKS,
@@ -107,19 +108,31 @@ def _validate_namespace_root(_ctx: click.Context, _param: click.Parameter, value
     return value
 
 
-def _parse_ignore_paths(_ctx: click.Context, _param: click.Parameter, value: str | None) -> list[re.Pattern[str]]:
-    """Parse comma-separated regular expressions for Click callback."""
-
+def _compile_ignore_patterns(value: str) -> list[re.Pattern[str]]:
     patterns: list[re.Pattern[str]] = []
-    for pattern in (value or "").split(","):
+    for pattern in value.split(","):
         pattern = pattern.strip()
         if not pattern:
             continue
         try:
             patterns.append(re.compile(pattern))
         except re.error as e:
-            raise click.BadParameter(f"'{pattern}' is not a valid regular expression: {e}.") from None
+            raise ValueError(f"'{pattern}' is not a valid regular expression: {e}.") from None
     return patterns
+
+
+def _resolve_archive_ignore_patterns(
+    ctx: click.Context,
+    solution_root_dir: Path,
+    ignore_paths: str | None,
+) -> list[re.Pattern[str]]:
+    if ctx.get_parameter_source("ignore_paths") == click.core.ParameterSource.COMMANDLINE:
+        return _compile_ignore_patterns(ignore_paths or "")
+
+    env_file = solution_root_dir / ".env"
+    if env_file.is_file():
+        load_dotenv(env_file, override=False)
+    return _compile_ignore_patterns(os.environ.get(SAF_ARCHIVE_IGNORE_PATHS, ""))
 
 
 def _set_env_var_if_not_none(name: str, value: int | bool | str | None = None, env: dict[str, str] | None = None):
@@ -596,22 +609,24 @@ def execute(solution: str, command: str, cwd: Path | None, env_file: Path | None
 )
 @click.option(
     "--ignore-paths",
-    "ignore_patterns",
+    "ignore_paths",
     default=None,
     type=str,
-    callback=_parse_ignore_paths,
     help=(
         "Comma-separated regular expressions of paths to leave out of the archive. A pattern must match the whole "
         "path of a file or directory relative to the solution root directory, with forward slashes. "
-        r"For example: 'deployments/.*/data,.*\.log'."
+        r"For example: 'deployments/.*/data,.*\.log'. If not provided, patterns from "
+        f"{SAF_ARCHIVE_IGNORE_PATHS} in the solution's .env file are used when present."
     ),
 )
+@click.pass_context
 def archive(
+    ctx: click.Context,
     solution: str,
     filename: str | None,
     path: Path | None,
     extension: str | None,
-    ignore_patterns: list[re.Pattern[str]],
+    ignore_paths: str | None,
 ):
     """Create a .saf archive from the given solution.
 
@@ -622,6 +637,7 @@ def archive(
     """
     try:
         stored_solution, _ = _resolve_input_solution(solution)
+        ignore_patterns = _resolve_archive_ignore_patterns(ctx, stored_solution.root_dir, ignore_paths)
 
         if extension:
             extension = extension if extension.startswith(".") else f".{extension}"

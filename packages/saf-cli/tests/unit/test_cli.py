@@ -293,8 +293,58 @@ def test_saf_archive_with_ignore_paths(
 def test_saf_archive_with_invalid_ignore_paths(mocked_archiver: MagicMock):
     runner = CliRunner()
     result = runner.invoke(saf, ["archive", "--ignore-paths", "data,[unclosed"])
-    assert "Invalid value for '--ignore-paths': '[unclosed' is not a valid regular expression" in result.output
-    assert result.exit_code == 2
+    assert "'[unclosed' is not a valid regular expression" in result.output
+    assert result.exit_code == 1
+    mocked_archiver.assert_not_called()
+
+
+@pytest.mark.usefixtures("mocked_solution_dir")
+def test_saf_archive_reads_ignore_paths_from_solution_env(
+    mocked_stored_solution: SolutionRegistry,
+    mocked_archiver: MagicMock,
+    mocked_solution_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.delenv("SAF_ARCHIVE_IGNORE_PATHS", raising=False)
+    (mocked_solution_dir / ".env").write_text("SAF_ARCHIVE_IGNORE_PATHS=data\n", encoding="utf-8")
+    runner = CliRunner()
+    result = runner.invoke(saf, ["archive"])
+    assert result.exit_code == 0
+    mocked_archiver.assert_called_once_with(
+        solution_root_dir=mocked_stored_solution.root_dir,
+        archive_name=mocked_stored_solution.name,
+        archive_path=None,
+        archive_extension=None,
+        ignore_patterns=[re.compile("data")],
+    )
+
+
+@pytest.mark.usefixtures("mocked_solution_dir")
+def test_saf_archive_ignore_paths_flag_overrides_solution_env(
+    mocked_stored_solution: SolutionRegistry,
+    mocked_archiver: MagicMock,
+    mocked_solution_dir: Path,
+):
+    (mocked_solution_dir / ".env").write_text("SAF_ARCHIVE_IGNORE_PATHS=logs\n", encoding="utf-8")
+    runner = CliRunner()
+    result = runner.invoke(saf, ["archive", "--ignore-paths", "data"])
+    assert result.exit_code == 0
+    mocked_archiver.assert_called_once_with(
+        solution_root_dir=mocked_stored_solution.root_dir,
+        archive_name=mocked_stored_solution.name,
+        archive_path=None,
+        archive_extension=None,
+        ignore_patterns=[re.compile("data")],
+    )
+
+
+@pytest.mark.usefixtures("mocked_stored_solution", "mocked_solution_dir")
+def test_saf_archive_with_invalid_ignore_paths_from_env(mocked_archiver: MagicMock, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("SAF_ARCHIVE_IGNORE_PATHS", "data,[unclosed")
+    runner = CliRunner()
+    result = runner.invoke(saf, ["archive"])
+    assert "'[unclosed' is not a valid regular expression" in result.output
+    assert result.exit_code == 1
     mocked_archiver.assert_not_called()
 
 

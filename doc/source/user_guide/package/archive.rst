@@ -121,7 +121,9 @@ The following ``saf archive`` options are available:
         must match the whole path of a file or directory, relative to the solution's root directory and
         with forward slashes. A matching directory is left out with all its content. A pattern cannot
         contain a comma. The ``.venv``, ``.poetry``, ``.git``, ``glow``, ``portal``, and ``.github``
-        directories are always left out.
+        directories are always left out. If this option is not provided, ``saf archive`` uses the patterns
+        in :envvar:`SAF_ARCHIVE_IGNORE_PATHS` from the solution's ``.env`` file when present. This option
+        takes precedence over :envvar:`SAF_ARCHIVE_IGNORE_PATHS`.
 
 
 SAF archive command example
@@ -148,5 +150,11 @@ This example leaves out every ``data`` directory under ``deployments`` and every
 .. code-block:: text
 
     saf archive minimal-solution --ignore-paths "deployments/.*/data,.*\.log"
+
+The same patterns can be set in the solution's ``.env`` file so ``saf archive`` does not need the flag on every run:
+
+.. code-block:: text
+
+    SAF_ARCHIVE_IGNORE_PATHS=deployments/.*/data,.*\.log
 
 

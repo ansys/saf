@@ -703,6 +703,12 @@ Logging
      - Description
      - Default values
 
+   * - :envvar:`SAF_ARCHIVE_IGNORE_PATHS`
+     - Comma-separated regular expressions of paths to leave out of a ``saf archive`` run, with the same rules as
+       ``--ignore-paths``. ``saf archive`` loads this variable from the solution's ``.env`` file when ``--ignore-paths``
+       is not provided.
+     - ``None``
+
    * - :envvar:`SAF_DESKTOP_LOG_TO_FILES`
      - Specifies whether to log to files under ``$APPDATA/ansys/glow/<MySolution>/logs/`` and disable the OTel Dashboard.
 

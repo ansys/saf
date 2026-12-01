@@ -42,4 +42,5 @@ WORKSPACE_CLEAR_OPTIONS = ["hard", "soft"]
 
 # Others
 SAF_CLI_EXTERNAL_URL = "https://ansys.github.io/saf-cli-documentation"
+SAF_ARCHIVE_IGNORE_PATHS = "SAF_ARCHIVE_IGNORE_PATHS"
 SAF_DESKTOP_LOG_TO_FILES = "SAF_DESKTOP_LOG_TO_FILES"

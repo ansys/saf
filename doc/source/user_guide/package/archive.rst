@@ -116,6 +116,65 @@ The following ``saf archive`` options are available:
      -  Specifies the path to save the solution. If not provided, the current working directory
         is used.
 
+   * - ``--topology``
+     -  Specifies the deployment topology to archive: ``single`` or ``multi``. If not provided, the
+        ``deployments`` directory is archived as is. For more information, see :ref:`user_guide_archive_topology`.
+
+
+.. _user_guide_archive_topology:
+
+Archive a deployment topology
+=============================
+
+A solution can keep a single-container and a multi-container deployment in its ``deployments`` directory:
+
+.. code-block:: text
+
+    deployments/
+    ├── README.md
+    ├── single-container/
+    │   ├── Dockerfile
+    │   ├── healthcheck.sh
+    │   ├── supervisord.conf
+    │   ├── standalone/
+    │   ├── standalone-with-hps/
+    │   ├── distributed-deployment-template/
+    │   │   ├── compose.yaml
+    │   │   └── .env
+    │   └── external/
+    └── multi-container/
+        ├── Dockerfile
+        ├── README.md
+        ├── standalone/
+        ├── standalone-with-hps/
+        ├── distributed-deployment-template/
+        │   ├── compose.yaml
+        │   └── .env
+        └── external/
+
+With ``--topology single`` or ``--topology multi``, the archive contains the files of the
+``single-container`` or ``multi-container`` directory directly under ``deployments``. The other
+directory is not archived. For example, ``saf archive --topology multi`` creates this
+``deployments`` directory in the archive:
+
+.. code-block:: text
+
+    deployments/
+    ├── README.md
+    ├── Dockerfile
+    ├── standalone/
+    ├── standalone-with-hps/
+    ├── distributed-deployment-template/
+    │   ├── compose.yaml
+    │   └── .env
+    └── external/
+
+* Other files and directories in ``deployments``, such as ``README.md``, are archived. If the selected
+  directory has a file with the same name, such as ``multi-container/README.md``, that file is archived instead.
+* If the ``deployments`` directory has neither a ``single-container`` nor a ``multi-container`` directory,
+  ``--topology`` is ignored and the ``deployments`` directory is archived as is.
+* If only the other topology directory exists, the command fails and lists the available topologies.
+
 
 SAF archive command example
 ===========================
@@ -135,5 +194,11 @@ This example shows how to use SAF CLI to create a solution archive with specifie
     .. code-block:: text
 
       saf archive "D:\AnsysDev\Solutions-Manager-Doc-Migration\minimal_solution" --path "d:\AnsysDev\archived_solutions" --filename "archived_minimal_solution" --extension .archive
+
+This example creates an archive that contains the single-container deployment:
+
+.. code-block:: text
+
+    saf archive minimal-solution --topology single
 
 

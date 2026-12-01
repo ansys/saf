@@ -60,7 +60,7 @@ from ansys.saf.cli._solutions.backend_detection import enable_backend_deprecatio
 from ansys.saf.cli._solutions.environment import InstallError, setup_environment
 from ansys.saf.cli._solutions.plugins import list_available_templates, resolve_template
 from ansys.saf.cli._solutions.scaffolding import create_solution
-from ansys.saf.cli._utilities.archiver import archive_solution
+from ansys.saf.cli._utilities.archiver import TOPOLOGIES, archive_solution
 from ansys.saf.cli._utilities.backup import BackupManager
 from ansys.saf.cli._utilities.solution_modules import (
     create_solution_environment,
@@ -579,11 +579,22 @@ def execute(solution: str, command: str, cwd: Path | None, env_file: Path | None
     type=str,
     help="The extension of the archive file to create. If not provided, .saf will be used.",
 )
+@click.option(
+    "--topology",
+    default=None,
+    type=click.Choice(TOPOLOGIES, case_sensitive=False),
+    help=(
+        "The deployment topology to archive. If the solution's deployments directory contains single-container "
+        "and multi-container directories, the content of the selected one is archived directly under deployments. "
+        "If not provided, the deployments directory is archived as is."
+    ),
+)
 def archive(
     solution: str,
     filename: str | None,
     path: Path | None,
     extension: str | None,
+    topology: str | None,
 ):
     """Create a .saf archive from the given solution.
 
@@ -602,6 +613,7 @@ def archive(
             archive_name=filename or stored_solution.name,
             archive_path=Path(path) if path else None,
             archive_extension=extension,
+            topology=topology,
         )
     except Exception as e:
         _generic_exception_handler(e)

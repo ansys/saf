@@ -226,7 +226,7 @@ jobs:
 
       # Integration test helpers create solution venvs with `uv venv`.
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
 
@@ -333,7 +333,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: tagging commit
-        uses: ansys/saf-devops/apply-tag-on-commit@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+        uses: ansys/saf-devops/apply-tag-on-commit@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           tag: certified-saf-solutions-manager
 

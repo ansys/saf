@@ -109,7 +109,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Test SDK meta-package utility
         shell: bash
@@ -196,7 +196,7 @@ jobs:
             || '{}')['ansys-saf-product-manager'] || '' }}
 
       - name: "Build wheel"
-        uses: ansys/actions/build-library@f5e1481b9c128197a30d1dc1dfc52b8cd6865555 # v11.1.5
+        uses: ansys/actions/build-library@5a91d7c2c4da2e86f2b3b62ba62daad189a6b77c # v11.2.0
         with:
           library-name: ${{ env.LIBRARY_NAME }}
           checkout: false
@@ -234,7 +234,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: ${{ vars.PYTHON_VERSION }}
 
@@ -530,7 +530,7 @@ jobs:
       - ubuntu-latest
     steps:
       - name: tagging commit
-        uses: ansys/saf-devops/apply-tag-on-commit@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+        uses: ansys/saf-devops/apply-tag-on-commit@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           tag: certified-saf-sdk
 
@@ -602,7 +602,7 @@ jobs:
 
       - name: Install uv
         if: steps.package-vex.outputs.vex_path != ''
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: '3.12'
           enable-cache: false

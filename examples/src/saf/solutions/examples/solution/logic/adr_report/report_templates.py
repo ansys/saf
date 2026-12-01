@@ -68,8 +68,9 @@ def create_report_template(adr: ADR) -> Template:
     report_template = adr.create_template(BasicLayout, name=REPORT_TEMPLATE_NAME, parent=None)
     report_template.set_html(
         f"<h1>{REPORT_TITLE}</h1>"
-        "<p>This report shows every common item type of Ansys Dynamic Reporting (ADR). "
-        "Each section explains an item type and shows an example item.</p>"
+        "<p>This report shows some common item types of Ansys Dynamic Reporting (ADR)."
+        " Learn more about how to reproduce this type of reports in the documentation."
+        " Each section displays an item type and an example of what you can put in it.</p>"
     )
     report_template.save()
 

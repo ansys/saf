@@ -224,4 +224,4 @@ def hps_port(
 
 @pytest.fixture(scope="session")
 def hps_host(deployment_type: Enum) -> str:
-    return get_hps_external_name(deployment_type.value)
+    return get_hps_external_name(deployment_type)

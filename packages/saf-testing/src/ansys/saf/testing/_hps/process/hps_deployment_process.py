@@ -35,7 +35,7 @@ class HpsDeploymentProcess:
 
     @classmethod
     def run(cls, deployment_type: Enum) -> None:
-        configuring_hps_deployment(get_hps_external_name(deployment_type.name))
+        configuring_hps_deployment(get_hps_external_name(deployment_type))
         cmd = ["docker", "compose", "-f", cls.compose_file.as_posix(), "up", "-d", "--wait-timeout", "200"]
         if is_ci_run():
             cmd.append("--pull=never")

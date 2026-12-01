@@ -25,6 +25,7 @@ from ansys.saf.testing._hps.scripts.hps_installer import (
     configuring_scalar,
     get_hps_external_name,
 )
+from ansys.saf.testing._solution.deployment import is_containerized_deployment
 from ansys.saf.testing._system.process import Process
 
 
@@ -56,11 +57,9 @@ class HpsScalerProcess(Process):
         #   Use IP Address of Windows host (e.g., 172.23.80.1). Find it with `ipconfig` in Windows.
         # - Solution running in Linux/WSL Desktop + HPS Scaler running in same environment: localhost
         # - Solution running in Linux/WSL containerized + HPS Scaler running in Linux/WSL host: host.docker.internal
-        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
-
         self.product_host = product_host or (
             "localhost"
-            if deployment_type == Deployment.Desktop or platform.system() == "Windows"
+            if not is_containerized_deployment(deployment_type) or platform.system() == "Windows"
             else "host.docker.internal"
         )
         self.product_binding_host = product_binding_host
@@ -80,7 +79,7 @@ class HpsScalerProcess(Process):
 
         self._python_in_saf_product_environment = python_in_saf_product_environment
         self._saf_product_environment = saf_product_environment
-        self._hps_external_name = get_hps_external_name(deployment_type.name)
+        self._hps_external_name = get_hps_external_name(deployment_type)
 
     def start(
         self,

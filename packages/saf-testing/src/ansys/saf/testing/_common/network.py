@@ -29,6 +29,7 @@ from ansys.saf.testing._common.grpc_certificates import (
     save_certificate,
     save_private_key,
 )
+from ansys.saf.testing._solution.deployment import is_containerized_deployment
 
 
 def get_random_free_port() -> int:
@@ -59,9 +60,7 @@ def get_docker_gateway_ip() -> str:
 
 @pytest.fixture(scope="session")
 def docker_gateway_ip(deployment_type: Enum) -> str:
-    from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
-
-    if deployment_type == Deployment.MultiContainer and platform.system() == "Linux":
+    if is_containerized_deployment(deployment_type) and platform.system() == "Linux":
         return get_docker_gateway_ip()
     else:
         return "127.0.0.1"

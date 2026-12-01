@@ -30,6 +30,7 @@ from ansys.saf.testing._common.common import YieldFixture
 from ansys.saf.testing._common.network import get_random_free_port
 from ansys.saf.testing._pim.process.pim_process import PimProcess
 from ansys.saf.testing._solution.const import TestProductInstanceSystemType
+from ansys.saf.testing._solution.deployment import is_containerized_deployment
 from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
 from ansys.saf.testing._solution.end_to_end.glow_process import (
     GlowBaseProcess,
@@ -374,7 +375,7 @@ def _run_glow(
             certificates_directory=certificates_directory,
             shutdown_api_server_first=shutdown_api_server_first,
         )
-    elif deployment_type == Deployment.MultiContainer:
+    elif is_containerized_deployment(deployment_type):
         if obfuscated_glow_pythonpath:
             pytest.fail(reason="GLOW src obfuscation not supported for DockerDeployment.")
         if shutdown_api_server_first is not None:
@@ -702,7 +703,7 @@ def run_glow_production(
                 cwd=cwd,
                 certificates_directory=certificates_directory,
             )
-        elif deployment_type == Deployment.MultiContainer:
+        elif is_containerized_deployment(deployment_type):
             solution_api_port = solution_api_port if solution_api_port else get_random_free_port()
             glow_server_process = _get_glow_docker_process(
                 tmp_path_factory=tmp_path_factory,

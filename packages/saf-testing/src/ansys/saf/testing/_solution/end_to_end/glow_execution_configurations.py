@@ -28,6 +28,7 @@ from pydantic import PostgresDsn
 import yaml
 
 from ansys.saf.testing._common.network import get_random_free_port
+from ansys.saf.testing._solution.deployment import deployment_from_name, is_containerized_deployment
 
 if TYPE_CHECKING:
     from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
@@ -77,7 +78,7 @@ class BaseGlowConfiguration:
         if self._deployment_type == Deployment.Desktop:
             assert env is not None
             self._desktop_setup(env)
-        elif self._deployment_type == Deployment.MultiContainer:
+        elif is_containerized_deployment(self._deployment_type):
             assert compose_override_file
             self._docker_setup(compose_override_file)
         else:
@@ -124,7 +125,7 @@ class BaseGlowConfiguration:
         if self._deployment_type == Deployment.Desktop:
             assert env is not None
             self._desktop_teardown(env)
-        elif self._deployment_type == Deployment.MultiContainer:
+        elif is_containerized_deployment(self._deployment_type):
             self._docker_teardown()
         else:
             raise NotImplementedError("Deployment not implemented")
@@ -272,7 +273,7 @@ class DockerDeploymentConfiguration(DeploymentConfiguration):
     def env_vars_to_configure(self) -> EnvVars:
         from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 
-        return EnvVars(env_vars={"GLOW_DEPLOYMENT": Deployment.MultiContainer.value})
+        return EnvVars(env_vars={"GLOW_DEPLOYMENT": deployment_from_name("MultiContainer", Deployment).value})
 
 
 # ==================================================== [DEBUG] ==================================================== #
@@ -1021,10 +1022,10 @@ class FileSystemDataRepoConfiguration(DataRepositoryConfiguration):
         )
 
     def _docker_setup(self, compose_override_file: Path) -> None:
-        raise ValueError("DataRepository not supported for MultiContainer deployment.")
+        raise ValueError("DataRepository not supported for containerized deployment.")
 
     def _docker_teardown(self) -> None:
-        raise ValueError("DataRepository not supported for MultiContainer deployment.")
+        raise ValueError("DataRepository not supported for containerized deployment.")
 
 
 class MinervaDataRepoConfiguration(DataRepositoryConfiguration):
@@ -1044,10 +1045,10 @@ class MinervaDataRepoConfiguration(DataRepositoryConfiguration):
         return env_vars
 
     def _docker_setup(self, compose_override_file: Path) -> None:
-        raise ValueError("DataRepository not supported for MultiContainer deployment.")
+        raise ValueError("DataRepository not supported for containerized deployment.")
 
     def _docker_teardown(self) -> None:
-        raise ValueError("DataRepository not supported for MultiContainer deployment.")
+        raise ValueError("DataRepository not supported for containerized deployment.")
 
 
 # ================================================ [BDM GC] ================================================ #

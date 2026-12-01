@@ -27,6 +27,7 @@ import pytest
 
 from ansys.saf.testing._common.common import YieldFixture
 from ansys.saf.testing._solution.end_to_end._typing import ClientProtocol, SolutionProtocol
+from ansys.saf.testing._solution.deployment import is_containerized_deployment
 from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import HpsTokenPassThroughAuth
 from ansys.saf.testing._solution.end_to_end.glow_process import GlowBaseProcess
 from ansys.saf.testing._solution.end_to_end.project_context import ProjectFixture
@@ -61,15 +62,13 @@ def get_glow_client(
     mp = pytest.MonkeyPatch()  # default fixture is function-scoped.
 
     def _glow_client(glow_proc: GlowBaseProcess[T], access_token: str | None = None) -> ClientProtocol[T]:
-        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
-
-        # Careful! even if the deployment_type is MultiContainer, the client used here is initialized
+        # Careful! even for a containerized deployment, the client here is initialized
         # in the pytest session. It's not a client within a container, such as what we do in test_dash_ui.
         # We are testing an external client communicating with a containerized API server.
         # Thus, we need to configure the deployment_type for this environment if we want something
         # beyond the default settings (e.g., Desktop).
-        if deployment_type == Deployment.MultiContainer:
-            mp.setenv("GLOW_DEPLOYMENT", Deployment.MultiContainer.value)
+        if is_containerized_deployment(deployment_type):
+            mp.setenv("GLOW_DEPLOYMENT", deployment_type.value)
             mp.setenv("GLOW_UI_PROJECT_FILES_DIRECTORY", str(glow_proc.project_files_directory))
             mp.setenv("GLOW_PROJECT_FILES_DIRECTORY", f"{glow_proc.project_files_directory}")
             hps_auth_configuration = glow_proc.applied_configurations["hps_auth_configuration"]

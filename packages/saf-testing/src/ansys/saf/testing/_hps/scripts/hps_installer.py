@@ -15,6 +15,7 @@
 
 from collections.abc import Iterable, Iterator
 import contextlib
+from enum import Enum
 import json
 import os
 from pathlib import Path
@@ -29,6 +30,8 @@ import tempfile
 import click
 import httpx2
 import yaml
+
+from ansys.saf.testing._solution.deployment import is_containerized_deployment
 
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 
@@ -236,8 +239,8 @@ def configuring_keycloak():  # noqa: C901
         json.dump(keycloak_config_data, f, indent=4)
 
 
-def get_hps_external_name(deployment_type: str) -> str:
-    if deployment_type == "MultiContainer":
+def get_hps_external_name(deployment_type: Enum) -> str:
+    if is_containerized_deployment(deployment_type):
         # When the solution is containerized, we cannot use "localhost" as it refers to the container itself.
         # However, we cannot use host.docker.internal neither as it's not resolvable outside the container
         # (HPS Web UI, HPS Scaling Service...).

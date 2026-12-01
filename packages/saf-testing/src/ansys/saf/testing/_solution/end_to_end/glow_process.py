@@ -37,6 +37,7 @@ from pydantic import PostgresDsn
 from ansys.saf.testing._common.network import get_random_free_port
 from ansys.saf.testing._database.psql_container_manager import PostgresqlServerInfo
 from ansys.saf.testing._solution.const import TestProductInstanceSystemType
+from ansys.saf.testing._solution.deployment import deployment_from_name
 from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
 from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import (
     BaseGlowConfiguration,
@@ -695,7 +696,7 @@ class GlowDesktopProcess(GlowBaseProcess[T]):
     def deployment_type(self) -> Deployment:
         from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 
-        return Deployment.Desktop
+        return deployment_from_name("Desktop", Deployment)
 
     @property
     def solution_name(self) -> str:
@@ -1234,7 +1235,7 @@ class GlowDockerProcess(GlowBaseProcess[T]):
     def deployment_type(self) -> Deployment:
         from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 
-        return Deployment.MultiContainer
+        return deployment_from_name("MultiContainer", Deployment)
 
     @property
     def is_product_system_configured(self) -> bool:

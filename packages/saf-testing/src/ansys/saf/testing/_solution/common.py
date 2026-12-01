@@ -19,6 +19,7 @@ import platform
 import pytest
 
 from ansys.saf.testing._solution.const import TestProductInstanceSystemType
+from ansys.saf.testing._solution.deployment import deployment_from_name
 
 
 @pytest.fixture(scope="session")
@@ -35,7 +36,7 @@ def deployment_type(
             pytest.skip(f"Use --docker to enable {deployment} test.")
         if not is_docker_installed:
             pytest.fail(f"Install docker to enable {deployment} test.")
-    return Deployment[deployment]
+    return deployment_from_name(deployment, Deployment)
 
 
 @pytest.fixture(scope="session")

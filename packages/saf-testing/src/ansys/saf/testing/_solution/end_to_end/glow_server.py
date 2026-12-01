@@ -14,12 +14,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 from collections.abc import Callable
 import os
 from pathlib import Path
 import platform
 import shutil
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 import pytest
 import yaml
@@ -27,7 +29,6 @@ import yaml
 from ansys.saf.testing._common.common import YieldFixture
 from ansys.saf.testing._common.network import get_random_free_port
 from ansys.saf.testing._pim.process.pim_process import PimProcess
-from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 from ansys.saf.testing._solution.const import TestProductInstanceSystemType
 from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
 from ansys.saf.testing._solution.end_to_end.glow_process import (
@@ -37,6 +38,9 @@ from ansys.saf.testing._solution.end_to_end.glow_process import (
     GlowProductionProcess,
 )
 from ansys.saf.testing._solution.end_to_end.log_manager import LogContainerManager, ServiceType
+
+if TYPE_CHECKING:
+    from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 
 T = TypeVar("T", bound=SolutionProtocol)
 
@@ -347,6 +351,8 @@ def _run_glow(
     certificates_directory: Path | None = None,
     shutdown_api_server_first: bool | None = None,
 ) -> GlowBaseProcess[T]:
+    from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
     solution_api_port = solution_api_port if solution_api_port else get_random_free_port()
     if deployment_type == Deployment.Desktop:
         glow_server_process = _get_glow_desktop_process(
@@ -667,6 +673,8 @@ def run_glow_production(
         use_root_path: bool = False,
         cwd: Path | None = None,
     ) -> GlowBaseProcess[T]:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         if solution_dir.is_file():
             definition_file = solution_dir
             solution_dir = definition_file.parent

@@ -14,19 +14,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
 import platform
 import tempfile
-from typing import Any
+from typing import TYPE_CHECKING, Any
 import uuid
 
 from pydantic import PostgresDsn
 import yaml
 
 from ansys.saf.testing._common.network import get_random_free_port
-from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
+if TYPE_CHECKING:
+    from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 
 
 @dataclass
@@ -68,6 +72,8 @@ class BaseGlowConfiguration:
         return Ports()
 
     def setup(self, env: dict[str, str] | None = None, compose_override_file: Path | None = None) -> None:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         if self._deployment_type == Deployment.Desktop:
             assert env is not None
             self._desktop_setup(env)
@@ -113,6 +119,8 @@ class BaseGlowConfiguration:
         write_docker_compose_file(compose_override_content, compose_override_file)
 
     def teardown(self, env: dict[str, str] | None = None) -> None:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         if self._deployment_type == Deployment.Desktop:
             assert env is not None
             self._desktop_teardown(env)
@@ -158,6 +166,8 @@ class LoggingConfiguration(BaseGlowConfiguration):
     config_type = "logging_configuration"
 
     def __init__(self, deployment_type: Deployment, tag: str = ""):
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         super().__init__(deployment_type)
         self._glow_logging_config_files_folder: Path = Path("tests") / "mocks" / "logging_configs"
         assert self._glow_logging_config_files_folder.is_dir()
@@ -260,6 +270,8 @@ class DesktopDeploymentConfiguration(DeploymentConfiguration):
 class DockerDeploymentConfiguration(DeploymentConfiguration):
     @property
     def env_vars_to_configure(self) -> EnvVars:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         return EnvVars(env_vars={"GLOW_DEPLOYMENT": Deployment.MultiContainer.value})
 
 
@@ -860,6 +872,8 @@ class PostgreSQLConfig(DatabaseConfiguration):
 
     @property
     def env_vars_to_configure(self) -> EnvVars:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         if not self._db_location and self._deployment_type == Deployment.Desktop:
             raise RuntimeError("In desktop, if postgresql is used, location is mandatory to be specified.")
         return EnvVars(
@@ -898,6 +912,8 @@ class DefaultProjectFilesConfig(ProjectFilesConfiguration):
 
     @property
     def env_vars_to_configure(self) -> EnvVars:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         if self._deployment_type == Deployment.Desktop:
             return EnvVars(
                 env_vars={
@@ -931,6 +947,8 @@ class DefaultProjectFilesConfig(ProjectFilesConfiguration):
 class CustomProjectFilesConfig(ProjectFilesConfiguration):
     @property
     def env_vars_to_configure(self) -> EnvVars:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         assert self.project_files_dir
         if self._deployment_type == Deployment.Desktop:
             return EnvVars(
@@ -1195,6 +1213,8 @@ class GrpcCertificatesConfig(BaseGlowConfiguration):
 class WithGrpcCertificates(GrpcCertificatesConfig):
     @property
     def env_vars_to_configure(self) -> EnvVars:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         assert self._certs_dir
         certs_dir = self._certs_dir.as_posix() if self._deployment_type == Deployment.Desktop else "/certs"
         return EnvVars(
@@ -1236,6 +1256,8 @@ class NoAEDTConfiguration(AEDTConfiguration): ...
 class AEDTVersionConfiguration(AEDTConfiguration):
     @property
     def env_vars_to_configure(self) -> EnvVars:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         if self._deployment_type == Deployment.Desktop:
             return EnvVars()
         else:
@@ -1273,6 +1295,8 @@ class NoGeometryConfiguration(GeometryConfiguration): ...
 class GeometryVersionConfiguration(GeometryConfiguration):
     @property
     def env_vars_to_configure(self) -> EnvVars:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         if self._deployment_type == Deployment.Desktop:
             return EnvVars()
         else:

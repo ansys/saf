@@ -14,21 +14,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 from collections.abc import Callable
 import random
 import string
-from typing import Any, Protocol, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, cast
 import uuid
 
 import httpx2
 import pytest
 
 from ansys.saf.testing._common.common import YieldFixture
-from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 from ansys.saf.testing._solution.end_to_end._typing import ClientProtocol, SolutionProtocol
 from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import HpsTokenPassThroughAuth
 from ansys.saf.testing._solution.end_to_end.glow_process import GlowBaseProcess
 from ansys.saf.testing._solution.end_to_end.project_context import ProjectFixture
+
+if TYPE_CHECKING:
+    from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 
 T = TypeVar("T", bound=SolutionProtocol)
 
@@ -57,6 +61,8 @@ def get_glow_client(
     mp = pytest.MonkeyPatch()  # default fixture is function-scoped.
 
     def _glow_client(glow_proc: GlowBaseProcess[T], access_token: str | None = None) -> ClientProtocol[T]:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         # Careful! even if the deployment_type is MultiContainer, the client used here is initialized
         # in the pytest session. It's not a client within a container, such as what we do in test_dash_ui.
         # We are testing an external client communicating with a containerized API server.

@@ -14,6 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from collections.abc import Generator
 import json
@@ -26,7 +28,7 @@ import subprocess
 import sys
 from threading import Thread
 import time
-from typing import IO, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, IO, Any, Generic, TypeVar
 
 import httpx2
 import psutil
@@ -34,7 +36,6 @@ from pydantic import PostgresDsn
 
 from ansys.saf.testing._common.network import get_random_free_port
 from ansys.saf.testing._database.psql_container_manager import PostgresqlServerInfo
-from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 from ansys.saf.testing._solution.const import TestProductInstanceSystemType
 from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
 from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import (
@@ -50,6 +51,9 @@ from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import
     WithGrpcCertificates,
 )
 from ansys.saf.testing._solution.end_to_end.log_manager import LogContainer
+
+if TYPE_CHECKING:
+    from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T", bound=SolutionProtocol)
@@ -689,6 +693,8 @@ class GlowDesktopProcess(GlowBaseProcess[T]):
 
     @property
     def deployment_type(self) -> Deployment:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         return Deployment.Desktop
 
     @property
@@ -1226,6 +1232,8 @@ class GlowDockerProcess(GlowBaseProcess[T]):
 
     @property
     def deployment_type(self) -> Deployment:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
         return Deployment.MultiContainer
 
     @property

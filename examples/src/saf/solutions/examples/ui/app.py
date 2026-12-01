@@ -42,6 +42,7 @@ app = DashProxy(
 VISOR_BASE_PATH = os.getenv("GLOW_UI_PATH_PREFIX", "/").rstrip("/")
 init_endpoints(app, base_path=VISOR_BASE_PATH)
 
+
 def _register_adr_asset_routes_if_configured(dash_app) -> None:
     """Register ADR asset routes only when ADR is configured.
 

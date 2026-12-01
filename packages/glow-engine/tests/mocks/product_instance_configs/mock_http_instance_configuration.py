@@ -44,7 +44,9 @@ class MockHTTPInstanceVersionConfiguration(IProductInstanceVersionConfiguration)
 
     @property
     def environment(self) -> dict[str, str]:
-        root = os.environ.get("APPDATA" if sys.platform == "win32" else "XDG_DATA_HOME")
+        root = os.environ.get("SAF_MOCK_PRODUCT_ALLOWED_ROOT") or os.environ.get(
+            "APPDATA" if sys.platform == "win32" else "XDG_DATA_HOME",
+        )
         return {"SAF_MOCK_PRODUCT_ALLOWED_ROOT": root} if root else {}
 
     @property

@@ -55,6 +55,7 @@
   "author": "ANSYS, Inc. <pyansys-core@synopsys.com>",
   "license": "Apache-2.0",
   "overrides": {
+    "cross-spawn@6": "^7.1.2",
     "minimatch": "^11.0.1"
   }
 }

@@ -23,3 +23,4 @@ UI components and visualization
 
     saf_ex_plotly_graph
     saf_ex_dash_table
+    saf_ex_adr_report

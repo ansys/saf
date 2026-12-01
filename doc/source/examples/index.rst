@@ -43,6 +43,14 @@ To get detailed instructions for examples, either click a category in the left n
 
       Generate an interactive Dash data table to display a simple dataset in a solution user interface.
 
+    .. grid-item-card:: :material-outlined:`summarize;1.75em` :ref:`saf-ex-adr-report`
+      :class-card: highlight-card
+      :link-type: doc
+      :link: ui_components_visualization_examples/saf_ex_adr_report
+      :shadow: lg
+
+      Use serverless Ansys Dynamic Reporting (ADR) to generate a report, display it in a solution user interface, and export it as PDF, PowerPoint, and HTML.
+
 .. card:: :large-bold:`Data and file management`
 
   .. grid:: 3

@@ -2920,23 +2920,6 @@ dash = ">=2"
 dev = ["black", "build", "dash-iconify", "dash[ci,dev,testing] (>=4.5.0rc1)", "pytest (>=6.0.2,<8.1.0)", "pyyaml (>=5.0)", "selenium (>=4.11.0,<=4.49.0)", "wheel"]
 
 [[package]]
-name = "dash-uploader"
-version = "0.6.1"
-description = "Upload large files using resumable.js"
-optional = false
-python-versions = "*"
-groups = ["ui"]
-files = [
-    {file = "dash_uploader-0.6.1.tar.gz", hash = "sha256:3a7e9ff11db0611d8c43042d0731cfa86022b5a605366b27398e0c5c470e5c29"},
-]
-
-[package.dependencies]
-dash = ">=1.1.0"
-
-[package.extras]
-dev = ["pyyaml (>=5.3.1,<5.4.0)"]
-
-[[package]]
 name = "dataclass-wizard"
 version = "1.0.0"
 description = "A wizard-like JSON serialization library for Python dataclasses"
@@ -11469,4 +11452,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.15"
-content-hash = "dcc4da291762f3b83ee6527c260d2e1a1db6e876811698cd625aaaded75f9a35"
+content-hash = "afd0a2b9927a8501f07c1a8054512a5461bde635648540fe4a3b6930343af92d"

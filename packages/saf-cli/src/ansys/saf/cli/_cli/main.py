@@ -107,6 +107,21 @@ def _validate_namespace_root(_ctx: click.Context, _param: click.Parameter, value
     return value
 
 
+def _parse_ignore_paths(_ctx: click.Context, _param: click.Parameter, value: str | None) -> list[re.Pattern[str]]:
+    """Parse comma-separated regular expressions for Click callback."""
+
+    patterns: list[re.Pattern[str]] = []
+    for pattern in (value or "").split(","):
+        pattern = pattern.strip()
+        if not pattern:
+            continue
+        try:
+            patterns.append(re.compile(pattern))
+        except re.error as e:
+            raise click.BadParameter(f"'{pattern}' is not a valid regular expression: {e}.") from None
+    return patterns
+
+
 def _set_env_var_if_not_none(name: str, value: int | bool | str | None = None, env: dict[str, str] | None = None):
     environment = env or os.environ
     if value is not None:
@@ -579,11 +594,24 @@ def execute(solution: str, command: str, cwd: Path | None, env_file: Path | None
     type=str,
     help="The extension of the archive file to create. If not provided, .saf will be used.",
 )
+@click.option(
+    "--ignore-paths",
+    "ignore_patterns",
+    default=None,
+    type=str,
+    callback=_parse_ignore_paths,
+    help=(
+        "Comma-separated regular expressions of paths to leave out of the archive. A pattern must match the whole "
+        "path of a file or directory relative to the solution root directory, with forward slashes. "
+        r"For example: 'deployments/.*/data,.*\.log'."
+    ),
+)
 def archive(
     solution: str,
     filename: str | None,
     path: Path | None,
     extension: str | None,
+    ignore_patterns: list[re.Pattern[str]],
 ):
     """Create a .saf archive from the given solution.
 
@@ -602,6 +630,7 @@ def archive(
             archive_name=filename or stored_solution.name,
             archive_path=Path(path) if path else None,
             archive_extension=extension,
+            ignore_patterns=ignore_patterns,
         )
     except Exception as e:
         _generic_exception_handler(e)

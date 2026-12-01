@@ -116,6 +116,13 @@ The following ``saf archive`` options are available:
      -  Specifies the path to save the solution. If not provided, the current working directory
         is used.
 
+   * - ``--ignore-paths``
+     -  Specifies comma-separated regular expressions of paths to leave out of the archive. A pattern
+        must match the whole path of a file or directory, relative to the solution's root directory and
+        with forward slashes. A matching directory is left out with all its content. A pattern cannot
+        contain a comma. The ``.venv``, ``.poetry``, ``.git``, ``glow``, ``portal``, and ``.github``
+        directories are always left out.
+
 
 SAF archive command example
 ===========================
@@ -135,5 +142,11 @@ This example shows how to use SAF CLI to create a solution archive with specifie
     .. code-block:: text
 
       saf archive "D:\AnsysDev\Solutions-Manager-Doc-Migration\minimal_solution" --path "d:\AnsysDev\archived_solutions" --filename "archived_minimal_solution" --extension .archive
+
+This example leaves out every ``data`` directory under ``deployments`` and every ``.log`` file:
+
+.. code-block:: text
+
+    saf archive minimal-solution --ignore-paths "deployments/.*/data,.*\.log"
 
 

@@ -46,7 +46,6 @@ doc = [
   "docutils>=0.21; python_version>='3.12' and python_version<'4.0'",
   "nbsphinx>=0.9.8; python_version>='3.12'",
   "numpydoc>=1.10.0; python_version>='3.12'",
-  "rst2html>=2020.7.4; python_version>='3.12'",
   "rst2html5>=2.0.1; python_version>='3.12' and python_version<'4.0'",
   "ruamel-yaml>=0.19.1; python_version>='3.12'",
   "sphinx>=9.1; python_version>='3.12'",

@@ -102,7 +102,10 @@ def _split_and_conditions(filter_str: str) -> list[str]:
         ch = filter_str[i]
         if quote_char is not None:
             current.append(ch)
-            if ch == quote_char:
+            if ch == "\\" and i + 1 < len(filter_str) and filter_str[i + 1] in (quote_char, "\\"):
+                i += 1
+                current.append(filter_str[i])
+            elif ch == quote_char:
                 quote_char = None
         elif ch in ('"', "'"):
             quote_char = ch
@@ -162,6 +165,8 @@ class ParsedProjectFilter(BaseModel):
         field      = "display_name" | "description" | "date_created" | "date_modified" ;
         operator   = "=" | "!=" | "<" | ">" | "<=" | ">=" ;
         value      = quoted_string | unquoted_string | iso_datetime ;
+
+    In quoted strings, escape the enclosing quote and backslash with a backslash.
 
     Examples
     --------
@@ -223,7 +228,12 @@ class ParsedProjectFilter(BaseModel):
         # Remove quotes if value is a quoted string (e.g., 'Project Alpha', "Project Alpha")
         # Don't remove quotes if they are part of the value (e.g., 'Project "Alpha"', "Project 'Alpha'")
         if len(value_str) >= 2 and value_str[0] in {'"', "'"} and value_str[-1] == value_str[0]:
-            value = value_str[1:-1]
+            quote_char = value_str[0]
+            value = re.sub(
+                r"\\(.)",
+                lambda match: match[1] if match[1] in (quote_char, "\\") else match[0],
+                value_str[1:-1],
+            )
             if not value:
                 raise ValueError("Value cannot be an empty string.")
         else:

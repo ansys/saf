@@ -222,6 +222,23 @@ def test_quoted_value_containing_and_is_not_split():
     assert _to_sql(result) == "(lower(projects.project_display_name) LIKE '%' || 'foo and bar' || '%')"
 
 
+@pytest.mark.parametrize(
+    ("filter_str", "expected_value"),
+    [
+        (r'display_name = "a\"b\"c"', 'a"b"c'),
+        (r'display_name = "a\\b\\"', "a\\b\\"),
+        (r'display_name = "a\\\" AND date_created >= 2025-01-01"', 'a\\" AND date_created >= 2025-01-01'),
+        (r"display_name = 'it\'s AND fine'", "it's AND fine"),
+        (r'display_name = "C:\temp"', r"C:\temp"),
+    ],
+)
+def test_escaped_quoted_values_with_another_condition(filter_str: str, expected_value: str):
+    result = ParsedProjectFilter.from_str(f"{filter_str} AND date_modified >= 2025-02-01")
+    assert len(result.conditions) == 2
+    assert result.conditions[0].value == expected_value
+    assert result.conditions[1].field == FilterableFields.date_modified
+
+
 def test_unknown_logical_operator_is_ignored():
     """OR is not supported; the entire text after '=' is treated as the value."""
     result = ParsedProjectFilter.from_str("display_name = value OR display_name = another")

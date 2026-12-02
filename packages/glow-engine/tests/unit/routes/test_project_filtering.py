@@ -75,6 +75,21 @@ def test_list_projects_filter_by_str_field(
         assert {p["display_name"] for p in data["projects"]} == matching_projects
 
 
+def test_list_projects_filter_escaped_search(
+    client: TestClient,
+    create_project: Callable[[str, str], Response],
+):
+    display_name = 'Name\\" AND date_created >= 2099-01-01'
+    assert create_project(display_name).status_code == status.HTTP_201_CREATED
+    assert create_project("Another project").status_code == status.HTTP_201_CREATED
+
+    filter_expr = r'display_name = "Name\\\" AND date_created >= 2099-01-01" AND date_created >= 2000-01-01'
+    response = client.get("/projects", params={"filter": filter_expr})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert [project["display_name"] for project in response.json()["projects"]] == [display_name]
+
+
 @pytest.mark.parametrize("date_field", ["date_created", "date_modified"])
 @pytest.mark.parametrize(
     ("filter_expr", "matching_projects"),

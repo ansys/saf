@@ -97,13 +97,18 @@ The reports in ``dist/dependabot-alerts-<ecosystem>.md`` and
 versions meet each suggested patch version. Meeting a patch version alone does
 not establish that an alert is resolved; check Dependabot after the PR merges.
 The workflow creates separate PRs for Python and npm changes; template lock
-files remain in their existing separate job. Scheduled runs consider alerts
+files remain in their existing separate job. A PR includes only changed
+manifests for which every selected alert meets its patched version and falls
+outside the advisory's vulnerable range. Manifests with missing patches or
+unverified versions are excluded, and the PR lists only alerts for complete
+manifests. Scheduled runs consider alerts
 created in the preceding 36 hours, which overlaps consecutive daily runs so
 that delayed or skipped runs do not leave a gap; manual runs default to all
 open alerts and can specify a creation-time window in whole hours. Previously
 open alerts older than the window are not retried by scheduled runs. When the
-existing update branch cannot be merged with main, the workflow resets it to
-main and processes all open alerts so that no earlier update is lost.
+existing update branch is resumed, the workflow processes all open alerts so
+that earlier changes are reverified. If it cannot be merged with main, the
+workflow resets it to main.
 
 Behavior
 --------

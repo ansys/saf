@@ -5,14 +5,14 @@
 """Export Dependabot alerts of a repository to a Markdown report.
 
 The script queries the GitHub GraphQL API (``repository.vulnerabilityAlerts``),
-optionally filters alerts by package name and/or manifest file, and writes a
-Markdown table with the severity, manifest file, package name and patched
+optionally filters alerts by package name, manifest file, and/or creation time,
+and writes a Markdown table with the severity, manifest file, package name and patched
 version. It also reports potential dependency paths from local uv and Poetry
 lock files when those manifests are available. The paths combine runtime,
 optional-extra and development dependencies; they do not prove that a
-component is installed for a particular product configuration. Omit either
-filter to include all packages or manifests, respectively; omit both to include
-all alerts.
+component is installed for a particular product configuration. Omit the
+package or manifest filter to include all packages or manifests, respectively;
+omit all filters to include every alert in the requested states.
 
 Requirements:
   - Set the GITHUB_TOKEN environment variable with a token that can read
@@ -24,11 +24,12 @@ Usage:
     uv run retrieve_dependabot_alerts.py --repository owner/repo
     uv run retrieve_dependabot_alerts.py --repository owner/repo --package requests \
         --manifest backend/requirements.txt --state OPEN FIXED --output alerts.md
+    uv run retrieve_dependabot_alerts.py --created-within-hours 24
 """
 
 import argparse
 from collections import deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta, timezone
 import os
 from pathlib import Path
 import re
@@ -160,6 +161,26 @@ def _filter_alerts(
         wanted_path = _normalize_path(manifest)
         alerts = [a for a in alerts if _normalize_path(a["vulnerableManifestPath"]) == wanted_path]
     return alerts
+
+
+def _filter_created_within(
+    alerts: list[dict[str, Any]], hours: int, *, now: datetime | None = None
+) -> list[dict[str, Any]]:
+    """Keep alerts created within the inclusive UTC time window."""
+    if hours <= 0:
+        raise ValueError("The creation-time window must be a positive number of hours.")
+    end = now if now is not None else datetime.now(UTC)
+    if end.tzinfo is None or end.utcoffset() is None:
+        raise ValueError("The current time must include a timezone.")
+    start = end - timedelta(hours=hours)
+    matching = []
+    for alert in alerts:
+        created = datetime.fromisoformat(alert["createdAt"])
+        if created.tzinfo is None or created.utcoffset() is None:
+            raise ValueError(f"Alert {alert['number']} has a creation time without a timezone.")
+        if start <= created <= end:
+            matching.append(alert)
+    return matching
 
 
 # ---------------------------------------------------------------------------
@@ -609,13 +630,21 @@ def parse_args() -> argparse.Namespace:
         help="Alert states to include (default: OPEN).",
     )
     parser.add_argument(
+        "--created-within-hours",
+        type=int,
+        help="Include only alerts created within this many hours (must be positive).",
+    )
+    parser.add_argument(
         "--output",
         help=(
             "Output Markdown file (default: dist/dependabot_alerts_<repo>_<filters>.md; "
             "uses 'all' when no filters are given)."
         ),
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.created_within_hours is not None and args.created_within_hours <= 0:
+        parser.error("--created-within-hours must be a positive number of hours.")
+    return args
 
 
 def _write_github_output(suggested_patches: List[tuple[str, str, str]]) -> None:
@@ -654,9 +683,13 @@ def main() -> List[tuple[str, str, str]]:
         sys.exit(1)
 
     matching = _filter_alerts(alerts, args.package, args.manifest)
+    if args.created_within_hours is not None:
+        matching = _filter_created_within(matching, args.created_within_hours)
     dependency_records = _package_records(matching, Path.cwd())
     suggested_patches = _overall_suggested_patches(matching)
     filters = _describe_filters(args.package, args.manifest)
+    if args.created_within_hours is not None:
+        filters += f", created within {args.created_within_hours} hours"
     if args.output:
         output = args.output
     else:

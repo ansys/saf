@@ -17,11 +17,11 @@
 from __future__ import annotations
 
 import importlib
-import logging
 import os
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 import platform
 from typing import TYPE_CHECKING, Annotated, Literal
+import warnings
 
 from pydantic import (
     Discriminator,
@@ -69,8 +69,6 @@ if TYPE_CHECKING:
     from typing import Self
 
     from ansys.saf.glow._core.solution import Solution
-
-logger = logging.getLogger(__name__)
 
 
 def auth_disabled_from_environment() -> bool:
@@ -577,7 +575,11 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_legacy_deployment(cls, value: object) -> object:
         if value == "DockerCompose":
-            logger.warning("GLOW_DEPLOYMENT=DockerCompose is deprecated. Use MultiContainer instead.")
+            warnings.warn(
+                "GLOW_DEPLOYMENT=DockerCompose is deprecated. Use MultiContainer instead.",
+                DeprecationWarning,
+                stacklevel=1,
+            )
             return "MultiContainer"
         return value
 

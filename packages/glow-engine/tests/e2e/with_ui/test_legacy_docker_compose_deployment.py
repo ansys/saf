@@ -49,7 +49,12 @@ class LegacyDockerComposeDeploymentConfiguration(DeploymentConfiguration):
     @property
     def env_vars_to_configure(self) -> EnvVars:
         # Applied to both the api and ui containers.
-        return EnvVars(env_vars={"GLOW_DEPLOYMENT": "DockerCompose"})
+        return EnvVars(
+            env_vars={
+                "GLOW_DEPLOYMENT": "DockerCompose",
+                "PYTHONWARNINGS": "default:GLOW_DEPLOYMENT=DockerCompose is deprecated:DeprecationWarning",
+            },
+        )
 
 
 def test_dockercompose_solution_runs_as_multicontainer(

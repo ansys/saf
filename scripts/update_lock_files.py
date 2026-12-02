@@ -98,9 +98,12 @@ versions meet each suggested patch version. Meeting a patch version alone does
 not establish that an alert is resolved; check Dependabot after the PR merges.
 The workflow creates separate PRs for Python and npm changes; template lock
 files remain in their existing separate job. Scheduled runs consider alerts
-created in the preceding 24 hours; manual runs default to all open alerts and
-can specify a creation-time window. Previously open alerts older than the
-window are not retried by scheduled runs.
+created in the preceding 36 hours, which overlaps consecutive daily runs so
+that delayed or skipped runs do not leave a gap; manual runs default to all
+open alerts and can specify a creation-time window in whole hours. Previously
+open alerts older than the window are not retried by scheduled runs. When the
+existing update branch cannot be merged with main, the workflow resets it to
+main and processes all open alerts so that no earlier update is lost.
 
 Behavior
 --------
@@ -270,14 +273,14 @@ def parse_packages(packages: str) -> list[str]:
     return parsed_packages
 
 
-def get_poetry_versions(lock_file: Path, packages: Sequence[str]) -> dict[str, str | None]:
-    """Extract package versions from a poetry.lock file."""
+def get_toml_lock_versions(lock_file: Path, packages: Sequence[str]) -> dict[str, str | None]:
+    """Extract package versions from a poetry.lock or uv.lock file."""
     versions: dict[str, str | None] = {pkg: None for pkg in packages}
     if not lock_file.exists():
         return versions
 
     content = lock_file.read_text(encoding="utf-8")
-    # Poetry lock format: [[package]]\nname = "pkg"\nversion = "1.0.0"
+    # Both formats: [[package]]\nname = "pkg"\nversion = "1.0.0"
     package_pattern = re.compile(
         r'\[\[package\]\]\s*\nname\s*=\s*"([^"]+)"\s*\nversion\s*=\s*"([^"]+)"',
         re.MULTILINE,
@@ -285,29 +288,6 @@ def get_poetry_versions(lock_file: Path, packages: Sequence[str]) -> dict[str, s
     for match in package_pattern.finditer(content):
         name, version = match.groups()
         # Normalize package name (replace - with _ for comparison)
-        normalized_name = name.lower().replace("-", "_")
-        for pkg in packages:
-            if pkg.lower().replace("-", "_") == normalized_name:
-                versions[pkg] = version
-                break
-
-    return versions
-
-
-def get_uv_versions(lock_file: Path, packages: Sequence[str]) -> dict[str, str | None]:
-    """Extract package versions from a uv.lock file."""
-    versions: dict[str, str | None] = {pkg: None for pkg in packages}
-    if not lock_file.exists():
-        return versions
-
-    content = lock_file.read_text(encoding="utf-8")
-    # uv.lock format: [[package]]\nname = "pkg"\nversion = "1.0.0"
-    package_pattern = re.compile(
-        r'\[\[package\]\]\s*\nname\s*=\s*"([^"]+)"\s*\nversion\s*=\s*"([^"]+)"',
-        re.MULTILINE,
-    )
-    for match in package_pattern.finditer(content):
-        name, version = match.groups()
         normalized_name = name.lower().replace("-", "_")
         for pkg in packages:
             if pkg.lower().replace("-", "_") == normalized_name:
@@ -383,40 +363,42 @@ def find_npm_project_dirs(root_dir: Path) -> list[Path]:
     return sorted({npm_lock_file.parent for npm_lock_file in npm_lock_files})
 
 
-def update_poetry_locks(
+def _update_locks(
     project_dirs: Sequence[Path],
     packages: Sequence[str],
     *,
-    one_by_one: bool = False,
-    uv_options: Sequence[str] = (),
-    run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    lock_name: str,
+    get_versions: Callable[[Path, Sequence[str]], dict[str, str | None]],
+    build_command: Callable[[Sequence[str]], list[str]],
+    one_by_one: bool,
+    run: Callable[..., subprocess.CompletedProcess[str]],
 ) -> list[LockFileUpdate]:
-    """Run Poetry's lock-only package update in each project directory."""
+    """Run a package manager's update command in each project directory and record version changes."""
     results: list[LockFileUpdate] = []
-    run = _with_manager_pyproject(run, "poetry")
-    base_command = ["uvx", *uv_options, "--with", "poetry==2.5.1", "poetry", "update"]
+
+    def run_update(project_dir: Path, targets: Sequence[str]) -> str | None:
+        try:
+            run(build_command(targets), cwd=project_dir, check=True, capture_output=True, text=True)
+        except subprocess.CalledProcessError as err:
+            error = err.stderr.strip() if err.stderr else "Unknown error"
+            print(f"  Warning: failed to update {targets[0] if one_by_one else project_dir / lock_name}")
+            if err.stderr:
+                for line in error.splitlines():
+                    print(f"    {line}")
+            return error
+        return None
 
     for project_dir in project_dirs:
-        lock_file = project_dir / "poetry.lock"
+        lock_file = project_dir / lock_name
         print(f"Updating {lock_file}")
 
-        versions_before = get_poetry_versions(lock_file, packages)
+        versions_before = get_versions(lock_file, packages)
         update_result = LockFileUpdate(lock_file=lock_file)
 
         if one_by_one:
             for package in packages:
-                command = [*base_command, package, "--lock"]
-                error = None
-                try:
-                    run(command, cwd=project_dir, check=True, capture_output=True, text=True)
-                except subprocess.CalledProcessError as err:
-                    error = err.stderr.strip() if err.stderr else "Unknown error"
-                    print(f"  Warning: failed to update {package}")
-                    if err.stderr:
-                        for line in err.stderr.strip().splitlines():
-                            print(f"    {line}")
-
-                versions_after = get_poetry_versions(lock_file, [package])
+                error = run_update(project_dir, [package])
+                versions_after = get_versions(lock_file, [package])
                 update_result.package_updates.append(
                     PackageUpdate(
                         package=package,
@@ -426,32 +408,43 @@ def update_poetry_locks(
                     )
                 )
         else:
-            command = [*base_command, *packages, "--lock"]
-            error = None
-            try:
-                run(command, cwd=project_dir, check=True, capture_output=True, text=True)
-            except subprocess.CalledProcessError as err:
-                error = err.stderr.strip() if err.stderr else "Unknown error"
-                print(f"  Warning: failed to update {lock_file}")
-                if err.stderr:
-                    for line in err.stderr.strip().splitlines():
-                        print(f"    {line}")
-                update_result.error = error
-
-            versions_after = get_poetry_versions(lock_file, packages)
+            error = run_update(project_dir, packages)
+            update_result.error = error
+            versions_after = get_versions(lock_file, packages)
             for package in packages:
                 update_result.package_updates.append(
                     PackageUpdate(
                         package=package,
                         version_before=versions_before[package],
                         version_after=versions_after[package],
-                        error=error if error else None,
+                        error=error,
                     )
                 )
 
         results.append(update_result)
 
     return results
+
+
+def update_poetry_locks(
+    project_dirs: Sequence[Path],
+    packages: Sequence[str],
+    *,
+    one_by_one: bool = False,
+    uv_options: Sequence[str] = (),
+    run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> list[LockFileUpdate]:
+    """Run Poetry's lock-only package update in each project directory."""
+    base_command = ["uvx", *uv_options, "--with", "poetry==2.5.1", "poetry", "update"]
+    return _update_locks(
+        project_dirs,
+        packages,
+        lock_name="poetry.lock",
+        get_versions=get_toml_lock_versions,
+        build_command=lambda targets: [*base_command, *targets, "--lock"],
+        one_by_one=one_by_one,
+        run=_with_manager_pyproject(run, "poetry"),
+    )
 
 
 def update_uv_locks(
@@ -463,67 +456,25 @@ def update_uv_locks(
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
 ) -> list[LockFileUpdate]:
     """Run uv's lock-only package update in each project directory."""
-    results: list[LockFileUpdate] = []
-    run = _with_manager_pyproject(run, "uv")
+    return _update_locks(
+        project_dirs,
+        packages,
+        lock_name="uv.lock",
+        get_versions=get_toml_lock_versions,
+        build_command=lambda targets: [
+            "uv",
+            "lock",
+            *uv_options,
+            *(arg for target in targets for arg in ("--upgrade-package", target)),
+        ],
+        one_by_one=one_by_one,
+        run=_with_manager_pyproject(run, "uv"),
+    )
 
-    for project_dir in project_dirs:
-        lock_file = project_dir / "uv.lock"
-        print(f"Updating {lock_file}")
 
-        versions_before = get_uv_versions(lock_file, packages)
-        update_result = LockFileUpdate(lock_file=lock_file)
-
-        if one_by_one:
-            for package in packages:
-                command = ["uv", "lock", *uv_options, "--upgrade-package", package]
-                error = None
-                try:
-                    run(command, cwd=project_dir, check=True, capture_output=True, text=True)
-                except subprocess.CalledProcessError as err:
-                    error = err.stderr.strip() if err.stderr else "Unknown error"
-                    print(f"  Warning: failed to update {package}")
-                    if err.stderr:
-                        for line in err.stderr.strip().splitlines():
-                            print(f"    {line}")
-
-                versions_after = get_uv_versions(lock_file, [package])
-                update_result.package_updates.append(
-                    PackageUpdate(
-                        package=package,
-                        version_before=versions_before[package],
-                        version_after=versions_after[package],
-                        error=error,
-                    )
-                )
-        else:
-            command = ["uv", "lock", *uv_options]
-            for package in packages:
-                command += ["--upgrade-package", package]
-            error = None
-            try:
-                run(command, cwd=project_dir, check=True, capture_output=True, text=True)
-            except subprocess.CalledProcessError as err:
-                error = err.stderr.strip() if err.stderr else "Unknown error"
-                print(f"  Warning: failed to update {lock_file}")
-                if err.stderr:
-                    for line in err.stderr.strip().splitlines():
-                        print(f"    {line}")
-                update_result.error = error
-
-            versions_after = get_uv_versions(lock_file, packages)
-            for package in packages:
-                update_result.package_updates.append(
-                    PackageUpdate(
-                        package=package,
-                        version_before=versions_before[package],
-                        version_after=versions_after[package],
-                        error=error if error else None,
-                    )
-                )
-
-        results.append(update_result)
-
-    return results
+def npm_command(*arguments: str) -> list[str]:
+    """Build an npm command line that can run without a shell on every platform."""
+    return ["npm.cmd" if os.name == "nt" else "npm", *arguments]
 
 
 def update_npm_locks(
@@ -534,64 +485,15 @@ def update_npm_locks(
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
 ) -> list[LockFileUpdate]:
     """Run npm update for packages in each project directory."""
-    results: list[LockFileUpdate] = []
-
-    for project_dir in project_dirs:
-        lock_file = project_dir / "package-lock.json"
-        print(f"Updating {lock_file}")
-
-        versions_before = get_npm_versions(lock_file, packages)
-        update_result = LockFileUpdate(lock_file=lock_file)
-
-        if one_by_one:
-            for package in packages:
-                command = ["npm", "update", package]
-                error = None
-                try:
-                    run(command, cwd=project_dir, check=True, capture_output=True, text=True, shell=True)
-                except subprocess.CalledProcessError as err:
-                    error = err.stderr.strip() if err.stderr else "Unknown error"
-                    print(f"  Warning: failed to update {package}")
-                    if err.stderr:
-                        for line in err.stderr.strip().splitlines():
-                            print(f"    {line}")
-
-                versions_after = get_npm_versions(lock_file, [package])
-                update_result.package_updates.append(
-                    PackageUpdate(
-                        package=package,
-                        version_before=versions_before[package],
-                        version_after=versions_after[package],
-                        error=error,
-                    )
-                )
-        else:
-            command = ["npm", "update", *packages]
-            error = None
-            try:
-                run(command, cwd=project_dir, check=True, capture_output=True, text=True, shell=True)
-            except subprocess.CalledProcessError as err:
-                error = err.stderr.strip() if err.stderr else "Unknown error"
-                print(f"  Warning: failed to update {lock_file}")
-                if err.stderr:
-                    for line in err.stderr.strip().splitlines():
-                        print(f"    {line}")
-                update_result.error = error
-
-            versions_after = get_npm_versions(lock_file, packages)
-            for package in packages:
-                update_result.package_updates.append(
-                    PackageUpdate(
-                        package=package,
-                        version_before=versions_before[package],
-                        version_after=versions_after[package],
-                        error=error if error else None,
-                    )
-                )
-
-        results.append(update_result)
-
-    return results
+    return _update_locks(
+        project_dirs,
+        packages,
+        lock_name="package-lock.json",
+        get_versions=get_npm_versions,
+        build_command=lambda targets: npm_command("update", *targets),
+        one_by_one=one_by_one,
+        run=run,
+    )
 
 
 def generate_report(
@@ -676,6 +578,7 @@ def generate_report(
 
 LOCK_NAMES = {"python": {"uv.lock", "poetry.lock"}, "npm": {"package-lock.json"}}
 ECOSYSTEM = {"python": "PIP", "npm": "NPM"}
+PARTIAL_FIX_MARKER = "> **Partial fix:**"
 PACKAGE_PATTERNS = {
     "python": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z"),
     "npm": re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*\Z"),
@@ -771,13 +674,7 @@ def update_package(lock: Path, package: str, ecosystem: str) -> str | None:
     elif lock.name == "poetry.lock":
         result = update_poetry_locks([lock.parent], [package], one_by_one=True)
     else:
-        command = [
-            "npm.cmd" if os.name == "nt" else "npm",
-            "update",
-            "--package-lock-only",
-            "--ignore-scripts",
-            package,
-        ]
+        command = npm_command("update", "--package-lock-only", "--ignore-scripts", package)
         try:
             subprocess.run(command, cwd=lock.parent, check=True, capture_output=True, text=True)
         except subprocess.CalledProcessError as exc:
@@ -867,6 +764,7 @@ def render_updates(
     attempts: dict[tuple[str, str], tuple[list[str], str | None]],
 ) -> list[str]:
     lines = ["# Alerted lockfile update results", ""]
+    unresolved = 0
     for (path, package), package_alerts in sorted(grouped.items()):
         lines.extend([f"## `{path}` - `{package}`", ""])
         if (path, package) not in attempts:
@@ -888,9 +786,16 @@ def render_updates(
             status = patched_status(after, patched, ecosystem) if patched else "no patch available"
             lines.append(f"- Alert #{alert['number']} (patch {patched or 'none'}): {status}")
             if patched and status != "meets patch version":
+                unresolved += 1
                 print(f"::warning::{path}: {package}: {status}")
         lines.append("")
 
+    if unresolved:
+        lines[2:2] = [
+            f"{PARTIAL_FIX_MARKER} {unresolved} alert(s) are not confirmed to meet their patched version; "
+            "the update is partial and needs manual follow-up.",
+            "",
+        ]
     if not grouped:
         lines.append("No applicable open alerts.")
     return lines

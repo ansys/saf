@@ -22,7 +22,7 @@ on:
         type: boolean
         default: true
       created-within-hours:
-        description: "Only include alerts created in this many hours; 0 includes all open alerts"
+        description: "Only include alerts created in this many whole hours; 0 includes all open alerts"
         type: number
         default: 0
 
@@ -35,9 +35,8 @@ permissions:
 
 env:
   LOCK_FILES_DIR: packages/saf-cli/src/ansys/saf/cli/_solutions/templates/solution/{{cookiecutter.__solution_name}}/lock_files
-  UPDATE_BRANCH: ${{ github.run_id }}/update-solution-template-lock-files
   UV_PYTHON: "3.12"
-  ALERT_CREATED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '24' || inputs.created-within-hours }}
+  ALERT_CREATED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '36' || inputs.created-within-hours }}
 
 jobs:
   update-solution-template-lock-files:
@@ -50,13 +49,50 @@ jobs:
         with:
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
           fetch-depth: 0
-          persist-credentials: true # required for pushing the update branch
+          persist-credentials: false # the token is only provided to the push step, not left in .git/config
 
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
           enable-cache: false
+
+      - name: Resume an existing pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL != '' && secrets.PYANSYS_CI_BOT_EMAIL
+            || 'actions@github.com' }}
+          USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
+            || 'actions' }}
+        run: |
+          # Branch names must start with a number, so a new branch is prefixed with the run id; an open PR's
+          # existing branch is found by its suffix and reused.
+          suffix="update-solution-template-lock-files"
+          match=$(gh pr list --base main --state open --limit 200 --json number,headRefName,isCrossRepository \
+            | jq -r --arg suffix "${suffix}" \
+              'map(select(.isCrossRepository == false and (.headRefName | test("^[0-9]+/" + $suffix + "$")))) | first // empty | "\(.number) \(.headRefName)"')
+          if [[ -n "${match}" ]]; then
+            existing_pr="${match%% *}"
+            branch="${match#* }"
+          else
+            existing_pr=""
+            branch="${GITHUB_RUN_ID}/${suffix}"
+          fi
+          echo "UPDATE_BRANCH=${branch}" >> "$GITHUB_ENV"
+          echo "EXISTING_PR=${existing_pr}" >> "$GITHUB_ENV"
+          if [[ -n "${existing_pr}" ]]; then
+            git config user.email "${EMAIL}"
+            git config user.name "${USERNAME}"
+            git switch --create "${branch}" --track "origin/${branch}"
+            if ! git merge --no-edit origin/main; then
+              # Lock files conflict easily; restart from main and rebuild the whole update set from all open alerts.
+              echo "::warning::Could not merge main into ${branch}; resetting it to main and processing all open alerts"
+              git merge --abort
+              git reset --hard origin/main
+              echo "ALERT_WINDOW_OVERRIDE=0" >> "$GITHUB_ENV"
+            fi
+          fi
 
       - name: Retrieve Dependabot alerts (dash)
         id: alerts-dash
@@ -66,8 +102,9 @@ jobs:
         run: |
           mkdir -p dist
           args=(--manifest "${LOCK_FILES_DIR}/dash/uv.lock" --output dist/dependabot_alerts_dash.md)
-          if [[ -n "${ALERT_CREATED_WITHIN_HOURS}" && "${ALERT_CREATED_WITHIN_HOURS}" != "0" ]]; then
-            args+=(--created-within-hours "${ALERT_CREATED_WITHIN_HOURS}")
+          window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
+          if [[ -n "${window}" && "${window}" != "0" ]]; then
+            args+=(--created-within-hours "${window}")
           fi
           uv run scripts/retrieve_dependabot_alerts.py "${args[@]}"
 
@@ -78,8 +115,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
         run: |
           args=(--manifest "${LOCK_FILES_DIR}/no_ui/uv.lock" --output dist/dependabot_alerts_no_ui.md)
-          if [[ -n "${ALERT_CREATED_WITHIN_HOURS}" && "${ALERT_CREATED_WITHIN_HOURS}" != "0" ]]; then
-            args+=(--created-within-hours "${ALERT_CREATED_WITHIN_HOURS}")
+          window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
+          if [[ -n "${window}" && "${window}" != "0" ]]; then
+            args+=(--created-within-hours "${window}")
           fi
           uv run scripts/retrieve_dependabot_alerts.py "${args[@]}"
 
@@ -154,10 +192,19 @@ jobs:
         run: |
           git config user.email "${EMAIL}"
           git config user.name "${USERNAME}"
-          git switch --create "${UPDATE_BRANCH}"
+          if [[ "$(git branch --show-current)" != "${UPDATE_BRANCH}" ]]; then
+            git switch --create "${UPDATE_BRANCH}"
+          fi
           git add -- "${LOCK_FILES_DIR}"
           git commit -m "chore(deps): update solution template lock files for Dependabot alerts"
-          git push --force origin "HEAD:${UPDATE_BRANCH}"
+          auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" push --force-with-lease origin "HEAD:${UPDATE_BRANCH}"
+
+          existing_pr="${EXISTING_PR}"
+          if [[ -n "${existing_pr}" ]]; then
+            gh pr view "${existing_pr}" --json body --jq .body > dist/previous_pr_body.md
+          fi
 
           {
             echo "Automated update of the solution template \`uv.lock\` files to resolve open Dependabot alerts."
@@ -170,12 +217,16 @@ jobs:
             echo
             echo "## Related Issues"
             echo
-            grep -h '^- Related Issue ' dist/dependabot_alerts_dash.md dist/dependabot_alerts_no_ui.md | sort -u || true
+            {
+              grep -h '^- Related Issue ' dist/dependabot_alerts_dash.md dist/dependabot_alerts_no_ui.md || true
+              if [[ -f dist/previous_pr_body.md ]]; then
+                grep '^- Related Issue ' dist/previous_pr_body.md || true
+              fi
+            } | sort -u
             echo
             echo "Generated by the [${GITHUB_WORKFLOW}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) workflow."
           } > dist/pr_body.md
 
-          existing_pr=$(gh pr list --head "${UPDATE_BRANCH}" --base main --state open --json number --jq '.[0].number')
           if [[ -n "${existing_pr}" ]]; then
             gh pr edit "${existing_pr}" --body-file dist/pr_body.md
             echo "Updated existing pull request #${existing_pr}"
@@ -228,7 +279,7 @@ jobs:
         with:
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
           fetch-depth: 0
-          persist-credentials: true # required for pushing the update branch
+          persist-credentials: false # the token is only provided to the push step, not left in .git/config
 
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -252,13 +303,32 @@ jobs:
             || 'actions' }}
           ECOSYSTEM: ${{ matrix.ecosystem }}
         run: |
-          branch="update-${ECOSYSTEM}-lock-files"
-          existing_pr=$(gh pr list --head "${branch}" --base main --state open --json number --jq '.[0].number')
+          # Branch names must start with a number, so a new branch is prefixed with the run id; an open PR's
+          # existing branch is found by its suffix and reused.
+          suffix="update-${ECOSYSTEM}-lock-files"
+          match=$(gh pr list --base main --state open --limit 200 --json number,headRefName,isCrossRepository \
+            | jq -r --arg suffix "${suffix}" \
+              'map(select(.isCrossRepository == false and (.headRefName | test("^[0-9]+/" + $suffix + "$")))) | first // empty | "\(.number) \(.headRefName)"')
+          if [[ -n "${match}" ]]; then
+            existing_pr="${match%% *}"
+            branch="${match#* }"
+          else
+            existing_pr=""
+            branch="${GITHUB_RUN_ID}/${suffix}"
+          fi
+          echo "UPDATE_BRANCH=${branch}" >> "$GITHUB_ENV"
+          echo "EXISTING_PR=${existing_pr}" >> "$GITHUB_ENV"
           if [[ -n "${existing_pr}" ]]; then
             git config user.email "${EMAIL}"
             git config user.name "${USERNAME}"
             git switch --create "${branch}" --track "origin/${branch}"
-            git merge --no-edit origin/main
+            if ! git merge --no-edit origin/main; then
+              # Lock files conflict easily; restart from main and rebuild the whole update set from all open alerts.
+              echo "::warning::Could not merge main into ${branch}; resetting it to main and processing all open alerts"
+              git merge --abort
+              git reset --hard origin/main
+              echo "ALERT_WINDOW_OVERRIDE=0" >> "$GITHUB_ENV"
+            fi
           fi
 
       - name: Retrieve alerts and update affected lock files
@@ -271,8 +341,9 @@ jobs:
           if [[ "${ECOSYSTEM}" == "npm" ]]; then
             args+=(--npm)
           fi
-          if [[ -n "${ALERT_CREATED_WITHIN_HOURS}" && "${ALERT_CREATED_WITHIN_HOURS}" != "0" ]]; then
-            args+=(--created-within-hours "${ALERT_CREATED_WITHIN_HOURS}")
+          window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
+          if [[ -n "${window}" && "${window}" != "0" ]]; then
+            args+=(--created-within-hours "${window}")
           fi
           uv run --script scripts/update_lock_files.py "${args[@]}"
 
@@ -317,16 +388,18 @@ jobs:
             || 'actions' }}
           ECOSYSTEM: ${{ matrix.ecosystem }}
         run: |
-          branch="update-${ECOSYSTEM}-lock-files"
+          branch="${UPDATE_BRANCH}"
+          existing_pr="${EXISTING_PR}"
           git config user.email "${EMAIL}"
           git config user.name "${USERNAME}"
           if [[ "$(git branch --show-current)" != "${branch}" ]]; then
             git switch --create "${branch}"
           fi
           git commit -m "chore(deps): update ${ECOSYSTEM} lock files for Dependabot alerts"
-          git push --force-with-lease origin "HEAD:${branch}"
+          auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" push --force-with-lease origin "HEAD:${branch}"
 
-          existing_pr=$(gh pr list --head "${branch}" --base main --state open --json number --jq '.[0].number')
           if [[ -n "${existing_pr}" ]]; then
             gh pr view "${existing_pr}" --json body --jq .body > dist/previous_pr_body.md
           fi
@@ -340,6 +413,10 @@ jobs:
             echo "Automated updates of non-template ${ECOSYSTEM} lock files with open Dependabot alerts."
             echo
             echo "### Update results"
+            if grep -q '^> \*\*Partial fix:\*\*' "dist/lock-update-${ECOSYSTEM}.md"; then
+              grep -h '^> \*\*Partial fix:\*\*' "dist/lock-update-${ECOSYSTEM}.md"
+              echo
+            fi
             cat "dist/lock-update-${ECOSYSTEM}.md"
             echo
             echo "## Related Tickets"

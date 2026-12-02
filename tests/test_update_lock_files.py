@@ -103,7 +103,30 @@ def test_update_scopes_packages_per_lock_and_reports_unpatched_and_blocked(
     assert "Alert #3 (patch 3.0): below patch version" in content
     assert "dependency constraint prevents update" in content
     assert "No patched version is available" in content
+    assert "**Partial fix:** 1 alert(s)" in content
 
+
+def test_fully_patched_update_has_no_partial_fix_marker(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    lock = tmp_path / "uv.lock"
+    lock.write_text('[[package]]\nname = "requests"\nversion = "2.0"\n', encoding="utf-8")
+    input_file = tmp_path / "alerts.json"
+    input_file.write_text(json.dumps([alert(1, "uv.lock", "requests", "2.0")]), encoding="utf-8")
+    monkeypatch.setattr(updater, "tracked_locks", lambda *_args: {"uv.lock"})
+    monkeypatch.setattr(updater, "update_package", lambda *_args: None)
+    report = tmp_path / "report.md"
+    updater.update(tmp_path, "python", input_file, report, tmp_path / "paths.txt")
+    assert updater.PARTIAL_FIX_MARKER not in report.read_text(encoding="utf-8")
+
+
+def test_manual_npm_update_runs_without_a_shell(tmp_path: Path) -> None:
+    (tmp_path / "package-lock.json").write_text(json.dumps({"packages": {}}), encoding="utf-8")
+    calls = []
+    updater.update_npm_locks(
+        [tmp_path], ["a", "b"], run=lambda command, **kwargs: calls.append((command, kwargs))
+    )
+    command, kwargs = calls[0]
+    assert command[1:] == ["update", "a", "b"]
+    assert not kwargs.get("shell", False)
 
 def test_npm_nested_versions_and_semver_prereleases(tmp_path: Path) -> None:
     lock = tmp_path / "package-lock.json"

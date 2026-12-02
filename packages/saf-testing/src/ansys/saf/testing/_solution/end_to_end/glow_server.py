@@ -36,6 +36,7 @@ from ansys.saf.testing._solution.end_to_end.glow_process import (
     GlowBaseProcess,
     GlowDesktopProcess,
     GlowDockerProcess,
+    GlowSingleContainerProcess,
     GlowProductionProcess,
 )
 from ansys.saf.testing._solution.end_to_end.log_manager import LogContainerManager, ServiceType
@@ -388,12 +389,14 @@ def _run_glow(
             instance_system_type=instance_system_type,
             hps_port=hps_port,
             pim_port=pim_port,
+            deployment_type=deployment_type,
             session_unique_id=session_unique_id,
             worker_id=worker_id,
             ui_enabled=ui_enabled,
             solution_type=solution_type,
             solution_dir=solution_dir,
             solution_api_port=solution_api_port,
+            solution_ui_port=solution_ui_port,
             debug_mode_override=debug_mode_override,
             max_number_of_workers=max_number_of_workers,
             certificates_directory=certificates_directory,
@@ -474,12 +477,14 @@ def _get_glow_docker_process(
     instance_system_type: TestProductInstanceSystemType | None,
     hps_port: int | None,
     pim_port: int | None,
+    deployment_type: Deployment,
     session_unique_id: str,
     worker_id: str,
     ui_enabled: bool,
     solution_type: type[T],
     solution_dir: Path,
     solution_api_port: int,
+    solution_ui_port: int | None,
     debug_mode_override: bool,
     use_root_path: bool = False,
     max_number_of_workers: int = 1,
@@ -499,16 +504,22 @@ def _get_glow_docker_process(
     shutil.copytree(solution_dir, solution_dest_dir, dirs_exist_ok=True, ignore=IGNORE_PYC_FILES)
 
     # Copy Dockerfile
-    dockerfile_orig_file = Path(__file__).parent / "container" / "Dockerfile"
+    single_container = deployment_type.name == "SingleContainer"
+    container_assets = Path(__file__).parent / "container"
+    dockerfile_orig_file = container_assets / ("Dockerfile.single" if single_container else "Dockerfile")
     dockerfile_dest_file = tmp_dir / "Dockerfile"
     assert dockerfile_orig_file.is_file()
-    shutil.copy(dockerfile_orig_file, tmp_dir)
+    shutil.copy(dockerfile_orig_file, dockerfile_dest_file)
 
     # Copy docker-compose file
-    docker_compose_orig_file = Path(__file__).parent / "container" / "docker-compose.yaml"
+    docker_compose_orig_file = container_assets / (
+        "docker-compose.single.yaml" if single_container else "docker-compose.yaml"
+    )
     assert docker_compose_orig_file.is_file()
-    shutil.copy(docker_compose_orig_file, tmp_dir)
     docker_compose_dest_file = tmp_dir / "docker-compose.yaml"
+    shutil.copy(docker_compose_orig_file, docker_compose_dest_file)
+    if single_container:
+        shutil.copy(container_assets / "health_single.py", tmp_dir / "health.py")
 
     local_src_dir = Path().cwd() / "src"
     if not local_src_dir.is_dir():
@@ -526,7 +537,14 @@ def _get_glow_docker_process(
         f"LOCAL_PY_LIBS={local_venv_libs_dir.as_posix()}\n"
         f"LIBRARY_SRC_DIR={local_src_dir.as_posix()}\n"  # will not be used if local_src_dir doesn't exist
         f"SOLUTION_SRC_DIR={solution_src.as_posix()}\n"
-        f"GLOW_API_NUMBER_OF_WORKERS={max_number_of_workers}\n",
+        f"GLOW_API_NUMBER_OF_WORKERS={max_number_of_workers}\n"
+        + (
+            f"GLOW_TEST_DIR={tmp_dir.as_posix()}\n"
+            f"GLOW_TEST_UI_ENABLED={str(ui_enabled).lower()}\n"
+            f"GLOW_TEST_ROOT_PATH={'/api' if use_root_path else ''}\n"
+            if single_container
+            else ""
+        ),
     )
 
     # Set correct python version in Dockerfile
@@ -541,6 +559,11 @@ def _get_glow_docker_process(
     # Set unique image names
     # This will force to build new images in every pytest session
     docker_compose_content = docker_compose_dest_file.read_text()
+    if single_container and not ui_enabled:
+        docker_compose_content = docker_compose_content.replace(
+            "      - ${GLOW_DOCKER_UI_PORT:-50001}:50001\n",
+            "",
+        )
     docker_compose_content = docker_compose_content.replace(
         "image: my-solution-e2e",
         f"image: my-solution-e2e-{session_unique_id}",
@@ -566,14 +589,17 @@ def _get_glow_docker_process(
         hps_port,
         pim_port,
         transactions_tmp_dir,
+        single_container=single_container,
     )
 
-    return GlowDockerProcess(
+    process_class = GlowSingleContainerProcess if single_container else GlowDockerProcess
+    return process_class(
         docker_compose_dest_file,
         solution_type,
         ui_enabled=ui_enabled,
         base_override_file=base_override_file,
         api_host_port=solution_api_port,
+        ui_host_port=solution_ui_port,
         transactions_tmp_dir=transactions_tmp_dir,
         projects_tmp_dir=projects_tmp_dir,
         debug_mode_override=debug_mode_override,
@@ -589,6 +615,7 @@ def _override_docker_compose_file(
     hps_port: int | None,
     pim_port: int | None,
     transactions_tmp_dir: Path,
+    single_container: bool = False,
 ) -> Path:
     """
     For misc configurations that are not modified during tests, hence not worthy of a dynamic glow exec configurations.
@@ -612,11 +639,18 @@ def _override_docker_compose_file(
         },
     }
 
+    if single_container:
+        api_service = compose_override_content["services"]["my-solution-api"]
+        ui_service = compose_override_content["services"]["my-solution-ui"]
+        api_service["environment"].extend(ui_service["environment"])
+        compose_override_content["services"] = {"my-solution": api_service}
+
+    api_service_name = "my-solution" if single_container else "my-solution-api"
     # TODO: If more flexibility for Product Instance System is needed, move to a configure_product_instance_system()
     # method in GlowBaseProcess classes.
     if product_system:
         product_system_port = hps_port if product_system.value == "HPS" else pim_port
-        compose_override_content["services"]["my-solution-api"]["environment"].extend(
+        compose_override_content["services"][api_service_name]["environment"].extend(
             [
                 f"GLOW_PRODUCT_INSTANCE_SYSTEM={str(product_system.value)}",
                 "GLOW_PRODUCT_INSTANCE_SYSTEM_HOST=host.docker.internal",
@@ -625,12 +659,12 @@ def _override_docker_compose_file(
             ],
         )
         if product_system.value == "PIM":
-            compose_override_content["services"]["my-solution-api"]["environment"].append(
+            compose_override_content["services"][api_service_name]["environment"].append(
                 "GLOW_PRODUCT_HOST=host.docker.internal",
             )
 
     if product_platform == "Linux":
-        compose_override_content["services"]["my-solution-api"]["user"] = f"{os.getuid()}:{os.getgid()}"  # type: ignore
+        compose_override_content["services"][api_service_name]["user"] = f"{os.getuid()}:{os.getgid()}"  # type: ignore
 
     override_prefix = product_system.value if product_system else "no_product"
     compose_override_file = docker_solution_dir / f"docker-compose.{override_prefix}_system_override.yaml"
@@ -710,12 +744,14 @@ def run_glow_production(
                 instance_system_type=instance_system_type,
                 hps_port=hps_port,
                 pim_port=pim_port,
+                deployment_type=deployment_type,
                 session_unique_id=session_unique_id,
                 worker_id=worker_id,
                 ui_enabled=ui_enabled,
                 solution_type=solution_class,
                 solution_dir=solution_dir,
                 solution_api_port=solution_api_port,
+                solution_ui_port=solution_ui_port,
                 debug_mode_override=debug_mode_override,
                 use_root_path=use_root_path,
                 certificates_directory=certificates_directory,

@@ -1,0 +1,166 @@
+# Copyright (C) 2026 ANSYS, Inc. and/or its affiliates.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+from pathlib import Path
+from threading import Thread
+import time
+
+import pytest
+import yaml
+
+from ansys.saf.glow.client import Deployment
+from ansys.saf.testing._solution.end_to_end import glow_process
+from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
+from ansys.saf.testing._solution.end_to_end.glow_server import _get_glow_docker_process
+from ansys.saf.testing._solution.end_to_end.log_manager import LogContainer
+from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import BaseGlowConfiguration, EnvVars, Ports
+
+
+class ScopedConfiguration(BaseGlowConfiguration):
+    @property
+    def env_vars_to_configure(self) -> EnvVars:
+        return EnvVars(
+            env_vars={"COMMON": "common", "API_ONLY": "api", "UI_ONLY": "ui", "REMOVE": None},
+            only_api=["API_ONLY"],
+            only_ui=["UI_ONLY"],
+        )
+
+    @property
+    def ports_to_expose(self) -> Ports:
+        return Ports(api=["10001:10001"], ui=["10002:10002"])
+
+
+def test_single_container_configuration_targets_one_service(tmp_path: Path):
+    config = ScopedConfiguration(Deployment.SingleContainer)
+    override = tmp_path / "override.yaml"
+    config.setup(compose_override_file=override)
+    services = yaml.safe_load(override.read_text().replace("!reset null", "null"))["services"]
+    assert list(services) == ["my-solution"]
+    assert services["my-solution"]["ports"] == ["10001:10001", "10002:10002"]
+    assert services["my-solution"]["environment"] == {
+        "COMMON": "common",
+        "API_ONLY": "api",
+        "UI_ONLY": "ui",
+        "REMOVE": None,
+    }
+    assert "REMOVE: !reset null" in override.read_text()
+
+
+@pytest.mark.parametrize("ui_enabled", [False, True])
+def test_single_container_process_ports_and_instance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ui_enabled: bool):
+    monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
+    process = glow_process.GlowSingleContainerProcess(
+        tmp_path / "docker-compose.yaml", object, ui_enabled=ui_enabled, api_host_port=48101, ui_host_port=48102
+    )
+    assert len(process._containers) == 1
+    assert process.solution_api_port == 48101
+    assert process.solution_ui_port == (48102 if ui_enabled else None)
+    assert process.base_ui_url == ("http://127.0.0.1:48102" if ui_enabled else None)
+    assert process.deployment_type == Deployment.SingleContainer
+
+
+def test_fixture_prepares_api_only_single_container(
+    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
+    solution = tmp_path / "example"
+    solution.mkdir()
+    process = _get_glow_docker_process(
+        tmp_path_factory=tmp_path_factory,
+        instance_system_type=None,
+        hps_port=None,
+        pim_port=None,
+        deployment_type=Deployment.SingleContainer,
+        session_unique_id="test",
+        worker_id="master",
+        ui_enabled=False,
+        solution_type=SolutionProtocol,
+        solution_dir=solution,
+        solution_api_port=48101,
+        solution_ui_port=None,
+        debug_mode_override=False,
+        use_root_path=True,
+    )
+    assert isinstance(process, glow_process.GlowSingleContainerProcess)
+    assert "${GLOW_DOCKER_UI_PORT" not in process.docker_compose_file.read_text()
+    assert "GLOW_TEST_ROOT_PATH=/api" in (process.solution_dir / ".env").read_text()
+
+
+def test_single_container_combined_output_waits_for_new_lines(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
+    process = glow_process.GlowSingleContainerProcess(tmp_path / "docker-compose.yaml", object, api_host_port=48101)
+
+    def append_line():
+        time.sleep(0.2)
+        process.api_output.append("late log line")
+
+    thread = Thread(target=append_line)
+    thread.start()
+    try:
+        assert process.text_in_output("late log line", timeout=1)
+    finally:
+        thread.join()
+
+
+def test_restart_persists_logs_written_during_shutdown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
+    process = glow_process.GlowSingleContainerProcess(tmp_path / "docker-compose.yaml", object)
+    log_path = tmp_path / "captured.log"
+    process.attach_log_containers([LogContainer(process.get_api_output, log_path)])
+    process.api_output.append("before shutdown")
+
+    def stop(clean_volumes: bool = True):
+        process.api_output.append("during shutdown")
+
+    def start():
+        process.api_output.clear()
+
+    monkeypatch.setattr(process, "stop", stop)
+    monkeypatch.setattr(process, "start", start)
+    process.restart(wait_seconds=0)
+    assert log_path.read_text().count("before shutdown") == 1
+    assert log_path.read_text().count("during shutdown") == 1
+
+
+def test_stop_persists_logs_written_during_shutdown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
+    process = glow_process.GlowSingleContainerProcess(tmp_path / "docker-compose.yaml", object)
+    log_path = tmp_path / "captured.log"
+    process.attach_log_containers([LogContainer(process.get_api_output, log_path)])
+
+    def stop(_self: glow_process.GlowDockerProcess, clean_volumes: bool = True):
+        process.api_output.append("during shutdown")
+
+    monkeypatch.setattr(glow_process.GlowDockerProcess, "stop", stop)
+    process.stop()
+    assert "during shutdown" in log_path.read_text()
+
+
+def test_failed_start_cleans_up_containers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
+    process = glow_process.GlowSingleContainerProcess(tmp_path / "docker-compose.yaml", object)
+    stopped = []
+
+    def fail(_self: glow_process.GlowDockerProcess):
+        raise RuntimeError("startup failed")
+
+    def stop(_self: glow_process.GlowDockerProcess, clean_volumes: bool = True):
+        stopped.append(clean_volumes)
+
+    monkeypatch.setattr(glow_process.GlowDockerProcess, "start", fail)
+    monkeypatch.setattr(glow_process.GlowDockerProcess, "stop", stop)
+    with pytest.raises(RuntimeError, match="startup failed"):
+        process.start()
+    assert stopped == [True]

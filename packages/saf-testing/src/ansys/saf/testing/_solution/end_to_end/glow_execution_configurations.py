@@ -95,6 +95,23 @@ class BaseGlowConfiguration:
 
     def _docker_setup(self, compose_override_file: Path) -> None:
         self._override_file = compose_override_file
+        if self._deployment_type.name == "SingleContainer":
+            compose_override_content = {
+                "services": {
+                    "my-solution": {
+                        "environment": {
+                            name: value if value is not None else "!reset null"
+                            for name, value in self.env_vars_to_configure.env_vars.items()
+                        },
+                        "volumes": self.volumes_to_mount.common,
+                        "ports": self.ports_to_expose.api + self.ports_to_expose.ui,
+                    },
+                },
+            }
+            compose_override_file.touch(mode=0o600, exist_ok=True)
+            compose_override_file.chmod(0o600)
+            write_docker_compose_file(compose_override_content, compose_override_file)
+            return
         compose_override_content = {
             "services": {
                 "my-solution-api": {

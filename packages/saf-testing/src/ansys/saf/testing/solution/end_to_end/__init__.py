@@ -124,6 +124,7 @@ if has_modules_installed(["ansys.saf.glow"]):
         GlowBaseProcess,
         GlowDesktopProcess,
         GlowDockerProcess,
+        GlowSingleContainerProcess,
         GlowProductionProcess,
         get_solution_root_dir,
     )
@@ -147,6 +148,7 @@ if has_modules_installed(["ansys.saf.glow"]):
         "GlowBaseProcess",
         "GlowDesktopProcess",
         "GlowDockerProcess",
+        "GlowSingleContainerProcess",
         "GlowProductionProcess",
         "LogContainer",
         "LogContainerManager",

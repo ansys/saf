@@ -1,0 +1,67 @@
+services:
+  my-solution-database:
+    image: postgres:16.0
+    networks:
+      - my-solution-internal
+    environment:
+      - POSTGRES_USER=glow
+      - POSTGRES_PASSWORD=glow
+    volumes:
+      - my-solution-database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "glow"]
+      interval: 1s
+      retries: 100
+
+  my-solution:
+    image: my-solution-e2e-single
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    init: true
+    working_dir: /tmp
+    depends_on:
+      my-solution-database:
+        condition: service_healthy
+    networks:
+      - my-solution-external
+      - my-solution-internal
+    environment:
+      - GLOW_DEPLOYMENT=SingleContainer
+      - GLOW_PROJECT_FILES_DIRECTORY=/projects
+      - GLOW_UI_PROJECT_FILES_DIRECTORY=/projects
+      - GLOW_METHOD_EXECUTION_DIRECTORY=/transactions
+      - GLOW_API_HOST=0.0.0.0
+      - GLOW_API_PORT=50000
+      - GLOW_UI_HOST=0.0.0.0
+      - GLOW_UI_PORT=50001
+      - GLOW_API_URL=http://127.0.0.1:50000
+      - GLOW_DATABASE_TYPE=postgresql
+      - GLOW_DATABASE_LOCATION=postgresql://glow:glow@my-solution-database:5432/postgres
+      - GLOW_API_NUMBER_OF_WORKERS=${GLOW_API_NUMBER_OF_WORKERS}
+      - GLOW_TEST_UI_ENABLED=${GLOW_TEST_UI_ENABLED}
+      - GLOW_TEST_ROOT_PATH=${GLOW_TEST_ROOT_PATH}
+    ports:
+      - ${GLOW_DOCKER_API_PORT:-50000}:50000
+      - ${GLOW_DOCKER_UI_PORT:-50001}:50001
+    healthcheck:
+      test: ["CMD", "python", "/glow-test/health.py"]
+      interval: 1s
+      retries: 100
+    volumes:
+      - my-solution-projects-data:/projects
+      - my-solution-api-transactions-data:/transactions
+      - ${LOCAL_PY_LIBS}:/site-packages/
+      - ${LIBRARY_SRC_DIR}:/library/src/
+      - ${SOLUTION_SRC_DIR}:/app/src/
+      - ${GLOW_TEST_DIR}:/glow-test/
+
+volumes:
+  my-solution-database:
+  my-solution-projects-data:
+  my-solution-api-transactions-data:
+networks:
+  my-solution-internal:
+    internal: true
+  my-solution-external:
+    driver: bridge

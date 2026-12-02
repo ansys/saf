@@ -739,7 +739,17 @@ def test_create_hps_authenticator_desktop_deployment_no_credentials(monkeypatch:
     assert authenticator.auth_type == HpsAuthenticationType.KEYCLOAK_INTERACTIVE
 
 
-@pytest.mark.parametrize("deployment", ["MultiContainer", "SingleContainer", "DockerCompose"])
+@pytest.mark.parametrize(
+    "deployment",
+    [
+        "MultiContainer",
+        "SingleContainer",
+        pytest.param(
+            "DockerCompose",
+            marks=pytest.mark.filterwarnings("ignore:GLOW_DEPLOYMENT=DockerCompose is deprecated:DeprecationWarning"),
+        ),
+    ],
+)
 def test_create_hps_authenticator_container_deployment(monkeypatch: pytest.MonkeyPatch, deployment: str):
     monkeypatch.setenv("GLOW_SOLUTION_DEFINITION", "TEST")
     monkeypatch.setenv("GLOW_DEPLOYMENT", deployment)

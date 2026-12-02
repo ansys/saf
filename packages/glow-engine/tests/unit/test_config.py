@@ -15,6 +15,7 @@
 # limitations under the License.
 
 import importlib
+import logging
 import os
 from pathlib import Path
 import platform
@@ -25,6 +26,7 @@ from unittest import mock
 from pydantic import PostgresDsn, ValidationError
 from pydantic_core import MultiHostUrl
 import pytest
+import pytest_mock
 from pytest_mock import MockerFixture
 
 from ansys.saf.glow._config.const import (
@@ -327,10 +329,11 @@ def test_settings_deployment_from_env_var(
     assert settings.glow_deployment is expected_deployment
 
 
-def test_legacy_deployment_logs_deprecation_warning(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture):
+def test_legacy_deployment_logs_deprecation_warning(monkeypatch: pytest.MonkeyPatch, mocker: pytest_mock.MockerFixture):
     monkeypatch.setenv("GLOW_DEPLOYMENT", "DockerCompose")
+    log_warning_mock = mocker.patch.object(logging.Logger, "warning")
     Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
-    assert "GLOW_DEPLOYMENT=DockerCompose is deprecated" in caplog.text
+    log_warning_mock.assert_called_with("GLOW_DEPLOYMENT=DockerCompose is deprecated. Use MultiContainer instead.")
 
 
 def test_legacy_deployment_is_an_alias_of_multi_container():

@@ -257,3 +257,16 @@ def test_nested_hps_project_download_rejects_wrong_subtype_with_exact_path():
 
 def test_dictionary_with_non_string_keys_has_no_hps_project_transformer():
     assert HpsProjectFieldTransformerBuilder().build(dict[int, HpsSimpleProject]) is None
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        list[HpsProject],
+        dict[str, HpsProject],
+        list[HpsSimpleProject | HpsParametricStudyProject],
+        dict[str, HpsSimpleProject | HpsParametricStudyProject],
+    ],
+)
+def test_mixed_hps_project_collections_are_not_supported(annotation: Any):
+    assert HpsProjectFieldTransformerBuilder().build(annotation) is None

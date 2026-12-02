@@ -1,0 +1,400 @@
+name: Update lock files
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && format('Manual run triggered by
+  {0}', github.actor) || 'Scheduled run' }} ${{ (github.event_name == 'workflow_dispatch'
+  &&  inputs.dry-run) && format('Dry run: {0}', inputs.dry-run) || '' }}
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Dry run: update the lock files and report the diff, but do not
+          push a branch or create a PR"
+        type: boolean
+        default: true
+      update-solution-template-lock-files:
+        description: "Update the solution template lock files"
+        type: boolean
+        default: true
+      update-lock-files:
+        description: "Update the lock files other than the solution template"
+        type: boolean
+        default: true
+      created-within-hours:
+        description: "Only include alerts created in this many hours; 0 includes all open alerts"
+        type: number
+        default: 0
+
+concurrency:
+  group: update-lock-files
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  LOCK_FILES_DIR: packages/saf-cli/src/ansys/saf/cli/_solutions/templates/solution/{{cookiecutter.__solution_name}}/lock_files
+  UPDATE_BRANCH: ${{ github.run_id }}/update-solution-template-lock-files
+  UV_PYTHON: "3.12"
+  ALERT_CREATED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '24' || inputs.created-within-hours }}
+
+jobs:
+  update-solution-template-lock-files:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.update-solution-template-lock-files)
+    name: Update solution template lock files from Dependabot alerts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: true # required for pushing the update branch
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Retrieve Dependabot alerts (dash)
+        id: alerts-dash
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+        run: |
+          mkdir -p dist
+          args=(--manifest "${LOCK_FILES_DIR}/dash/uv.lock" --output dist/dependabot_alerts_dash.md)
+          if [[ -n "${ALERT_CREATED_WITHIN_HOURS}" && "${ALERT_CREATED_WITHIN_HOURS}" != "0" ]]; then
+            args+=(--created-within-hours "${ALERT_CREATED_WITHIN_HOURS}")
+          fi
+          uv run scripts/retrieve_dependabot_alerts.py "${args[@]}"
+
+      - name: Retrieve Dependabot alerts (no_ui)
+        id: alerts-no-ui
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+        run: |
+          args=(--manifest "${LOCK_FILES_DIR}/no_ui/uv.lock" --output dist/dependabot_alerts_no_ui.md)
+          if [[ -n "${ALERT_CREATED_WITHIN_HOURS}" && "${ALERT_CREATED_WITHIN_HOURS}" != "0" ]]; then
+            args+=(--created-within-hours "${ALERT_CREATED_WITHIN_HOURS}")
+          fi
+          uv run scripts/retrieve_dependabot_alerts.py "${args[@]}"
+
+      - name: Merge packages to update
+        id: packages
+        shell: bash
+        env:
+          DASH_PACKAGES: ${{ steps.alerts-dash.outputs.packages }}
+          NO_UI_PACKAGES: ${{ steps.alerts-no-ui.outputs.packages }}
+          DASH_PATCHES: ${{ steps.alerts-dash.outputs.patches }}
+          NO_UI_PATCHES: ${{ steps.alerts-no-ui.outputs.patches }}
+        run: |
+          names=$(echo "${DASH_PACKAGES} ${NO_UI_PACKAGES}" | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ' | xargs)
+          echo "names=${names}" >> "$GITHUB_OUTPUT"
+          echo "Packages with a suggested patch: ${names:-none}"
+          echo "${DASH_PATCHES} ${NO_UI_PATCHES}" | tr ' ' '\n' | sed '/^$/d' | sort -u > dist/packages_to_update.txt
+
+      - name: Update lock files
+        id: update
+        if: steps.packages.outputs.names != ''
+        shell: bash
+        env:
+          PACKAGES: ${{ steps.packages.outputs.names }}
+        run: |
+          : > dist/update_results.md
+          for package in ${PACKAGES}; do
+            echo "::group::Updating ${package}"
+            if uv run packages/saf-cli/scripts/upgrade_solution_template_uv_lock.py --packages "${package}"; then
+              echo "- \`${package}\`: processed" >> dist/update_results.md
+            else
+              echo "::warning::Could not update ${package} (blocked or failed, see logs)"
+              echo "- \`${package}\`: blocked or failed" >> dist/update_results.md
+            fi
+            echo "::endgroup::"
+          done
+
+      - name: Check for lock file changes
+        id: changes
+        if: steps.packages.outputs.names != ''
+        shell: bash
+        run: |
+          if [[ -n "$(git status --porcelain -- "${LOCK_FILES_DIR}")" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No lock file was updated, no pull request is needed."
+          fi
+
+      - name: Show lock file diff (dry run)
+        if: steps.changes.outputs.changed == 'true' && inputs.dry-run
+        shell: bash
+        run: |
+          git diff --stat -- "${LOCK_FILES_DIR}" | tee dist/lock_files_diff.txt
+          {
+            echo "## Dry run: lock file changes (no branch pushed, no PR created)"
+            echo
+            echo '```'
+            cat dist/lock_files_diff.txt
+            echo '```'
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update pull request
+        if: steps.changes.outputs.changed == 'true' && !inputs.dry-run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL != '' && secrets.PYANSYS_CI_BOT_EMAIL
+            || 'actions@github.com' }}
+          USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
+            || 'actions' }}
+        run: |
+          git config user.email "${EMAIL}"
+          git config user.name "${USERNAME}"
+          git switch --create "${UPDATE_BRANCH}"
+          git add -- "${LOCK_FILES_DIR}"
+          git commit -m "chore(deps): update solution template lock files for Dependabot alerts"
+          git push --force origin "HEAD:${UPDATE_BRANCH}"
+
+          {
+            echo "Automated update of the solution template \`uv.lock\` files to resolve open Dependabot alerts."
+            echo
+            echo "### Packages with a suggested patch"
+            cat dist/packages_to_update.txt | sed 's/^/- /'
+            echo
+            echo "### Update results"
+            cat dist/update_results.md
+            echo
+            echo "## Related Issues"
+            echo
+            grep -h '^- Related Issue ' dist/dependabot_alerts_dash.md dist/dependabot_alerts_no_ui.md | sort -u || true
+            echo
+            echo "Generated by the [${GITHUB_WORKFLOW}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) workflow."
+          } > dist/pr_body.md
+
+          existing_pr=$(gh pr list --head "${UPDATE_BRANCH}" --base main --state open --json number --jq '.[0].number')
+          if [[ -n "${existing_pr}" ]]; then
+            gh pr edit "${existing_pr}" --body-file dist/pr_body.md
+            echo "Updated existing pull request #${existing_pr}"
+          else
+            gh pr create \
+              --base main \
+              --head "${UPDATE_BRANCH}" \
+              --title "chore(deps): update solution template lock files" \
+              --body-file dist/pr_body.md
+          fi
+
+      - name: Publish job summary
+        if: always()
+        shell: bash
+        run: |
+          for report in dist/dependabot_alerts_dash.md dist/dependabot_alerts_no_ui.md \
+                        dist/solution-template-dependabot-report.md dist/update_results.md; do
+            if [[ -f "${report}" ]]; then
+              {
+                echo "## $(basename "${report}")"
+                echo
+                cat "${report}"
+                echo
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: template-lock-files-reports
+          path: |
+            dist/dependabot_alerts_*.md
+            dist/solution-template-dependabot-report.md
+            dist/update_results.md
+          if-no-files-found: ignore
+
+
+  update-lock-files:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.update-lock-files)
+    name: Update ${{ matrix.ecosystem }} lock files from Dependabot alerts
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ecosystem: [python, npm]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: true # required for pushing the update branch
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Set up Node.js
+        if: matrix.ecosystem == 'npm'
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "22"
+
+      - name: Resume an existing pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL != '' && secrets.PYANSYS_CI_BOT_EMAIL
+            || 'actions@github.com' }}
+          USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
+            || 'actions' }}
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          branch="update-${ECOSYSTEM}-lock-files"
+          existing_pr=$(gh pr list --head "${branch}" --base main --state open --json number --jq '.[0].number')
+          if [[ -n "${existing_pr}" ]]; then
+            git config user.email "${EMAIL}"
+            git config user.name "${USERNAME}"
+            git switch --create "${branch}" --track "origin/${branch}"
+            git merge --no-edit origin/main
+          fi
+
+      - name: Retrieve alerts and update affected lock files
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          args=(--dependabot)
+          if [[ "${ECOSYSTEM}" == "npm" ]]; then
+            args+=(--npm)
+          fi
+          if [[ -n "${ALERT_CREATED_WITHIN_HOURS}" && "${ALERT_CREATED_WITHIN_HOURS}" != "0" ]]; then
+            args+=(--created-within-hours "${ALERT_CREATED_WITHIN_HOURS}")
+          fi
+          uv run --script scripts/update_lock_files.py "${args[@]}"
+
+      - name: Stage affected lock file changes
+        id: changes
+        shell: bash
+        env:
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          paths="dist/lock-paths-${ECOSYSTEM}.txt"
+          if [[ -s "${paths}" ]]; then
+            git --literal-pathspecs add --pathspec-from-file="${paths}"
+          fi
+          if ! git diff --cached --quiet; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No affected lock file was updated."
+          fi
+
+      - name: Show lock file diff (dry run)
+        if: steps.changes.outputs.changed == 'true' && inputs.dry-run
+        shell: bash
+        run: |
+          git diff --cached --stat
+          {
+            echo "## Dry run: lock file changes"
+            echo
+            echo '```'
+            git diff --cached --stat
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update pull request
+        if: steps.changes.outputs.changed == 'true' && !inputs.dry-run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL != '' && secrets.PYANSYS_CI_BOT_EMAIL
+            || 'actions@github.com' }}
+          USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
+            || 'actions' }}
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          branch="update-${ECOSYSTEM}-lock-files"
+          git config user.email "${EMAIL}"
+          git config user.name "${USERNAME}"
+          if [[ "$(git branch --show-current)" != "${branch}" ]]; then
+            git switch --create "${branch}"
+          fi
+          git commit -m "chore(deps): update ${ECOSYSTEM} lock files for Dependabot alerts"
+          git push --force-with-lease origin "HEAD:${branch}"
+
+          existing_pr=$(gh pr list --head "${branch}" --base main --state open --json number --jq '.[0].number')
+          if [[ -n "${existing_pr}" ]]; then
+            gh pr view "${existing_pr}" --json body --jq .body > dist/previous_pr_body.md
+          fi
+
+          {
+            echo '<!--- PR title must start by one of the following keyword: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert_ --->'
+            echo
+            echo "## Description"
+            echo '<!--- Please replace this line with an explanation of the changes that were made in this pull request and provide a high-level overview of the approach taken. --->'
+            echo
+            echo "Automated updates of non-template ${ECOSYSTEM} lock files with open Dependabot alerts."
+            echo
+            echo "### Update results"
+            cat "dist/lock-update-${ECOSYSTEM}.md"
+            echo
+            echo "## Related Tickets"
+            echo '<!--- Adding an issue with the keywords **related issue** will make the pull request to be referred automatically in the issue description.'
+            echo ' The link must be provided in one of the following formats:'
+            echo
+            echo ' - Related Issue #<issue_number>'
+            echo ' - Related Issue ansys/<github_repo>#<issue_number>'
+            echo ' - Related Issue <full_issue_url>'
+            echo '--->'
+            echo
+            {
+              grep '^- Related Issue ' "dist/dependabot-alerts-${ECOSYSTEM}.md" || true
+              if [[ -f dist/previous_pr_body.md ]]; then
+                grep '^- Related Issue ' dist/previous_pr_body.md || true
+              fi
+            } | sort -u
+            echo
+            echo "Generated by the [${GITHUB_WORKFLOW}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) workflow."
+          } > dist/pr_body.md
+
+          if [[ -n "${existing_pr}" ]]; then
+            gh pr edit "${existing_pr}" --body-file dist/pr_body.md
+            echo "Updated existing pull request #${existing_pr}"
+          else
+            gh pr create \
+              --base main \
+              --head "${branch}" \
+              --title "chore(deps): update ${ECOSYSTEM} lock files" \
+              --body-file dist/pr_body.md
+          fi
+
+      - name: Publish job summary
+        if: always()
+        shell: bash
+        env:
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          for report in "dist/dependabot-alerts-${ECOSYSTEM}.md" "dist/lock-update-${ECOSYSTEM}.md"; do
+            if [[ -f "${report}" ]]; then
+              {
+                echo "## $(basename "${report}")"
+                echo
+                cat "${report}"
+                echo
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.ecosystem }}-lock-files-reports
+          path: |
+            dist/dependabot-alerts-${{ matrix.ecosystem }}.md
+            dist/lock-update-${{ matrix.ecosystem }}.md
+          if-no-files-found: ignore

@@ -22,7 +22,8 @@ on:
         type: boolean
         default: true
       created-within-hours:
-        description: "Only include alerts created in this many whole hours; 0 includes all open alerts"
+        description: "Only include alerts created in this many whole hours; 0 includes
+          all open alerts"
         type: number
         default: 0
 
@@ -36,11 +37,13 @@ permissions:
 env:
   LOCK_FILES_DIR: packages/saf-cli/src/ansys/saf/cli/_solutions/templates/solution/{{cookiecutter.__solution_name}}/lock_files
   UV_PYTHON: "3.12"
-  ALERT_CREATED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '36' || inputs.created-within-hours }}
+  ALERT_CREATED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '36' || inputs.created-within-hours
+    }}
 
 jobs:
   update-solution-template-lock-files:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.update-solution-template-lock-files)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch'
+      && inputs.update-solution-template-lock-files)
     name: Update solution template lock files from Dependabot alerts
     runs-on: ubuntu-latest
     steps:
@@ -264,9 +267,9 @@ jobs:
             dist/update_results.md
           if-no-files-found: ignore
 
-
   update-lock-files:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.update-lock-files)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch'
+      && inputs.update-lock-files)
     name: Update ${{ matrix.ecosystem }} lock files from Dependabot alerts
     runs-on: ubuntu-latest
     strategy:

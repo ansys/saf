@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import importlib
+import logging
 import os
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 import platform
@@ -68,6 +69,8 @@ if TYPE_CHECKING:
     from typing import Self
 
     from ansys.saf.glow._core.solution import Solution
+
+logger = logging.getLogger(__name__)
 
 
 def auth_disabled_from_environment() -> bool:
@@ -574,6 +577,7 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_legacy_deployment(cls, value: object) -> object:
         if value == "DockerCompose":
+            logger.warning("GLOW_DEPLOYMENT=DockerCompose is deprecated and will be removed. Use MultiContainer instead.")
             return "MultiContainer"
         return value
 

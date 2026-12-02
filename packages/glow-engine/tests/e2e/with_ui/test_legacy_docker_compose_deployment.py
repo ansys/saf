@@ -61,8 +61,15 @@ def legacy_docker_compose_deployment(session_glow: GlowBaseProcess[EndToEndSolut
     session_glow.configure_default_execution()
 
 
-def test_api_runs_as_multicontainer(session_glow: GlowBaseProcess[EndToEndSolution]):
-    """The API accepts the legacy value and behaves as MultiContainer, not Desktop."""
+def test_dockercompose_solution_runs_as_multicontainer(
+    session_glow: GlowBaseProcess[EndToEndSolution],
+    function_project: ProjectFixture[EndToEndSolution],
+):
+    """The API and UI accept the legacy value and behaves as MultiContainer, not Desktop."""
+    # The legacy value is flagged as deprecated in both servers.
+    assert session_glow.text_in_output(["GLOW_DEPLOYMENT=DockerCompose is deprecated"], "api")
+    assert session_glow.text_in_output(["GLOW_DEPLOYMENT=DockerCompose is deprecated"], "ui")
+
     # Desktop-only routes are not registered for containerized deployments.
     assert httpx2.post(f"{session_glow.base_api_url}/desktop:exit").status_code == 404
 
@@ -79,9 +86,6 @@ def test_api_runs_as_multicontainer(session_glow: GlowBaseProcess[EndToEndSoluti
     # The Desktop authenticator would instead have called the /desktop:hps-auth-info route.
     assert session_glow.text_in_output(["On-prem HPS authentication requires"], "api")
 
-
-def test_ui_launches(session_selenium_webdriver: WebDriver, function_project: ProjectFixture[EndToEndSolution]):
-    """The UI container starts with the legacy value and resolves it to a non-Desktop deployment."""
     session_selenium_webdriver.get(function_project.ui_url)
     wait_for_element(session_selenium_webdriver, "page-content")
     # The mock page labels this button from DashClient.get_deployment_type() (Settings().glow_deployment in the UI

@@ -327,6 +327,12 @@ def test_settings_deployment_from_env_var(
     assert settings.glow_deployment is expected_deployment
 
 
+def test_legacy_deployment_logs_deprecation_warning(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture):
+    monkeypatch.setenv("GLOW_DEPLOYMENT", "DockerCompose")
+    Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+    assert "GLOW_DEPLOYMENT=DockerCompose is deprecated" in caplog.text
+
+
 def test_legacy_deployment_is_an_alias_of_multi_container():
     assert Deployment.DockerCompose is Deployment.MultiContainer
     assert Deployment["DockerCompose"] is Deployment.MultiContainer

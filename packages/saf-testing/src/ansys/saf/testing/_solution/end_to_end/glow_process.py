@@ -14,6 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from collections.abc import Generator
 import json
@@ -26,7 +28,7 @@ import subprocess
 import sys
 from threading import Thread
 import time
-from typing import IO, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, IO, Any, Generic, TypeVar
 
 import httpx2
 import psutil
@@ -34,7 +36,8 @@ from pydantic import PostgresDsn
 
 from ansys.saf.testing._common.network import get_random_free_port
 from ansys.saf.testing._database.psql_container_manager import PostgresqlServerInfo
-from ansys.saf.testing._solution.const import TestDeployment, TestProductInstanceSystemType
+from ansys.saf.testing._solution.const import TestProductInstanceSystemType
+from ansys.saf.testing._solution.deployment import deployment_from_name
 from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
 from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import (
     BaseGlowConfiguration,
@@ -49,6 +52,9 @@ from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import
     WithGrpcCertificates,
 )
 from ansys.saf.testing._solution.end_to_end.log_manager import LogContainer
+
+if TYPE_CHECKING:
+    from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T", bound=SolutionProtocol)
@@ -119,7 +125,7 @@ class GlowBaseProcess(ABC, Generic[T]):
 
     @property
     @abstractmethod
-    def deployment_type(self) -> TestDeployment:
+    def deployment_type(self) -> Deployment:
         raise NotImplementedError()
 
     @property
@@ -687,8 +693,10 @@ class GlowDesktopProcess(GlowBaseProcess[T]):
         self._initialize_instances(solution_api_port, solution_ui_port)
 
     @property
-    def deployment_type(self) -> TestDeployment:
-        return TestDeployment.Desktop
+    def deployment_type(self) -> Deployment:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
+        return deployment_from_name("Desktop", Deployment)
 
     @property
     def solution_name(self) -> str:
@@ -1224,8 +1232,10 @@ class GlowDockerProcess(GlowBaseProcess[T]):
             self._containers["ui"] = GlowDockerInstance(self.ui_port, "ui", self.docker_compose_file)
 
     @property
-    def deployment_type(self) -> TestDeployment:
-        return TestDeployment.DockerCompose
+    def deployment_type(self) -> Deployment:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
+        return deployment_from_name("MultiContainer", Deployment)
 
     @property
     def is_product_system_configured(self) -> bool:

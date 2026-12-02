@@ -29,6 +29,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import retrieve_dependabot_alerts as alerts_api
+import select_completed_lock_updates as selector
 import update_lock_files as updater
 
 
@@ -296,3 +297,104 @@ def test_dependabot_creation_window_filters_before_updating(monkeypatch: pytest.
     dist = tmp_path / "dist"
     assert [item["number"] for item in json.loads((dist / "dependabot-alerts-python.json").read_text())] == [1]
     assert "created within 24 hours" in (dist / "dependabot-alerts-python.md").read_text(encoding="utf-8")
+
+
+def _init_lock_repository(root: Path, locks: dict[str, str]) -> None:
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    for path, content in locks.items():
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "base"],
+        cwd=root,
+        check=True,
+    )
+    subprocess.run(["git", "tag", "base"], cwd=root, check=True)
+
+
+def test_select_complete_manifests_excludes_partial_and_unrelated_changes(tmp_path: Path) -> None:
+    old = '[[package]]\nname = "a"\nversion = "1.0"\n'
+    new = old.replace("1.0", "2.0")
+    _init_lock_repository(tmp_path, {f"{name}/uv.lock": old for name in ("complete", "partial", "unrelated")})
+    for name in ("complete", "partial", "unrelated"):
+        (tmp_path / name / "uv.lock").write_text(new, encoding="utf-8")
+    alerts = [
+        alert(1, "complete/uv.lock", "a", "2.0"),
+        alert(2, "partial/uv.lock", "a", "2.0"),
+        alert(3, "partial/uv.lock", "a", None),
+    ]
+
+    completed, staging, report = selector.select_completed(tmp_path, "python", False, alerts, "base", "owner/repo")
+
+    assert completed == ["complete/uv.lock"]
+    assert staging == ["complete/uv.lock", "partial/uv.lock", "unrelated/uv.lock"]
+    assert (tmp_path / "complete" / "uv.lock").read_text() == new
+    assert (tmp_path / "partial" / "uv.lock").read_text() == old
+    assert (tmp_path / "unrelated" / "uv.lock").read_text() == old
+    assert "/security/dependabot/1" in report
+    assert "/security/dependabot/2" not in report
+    assert "/security/dependabot/3" not in report
+
+
+def test_select_no_complete_manifest_and_nested_npm_versions(tmp_path: Path) -> None:
+    old = json.dumps({"packages": {"node_modules/a": {"version": "1.0.0"}}})
+    new = json.dumps(
+        {"packages": {"node_modules/a": {"version": "2.0.0"}, "node_modules/b/node_modules/a": {"version": "1.0.0"}}}
+    )
+    _init_lock_repository(tmp_path, {"package-lock.json": old})
+    (tmp_path / "package-lock.json").write_text(new, encoding="utf-8")
+    completed, _, report = selector.select_completed(
+        tmp_path, "npm", False, [alert(4, "package-lock.json", "a", "2.0.0", "NPM")], "base", "owner/repo"
+    )
+    assert completed == []
+    assert (tmp_path / "package-lock.json").read_text() == old
+    assert "/security/dependabot/4" not in report
+
+
+def test_select_rejects_later_vulnerable_range(tmp_path: Path) -> None:
+    old = '[[package]]\nname = "a"\nversion = "1.0"\n'
+    _init_lock_repository(tmp_path, {"uv.lock": old})
+    (tmp_path / "uv.lock").write_text(old.replace("1.0", "3.1"), encoding="utf-8")
+    advisory = alert(7, "uv.lock", "a", "2.0")
+    advisory["securityVulnerability"]["vulnerableVersionRange"] = "< 2.0 || >= 3.0, < 3.2"
+    completed, _, report = selector.select_completed(tmp_path, "python", False, [advisory], "base", "owner/repo")
+    assert completed == []
+    assert (tmp_path / "uv.lock").read_text() == old
+    assert "/security/dependabot/7" not in report
+
+
+def test_select_template_rechecks_committed_branch_updates(tmp_path: Path) -> None:
+    prefix = alerts_api._COOKIECUTTER_LOCK_DIRECTORY
+    complete = f"{prefix}/dash/uv.lock"
+    partial = f"{prefix}/no_ui/uv.lock"
+    old = '[[package]]\nname = "a"\nversion = "1.0"\n'
+    new = old.replace("1.0", "2.0")
+    _init_lock_repository(tmp_path, {complete: old, partial: old})
+    for path in (complete, partial):
+        (tmp_path / path).write_text(new, encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "updates"],
+        cwd=tmp_path,
+        check=True,
+    )
+    completed, staging, report = selector.select_completed(
+        tmp_path,
+        "python",
+        True,
+        [alert(5, complete, "a", "2.0"), alert(6, partial, "a", "3.0")],
+        "base",
+        "owner/repo",
+    )
+    assert completed == [complete]
+    assert partial in staging
+    assert (tmp_path / partial).read_text() == old
+    assert "/security/dependabot/5" in report
+    assert "/security/dependabot/6" not in report
+    subprocess.run(["git", "--literal-pathspecs", "add", "--", *staging], cwd=tmp_path, check=True)
+    staged = subprocess.run(
+        ["git", "diff", "--cached", "--name-only", "-z"], cwd=tmp_path, check=True, capture_output=True
+    )
+    assert staged.stdout.decode().split("\0") == [partial, ""]

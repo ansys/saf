@@ -221,13 +221,14 @@ jobs:
             || 'actions@github.com' }}
           USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
             || 'actions' }}
+          CHANGED: ${{ steps.changes.outputs.changed }}
         run: |
           git config user.email "${EMAIL}"
           git config user.name "${USERNAME}"
           if [[ "$(git branch --show-current)" != "${UPDATE_BRANCH}" ]]; then
             git switch --create "${UPDATE_BRANCH}"
           fi
-          if [[ "${{ steps.changes.outputs.changed }}" == "true" ]]; then
+          if [[ "${CHANGED}" == "true" ]]; then
             git commit -m "chore(deps): update solution template lock files for Dependabot alerts"
           fi
           auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
@@ -418,6 +419,7 @@ jobs:
           USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
             || 'actions' }}
           ECOSYSTEM: ${{ matrix.ecosystem }}
+          CHANGED: ${{ steps.changes.outputs.changed }}
         run: |
           branch="${UPDATE_BRANCH}"
           existing_pr="${EXISTING_PR}"
@@ -426,7 +428,7 @@ jobs:
           if [[ "$(git branch --show-current)" != "${branch}" ]]; then
             git switch --create "${branch}"
           fi
-          if [[ "${{ steps.changes.outputs.changed }}" == "true" ]]; then
+          if [[ "${CHANGED}" == "true" ]]; then
             git commit -m "chore(deps): update ${ECOSYSTEM} lock files for Dependabot alerts"
           fi
           auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)

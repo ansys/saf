@@ -64,6 +64,7 @@ def legacy_docker_compose_deployment(session_glow: GlowBaseProcess[EndToEndSolut
 def test_dockercompose_solution_runs_as_multicontainer(
     session_glow: GlowBaseProcess[EndToEndSolution],
     function_project: ProjectFixture[EndToEndSolution],
+    session_selenium_webdriver: WebDriver,
 ):
     """The API and UI accept the legacy value and behaves as MultiContainer, not Desktop."""
     # The legacy value is flagged as deprecated in both servers.

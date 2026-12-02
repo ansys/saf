@@ -577,7 +577,7 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_legacy_deployment(cls, value: object) -> object:
         if value == "DockerCompose":
-            logger.warning("GLOW_DEPLOYMENT=DockerCompose is deprecated and will be removed. Use MultiContainer instead.")
+            logger.warning("GLOW_DEPLOYMENT=DockerCompose is deprecated. Use MultiContainer instead.")
             return "MultiContainer"
         return value
 

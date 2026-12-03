@@ -36,7 +36,11 @@ pytestmark = [
     pytest.mark.parametrize("solution_type", [EndToEndSolution], indirect=True),
     pytest.mark.parametrize(
         "deployment_type",
-        ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+        [
+            "Desktop",
+            pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+            pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+        ],
         indirect=True,
     ),
 ]
@@ -56,7 +60,7 @@ def authenticated_solution(
     deployment_type: Deployment,
 ) -> YieldFixture[None]:
     idp_server_url = session_idp_mock_server
-    if deployment_type == Deployment.MultiContainer:
+    if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer):
         idp_server_url = idp_server_url.replace("localhost", "host.docker.internal")
     session_glow.change_configuration(EnableAuthValidationConfiguration, idp_server=idp_server_url)
     yield

@@ -42,7 +42,11 @@ pytestmark = [
     pytest.mark.parametrize("ui_enabled", [True], indirect=True),
     pytest.mark.parametrize(
         "deployment_type",
-        ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+        [
+            "Desktop",
+            pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+            pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+        ],
         indirect=True,
     ),
 ]
@@ -88,7 +92,10 @@ def test_dash_debug_tools_present(
     assert "ui_debug_configuration" not in session_glow.applied_configurations
 
     session_selenium_webdriver.get(function_project.ui_url)
-    if isinstance(debug_mode, DefaultDebug | EnvVarNoDebug) or deployment_type == Deployment.MultiContainer:
+    if isinstance(debug_mode, DefaultDebug | EnvVarNoDebug) or deployment_type in (
+        Deployment.MultiContainer,
+        Deployment.SingleContainer,
+    ):
         with pytest.raises(TimeoutException):
             wait_for_element(
                 session_selenium_webdriver,

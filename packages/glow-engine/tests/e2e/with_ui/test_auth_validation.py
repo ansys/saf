@@ -66,7 +66,7 @@ def authenticated_solution(
     session_idp_mock_server: str,
     deployment_type: Deployment,
 ) -> BaseGlowConfiguration:
-    if deployment_type == Deployment.MultiContainer:
+    if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer):
         session_idp_mock_server = session_idp_mock_server.replace("localhost", "host.docker.internal")
     return session_glow.change_configuration(request.param, idp_server=session_idp_mock_server)
 
@@ -113,7 +113,11 @@ def project_ui_url(session_glow: GlowBaseProcess[EndToEndSolution], existing_pro
 )
 @pytest.mark.parametrize(
     "deployment_type",
-    ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+    [
+        "Desktop",
+        pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+        pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize("auth_token_type", ["no_token", "invalid_token", "valid_token"], indirect=True)

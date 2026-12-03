@@ -78,7 +78,11 @@ def no_child_cleanup(session_glow: GlowBaseProcess[EndToEndSolution]):
 
 @pytest.mark.parametrize(
     "deployment_type",
-    ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+    [
+        "Desktop",
+        pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+        pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+    ],
     indirect=True,
 )
 class TestTransactions:
@@ -350,7 +354,7 @@ class TestTransactions:
         # Restart glow and check that the process is still alive
         session_glow.restart()
         step.check_child_process_is_running()
-        if deployment_type == Deployment.MultiContainer:
+        if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer):
             # when containerized, the process ends because the whole container is restarted.
             assert not step.child_process_is_running
         else:

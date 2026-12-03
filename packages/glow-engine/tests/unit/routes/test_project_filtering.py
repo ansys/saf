@@ -80,8 +80,8 @@ def test_list_projects_filter_escaped_search(
     create_project: Callable[[str, str], Response],
 ):
     display_name = 'Name\\" AND date_created >= 2099-01-01'
-    assert create_project(display_name).status_code == status.HTTP_201_CREATED
-    assert create_project("Another project").status_code == status.HTTP_201_CREATED
+    assert create_project(display_name, "").status_code == status.HTTP_201_CREATED
+    assert create_project("Another project", "").status_code == status.HTTP_201_CREATED
 
     filter_expr = r'display_name = "Name\\\" AND date_created >= 2099-01-01" AND date_created >= 2000-01-01'
     response = client.get("/projects", params={"filter": filter_expr})

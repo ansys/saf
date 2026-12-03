@@ -144,7 +144,7 @@ def test_container_fixture_configures_uvicorn_root_path(
         monkeypatch.setattr(glow_process.GlowDockerProcess, "start", lambda self: None)
         try:
             process.start()
-            supervisor = (process.solution_dir / "supervisord.conf").read_text()
+            supervisor = (process.solution_dir / "glow-test" / "supervisord.conf").read_text()
             api_command = next(line for line in supervisor.splitlines() if line.startswith("command="))
             assert ("--root-path /api" in api_command) == use_root_path
             assert "GLOW_TEST_ROOT_PATH" not in api_command
@@ -205,13 +205,34 @@ def test_fixture_prepares_api_only_single_container(
     )
     assert isinstance(process, glow_process.GlowSingleContainerProcess)
     assert "${GLOW_DOCKER_UI_PORT" not in process.docker_compose_file.read_text()
+    assert "GLOW_TEST_DIR" not in (process.solution_dir / ".env").read_text()
     compose = yaml.safe_load(process.docker_compose_file.read_text())
+    assert "./glow-test:/glow-test/" in compose["services"]["my-solution"]["volumes"]
+    assert (process.solution_dir / "glow-test" / "health.py").is_file()
     assert compose["services"]["my-solution"]["entrypoint"] == [
         "supervisord",
         "-n",
         "-c",
         "/glow-test/supervisord.conf",
     ]
+
+
+def test_single_container_reads_service_logs_from_mounted_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
+    process = glow_process.GlowSingleContainerProcess(tmp_path / "docker-compose.yaml", object, ui_enabled=True)
+
+    def start(_self: glow_process.GlowDockerProcess):
+        (tmp_path / "glow-test" / "api.log").write_text("API message\n")
+        (tmp_path / "glow-test" / "ui.log").write_text("UI message\n")
+
+    monkeypatch.setattr(glow_process.GlowDockerProcess, "start", start)
+    monkeypatch.setattr(glow_process.GlowDockerProcess, "stop", lambda self, clean_volumes=True: None)
+    try:
+        process.start()
+    finally:
+        process._stop_log_threads()
+    assert process.api_output == ["API message\n"]
+    assert process.ui_output == ["UI message\n"]
 
 
 def test_single_container_combined_output_waits_for_new_lines(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

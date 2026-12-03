@@ -519,7 +519,8 @@ def _get_glow_docker_process(
     docker_compose_dest_file = tmp_dir / "docker-compose.yaml"
     shutil.copy(docker_compose_orig_file, docker_compose_dest_file)
     if single_container:
-        shutil.copy(container_assets / "health_single.py", tmp_dir / "health.py")
+        (tmp_dir / "glow-test").mkdir()
+        shutil.copy(container_assets / "health_single.py", tmp_dir / "glow-test" / "health.py")
 
     local_src_dir = Path().cwd() / "src"
     if not local_src_dir.is_dir():
@@ -537,8 +538,7 @@ def _get_glow_docker_process(
         f"LOCAL_PY_LIBS={local_venv_libs_dir.as_posix()}\n"
         f"LIBRARY_SRC_DIR={local_src_dir.as_posix()}\n"  # will not be used if local_src_dir doesn't exist
         f"SOLUTION_SRC_DIR={solution_src.as_posix()}\n"
-        f"GLOW_API_NUMBER_OF_WORKERS={max_number_of_workers}\n"
-        + (f"GLOW_TEST_DIR={tmp_dir.as_posix()}\n" if single_container else ""),
+        f"GLOW_API_NUMBER_OF_WORKERS={max_number_of_workers}\n",
     )
 
     # Set correct python version in Dockerfile

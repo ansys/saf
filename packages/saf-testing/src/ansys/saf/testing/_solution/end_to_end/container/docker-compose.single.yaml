@@ -53,7 +53,7 @@ services:
       - ${LOCAL_PY_LIBS}:/site-packages/
       - ${LIBRARY_SRC_DIR}:/library/src/
       - ${SOLUTION_SRC_DIR}:/app/src/
-      - ${GLOW_TEST_DIR}:/glow-test/
+      - ./glow-test:/glow-test/
 
 volumes:
   my-solution-database:

@@ -1583,7 +1583,7 @@ class GlowSingleContainerProcess(GlowDockerProcess[T]):
         return self._extract_command() + ["up", "--detach", "--wait", "my-solution-database", "my-solution"]
 
     def _read_server_log(self, service: str) -> None:
-        with (self.solution_dir / f"{service}.log").open(encoding="utf-8") as log:
+        with (self.solution_dir / "glow-test" / f"{service}.log").open(encoding="utf-8") as log:
             while not self._log_stop.is_set():
                 line = log.readline()
                 if line:
@@ -1623,11 +1623,13 @@ class GlowSingleContainerProcess(GlowDockerProcess[T]):
                     "killasgroup=true",
                 ],
             )
-        (self.solution_dir / "supervisord.conf").write_text("\n".join(supervisor) + "\n")
+        test_dir = self.solution_dir / "glow-test"
+        test_dir.mkdir(exist_ok=True)
+        (test_dir / "supervisord.conf").write_text("\n".join(supervisor) + "\n")
         self._log_stop.clear()
         for service in programs:
             self._server_output[service].clear()
-            (self.solution_dir / f"{service}.log").write_text("")
+            (test_dir / f"{service}.log").write_text("")
             thread = Thread(target=self._read_server_log, args=(service,), daemon=True)
             thread.start()
             self._log_threads.append(thread)

@@ -254,8 +254,9 @@ class ParsedProjectFilter(BaseModel):
         for condition in self.conditions:
             project_attr = PROJECT_MAPPING_FIELDS[condition.field]
             if condition.field in (FilterableFields.display_name, FilterableFields.description):
-                # fuzzy search, case insensitive
-                sql_conditions.append(func.lower(project_attr).contains(condition.value.lower()))
+                # Specify the LIKE escape character so backslashes remain literal on PostgreSQL.
+                value = condition.value.lower().replace("/", "//")
+                sql_conditions.append(func.lower(project_attr).contains(value, escape="/"))
             elif condition.field in (FilterableFields.date_created, FilterableFields.date_modified):
                 dt = _parse_iso_datetime(condition.value)
                 op_fn = _OPERATOR_DISPATCH.get(condition.operator)

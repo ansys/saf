@@ -21,6 +21,7 @@ import os
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 import platform
 from typing import TYPE_CHECKING, Annotated, Literal
+import warnings
 
 from pydantic import (
     Discriminator,
@@ -574,6 +575,11 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_legacy_deployment(cls, value: object) -> object:
         if value == "DockerCompose":
+            warnings.warn(
+                "GLOW_DEPLOYMENT=DockerCompose is deprecated. Use MultiContainer instead.",
+                DeprecationWarning,
+                stacklevel=1,
+            )
             return "MultiContainer"
         return value
 

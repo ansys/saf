@@ -929,8 +929,8 @@ def test_custom_product_instance_on_hps_with_compiled_glow(
     ids=[
         "desktop_insecure",
         "desktop_custom_host",
-        "dockercompose_insecure",
-        "dockercompose_custom_host",
+        "multicontainer_insecure",
+        "multicontainer_custom_host",
         "singlecontainer_insecure",
         "singlecontainer_custom_host",
     ],

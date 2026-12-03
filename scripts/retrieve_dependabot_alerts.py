@@ -30,6 +30,7 @@ Usage:
 import argparse
 from collections import deque
 from datetime import UTC, datetime, timedelta, timezone
+import json
 import os
 from pathlib import Path
 import re
@@ -641,6 +642,7 @@ def parse_args() -> argparse.Namespace:
             "uses 'all' when no filters are given)."
         ),
     )
+    parser.add_argument("--output-json", help="Also write the filtered alerts as JSON to this file.")
     args = parser.parse_args()
     if args.created_within_hours is not None and args.created_within_hours <= 0:
         parser.error("--created-within-hours must be a positive number of hours.")
@@ -701,6 +703,8 @@ def main() -> List[tuple[str, str, str]]:
         output = dist_dir / f"dependabot_alerts_{args.repository.replace('/', '_')}_{suffix}.md"
     with open(output, "w", encoding="utf-8") as fh:
         fh.write(_render_markdown(args.repository, filters, args.state, matching, dependency_records))
+    if args.output_json:
+        Path(args.output_json).write_text(json.dumps(matching, indent=2), encoding="utf-8")
 
     _write_github_output(suggested_patches)
 

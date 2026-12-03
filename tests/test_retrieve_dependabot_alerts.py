@@ -22,6 +22,7 @@
 
 from datetime import UTC, datetime
 import importlib.util
+import json
 from pathlib import Path
 import sys
 
@@ -91,7 +92,17 @@ def test_main_filters_alerts_before_github_outputs(tmp_path: Path, monkeypatch: 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GITHUB_OUTPUT", str(github_output))
     monkeypatch.setattr(
-        sys, "argv", ["retrieve_dependabot_alerts.py", "--output", "report.md", "--created-within-hours", "24"]
+        sys,
+        "argv",
+        [
+            "retrieve_dependabot_alerts.py",
+            "--output",
+            "report.md",
+            "--output-json",
+            "alerts.json",
+            "--created-within-hours",
+            "24",
+        ],
     )
     monkeypatch.setattr(retrieve_dependabot_alerts, "_get_github_token", lambda: "token")
     monkeypatch.setattr(
@@ -105,6 +116,7 @@ def test_main_filters_alerts_before_github_outputs(tmp_path: Path, monkeypatch: 
     retrieve_dependabot_alerts.main()
     assert github_output.read_text(encoding="utf-8") == "packages=recent\npatches=recent>=1.0\n"
     assert "created within 24 hours" in (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert [item["number"] for item in json.loads((tmp_path / "alerts.json").read_text(encoding="utf-8"))] == [1]
 
 
 @pytest.mark.parametrize("hours", ["0", "-1", "1.5"])

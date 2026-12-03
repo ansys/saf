@@ -13,9 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from contextlib import contextmanager
 from pathlib import Path
+import runpy
+import shutil
 from threading import Thread
 import time
+from types import SimpleNamespace
+import urllib.request
 
 import pytest
 import yaml
@@ -41,6 +46,43 @@ class ScopedConfiguration(BaseGlowConfiguration):
     @property
     def ports_to_expose(self) -> Ports:
         return Ports(api=["10001:10001"], ui=["10002:10002"])
+
+
+@pytest.mark.parametrize(
+    ("ui_enabled", "expected_urls"),
+    [
+        (False, ["http://127.0.0.1:50000/health"]),
+        (True, ["http://127.0.0.1:50000/health", "http://127.0.0.1:50001/health"]),
+    ],
+)
+def test_health_check_uses_supervisor_programs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ui_enabled: bool, expected_urls: list[str]
+):
+    script = Path(glow_server.__file__).parent / "container" / "health_single.py"
+    shutil.copy(script, tmp_path / "health.py")
+    (tmp_path / "supervisord.conf").write_text(
+        "[program:api]\ncommand=uvicorn --workers %(ENV_GLOW_API_NUMBER_OF_WORKERS)s\n"
+        + ("[program:ui]\ncommand=gunicorn\n" if ui_enabled else "")
+    )
+    monkeypatch.delenv("GLOW_TEST_UI_ENABLED", raising=False)
+    requested_urls = []
+
+    @contextmanager
+    def open_url(url: str, timeout: int):
+        requested_urls.append(url)
+        yield SimpleNamespace(status=200)
+
+    monkeypatch.setattr(urllib.request, "urlopen", open_url)
+    runpy.run_path(str(tmp_path / "health.py"))
+    assert requested_urls == expected_urls
+
+
+def test_health_check_fails_without_supervisor_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    script = Path(glow_server.__file__).parent / "container" / "health_single.py"
+    shutil.copy(script, tmp_path / "health.py")
+    monkeypatch.delenv("GLOW_TEST_UI_ENABLED", raising=False)
+    with pytest.raises(FileNotFoundError):
+        runpy.run_path(str(tmp_path / "health.py"))
 
 
 def test_multicontainer_api_has_explicit_entrypoint():

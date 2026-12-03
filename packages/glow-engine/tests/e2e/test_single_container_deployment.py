@@ -49,6 +49,22 @@ class ScopedEnvironment(BaseGlowConfiguration):
     [False, pytest.param(True, marks=pytest.mark.use_ui)],
     indirect=True,
 )
+def test_single_container_health_check(
+    run_glow: Callable[..., GlowBaseProcess[EndToEndSolution]],
+    tmp_solutions_dir: dict[type[EndToEndSolution], Path],
+    ui_enabled: bool,
+):
+    process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=ui_enabled)
+    assert isinstance(process, GlowSingleContainerProcess)
+    assert process.healthy
+    subprocess.check_call(["docker", "exec", process.api_process, "python", "/glow-test/health.py"])
+
+
+@pytest.mark.parametrize(
+    "ui_enabled",
+    [False, pytest.param(True, marks=pytest.mark.use_ui)],
+    indirect=True,
+)
 def test_single_container_solution(
     run_glow: Callable[..., GlowBaseProcess[EndToEndSolution]],
     tmp_solutions_dir: dict[type[EndToEndSolution], Path],

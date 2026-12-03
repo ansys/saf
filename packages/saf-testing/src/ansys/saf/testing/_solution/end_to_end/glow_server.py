@@ -539,9 +539,7 @@ def _get_glow_docker_process(
         f"SOLUTION_SRC_DIR={solution_src.as_posix()}\n"
         f"GLOW_API_NUMBER_OF_WORKERS={max_number_of_workers}\n"
         + (
-            f"GLOW_TEST_DIR={tmp_dir.as_posix()}\n"
-            f"GLOW_TEST_UI_ENABLED={str(ui_enabled).lower()}\n"
-            f"GLOW_TEST_ROOT_PATH={'/api' if use_root_path else ''}\n"
+            f"GLOW_TEST_DIR={tmp_dir.as_posix()}\nGLOW_TEST_ROOT_PATH={'/api' if use_root_path else ''}\n"
             if single_container
             else ""
         ),

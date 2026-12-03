@@ -13,11 +13,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
+from configparser import ConfigParser
+from pathlib import Path
 from urllib.request import urlopen
 
+config = ConfigParser(interpolation=None)
+with Path(__file__).with_name("supervisord.conf").open(encoding="utf-8") as file:
+    config.read_file(file)
+
 ports = [50000]
-if os.environ["GLOW_TEST_UI_ENABLED"] == "true":
+if config.has_section("program:ui"):
     ports.append(50001)
 for port in ports:
     with urlopen(f"http://127.0.0.1:{port}/health", timeout=1) as response:

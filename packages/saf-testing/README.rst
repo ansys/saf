@@ -104,36 +104,6 @@ Extra groups
 - ``docker``: if you want to use Docker-related fixtures and methods.
 - ``pim``: if you want to use fixtures and methods for PIM light server testing.
 
-Single-container solution tests
--------------------------------
-
-Parameterize the ``deployment_type`` fixture to exercise a solution in one
-application container:
-
-.. code:: python
-
-    @pytest.mark.parametrize("deployment_type", ["SingleContainer"], indirect=True)
-    @pytest.mark.parametrize("ui_enabled", [True], indirect=True)
-    @pytest.mark.use_containerized
-    @pytest.mark.use_ui
-    def test_solution(run_glow, tmp_solutions_dir):
-        process = run_glow(MySolution, tmp_solutions_dir[MySolution])
-        assert process.healthy
-
-Supervisor runs the API and UI as separate processes in the application
-container; PostgreSQL runs in a separate container. The API and UI share the
-container's environment but have separate endpoints and captured logs. Set ``ui_enabled`` to
-``False`` for an API-only test. The resulting ``GlowSingleContainerProcess``
-is also a ``GlowDockerProcess``.
-
-The test container mounts the test environment's site-packages. When testing
-workspace packages, use non-editable installations so that dependencies do not
-refer to source paths unavailable inside the container. For example:
-
-.. code:: bash
-
-    UV_NO_EDITABLE=1 MOON_PYTHON_VERSION=3.12 UV_PYTHON=3.12 moon run glow-engine:test -- --docker -n0
-
 
 Documentation
 =============

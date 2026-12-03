@@ -114,6 +114,34 @@ describe("projectsApi", () => {
       );
     });
 
+    it.each([
+      ['a"b"c', String.raw`display_name = "a\"b\"c"`],
+      ["a\\b\\", String.raw`display_name = "a\\b\\"`],
+      [
+        String.raw`a\" AND date_created >= 2025-01-01`,
+        String.raw`display_name = "a\\\" AND date_created >= 2025-01-01"`,
+      ],
+    ])(
+      "escapes quotes and backslashes in search %s",
+      async (search, expected) => {
+        mockFetch.mockResolvedValueOnce({
+          ok: true,
+          headers: { get: () => "application/json" },
+          json: async () => makePage(),
+        });
+
+        await projectsApi.listProjects(undefined, undefined, {
+          search,
+          dateModifiedFrom: "2025-02-01",
+        });
+
+        const url = new URL(mockFetch.mock.calls[0][0], "http://localhost");
+        expect(url.searchParams.get("filter")).toBe(
+          `${expected} AND date_modified >= 2025-02-01`,
+        );
+      },
+    );
+
     it("forwards only set filter params", async () => {
       const page = makePage();
 

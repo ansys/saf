@@ -17,6 +17,8 @@
 from pydantic import ValidationError
 import pytest
 import pytest_mock
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.engine import Dialect
 
 from ansys.saf.glow._server.filter_parser import (
     ComparisonOp,
@@ -55,27 +57,27 @@ def test_empty_string_str_representation():
         (
             "{str_field} = MyProject",
             "MyProject",
-            "(lower(projects.{str_field}) LIKE '%' || 'myproject' || '%')",
+            "(lower(projects.{str_field}) LIKE '%' || 'myproject' || '%' ESCAPE '/')",
         ),
         (
             '{str_field} = "Project Alpha"',
             "Project Alpha",
-            "(lower(projects.{str_field}) LIKE '%' || 'project alpha' || '%')",
+            "(lower(projects.{str_field}) LIKE '%' || 'project alpha' || '%' ESCAPE '/')",
         ),
         (
             "{str_field} = 'Project Alpha'",
             "Project Alpha",
-            "(lower(projects.{str_field}) LIKE '%' || 'project alpha' || '%')",
+            "(lower(projects.{str_field}) LIKE '%' || 'project alpha' || '%' ESCAPE '/')",
         ),
         (
             """{str_field} = "Project 'Alpha'" """,
             "Project 'Alpha'",
-            "(lower(projects.{str_field}) LIKE '%' || 'project ''alpha''' || '%')",
+            "(lower(projects.{str_field}) LIKE '%' || 'project ''alpha''' || '%' ESCAPE '/')",
         ),
         (
             "{str_field} = MiXeDcAsE",
             "MiXeDcAsE",
-            "(lower(projects.{str_field}) LIKE '%' || 'mixedcase' || '%')",
+            "(lower(projects.{str_field}) LIKE '%' || 'mixedcase' || '%' ESCAPE '/')",
         ),
     ],
     ids=[
@@ -148,7 +150,7 @@ def test_date_condition_parsing(
         (
             "   display_name = Test   ",
             "Test",
-            "(lower(projects.project_display_name) LIKE '%' || 'test' || '%')",
+            "(lower(projects.project_display_name) LIKE '%' || 'test' || '%' ESCAPE '/')",
         ),
     ],
     ids=["no_spaces_around_operator", "extra_spaces_around_operator", "leading_trailing_whitespace"],
@@ -173,7 +175,7 @@ def test_whitespace_tolerance(filter_str: str, expected_value: str, expected_sql
             'display_name = "Test" AND date_created >= 2024-01-01T00:00:00 AND date_modified <= 2024-12-31T23:59:59',
             3,
             [FilterableFields.display_name, FilterableFields.date_created, FilterableFields.date_modified],
-            "(lower(projects.project_display_name) LIKE '%' || 'test' || '%') AND "
+            "(lower(projects.project_display_name) LIKE '%' || 'test' || '%' ESCAPE '/') AND "
             "projects.date_created >= '2024-01-01 00:00:00' AND "
             "projects.date_modified <= '2024-12-31 23:59:59'",
         ),
@@ -181,8 +183,8 @@ def test_whitespace_tolerance(filter_str: str, expected_value: str, expected_sql
             "display_name = A AND display_name = B",
             2,
             [FilterableFields.display_name, FilterableFields.display_name],
-            "(lower(projects.project_display_name) LIKE '%' || 'a' || '%') AND "
-            "(lower(projects.project_display_name) LIKE '%' || 'b' || '%')",
+            "(lower(projects.project_display_name) LIKE '%' || 'a' || '%' ESCAPE '/') AND "
+            "(lower(projects.project_display_name) LIKE '%' || 'b' || '%' ESCAPE '/')",
         ),
         (
             "date_created >= 2024-01-01T00:00:00 AND date_created <= 2024-06-01T00:00:00 AND "
@@ -219,7 +221,34 @@ def test_quoted_value_containing_and_is_not_split():
     assert len(result.conditions) == 1
     assert result.conditions[0].field == FilterableFields.display_name
     assert result.conditions[0].value == "Foo AND Bar"
-    assert _to_sql(result) == "(lower(projects.project_display_name) LIKE '%' || 'foo and bar' || '%')"
+    assert _to_sql(result) == "(lower(projects.project_display_name) LIKE '%' || 'foo and bar' || '%' ESCAPE '/')"
+
+
+@pytest.mark.parametrize(
+    ("filter_str", "expected_value"),
+    [
+        (r'display_name = "a\"b\"c"', 'a"b"c'),
+        (r'display_name = "a\\b\\"', "a\\b\\"),
+        (r'display_name = "a\\\" AND date_created >= 2025-01-01"', 'a\\" AND date_created >= 2025-01-01'),
+        (r"display_name = 'it\'s AND fine'", "it's AND fine"),
+        (r'display_name = "C:\temp"', r"C:\temp"),
+    ],
+)
+def test_escaped_quoted_values_with_another_condition(filter_str: str, expected_value: str):
+    result = ParsedProjectFilter.from_str(f"{filter_str} AND date_modified >= 2025-02-01")
+    assert len(result.conditions) == 2
+    assert result.conditions[0].value == expected_value
+    assert result.conditions[1].field == FilterableFields.date_modified
+
+
+@pytest.mark.parametrize("dialect", [sqlite.dialect(), postgresql.dialect()], ids=["sqlite", "postgres"])
+def test_escaped_search_sql_uses_literal_backslash_and_escape_character(dialect: Dialect):
+    result = ParsedProjectFilter.from_str(r'description = "Prefix/A\\B"')
+    expr = result.as_sqlalchemy_expr()
+    assert expr is not None
+    compiled = expr.compile(dialect=dialect)
+    assert "ESCAPE '/'" in str(compiled)
+    assert list(compiled.params.values()) == [r"prefix//a\b"]
 
 
 def test_unknown_logical_operator_is_ignored():
@@ -230,7 +259,8 @@ def test_unknown_logical_operator_is_ignored():
     assert result.conditions[0].operator == FilteringOperators.eq
     assert result.conditions[0].value == "value OR display_name = another"
     assert (
-        _to_sql(result) == "(lower(projects.project_display_name) LIKE '%' || 'value or display_name = another' || '%')"
+        _to_sql(result)
+        == "(lower(projects.project_display_name) LIKE '%' || 'value or display_name = another' || '%' ESCAPE '/')"
     )
 
 

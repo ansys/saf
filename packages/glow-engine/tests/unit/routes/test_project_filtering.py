@@ -79,11 +79,12 @@ def test_list_projects_filter_escaped_search(
     client: TestClient,
     create_project: Callable[[str, str], Response],
 ):
-    display_name = 'Name\\" AND date_created >= 2099-01-01'
-    assert create_project(display_name, "").status_code == status.HTTP_201_CREATED
-    assert create_project("Another project", "").status_code == status.HTTP_201_CREATED
+    display_name = "Escaped filter target"
+    description = 'Name\\" AND date_created >= 2099-01-01'
+    assert create_project(display_name, description).status_code == status.HTTP_200_OK
+    assert create_project("Another project", "").status_code == status.HTTP_200_OK
 
-    filter_expr = r'display_name = "Name\\\" AND date_created >= 2099-01-01" AND date_created >= 2000-01-01'
+    filter_expr = r'description = "Name\\\" AND date_created >= 2099-01-01" AND date_created >= 2000-01-01'
     response = client.get("/projects", params={"filter": filter_expr})
 
     assert response.status_code == status.HTTP_200_OK

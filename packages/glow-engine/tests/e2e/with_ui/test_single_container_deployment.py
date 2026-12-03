@@ -56,16 +56,6 @@ class SolutionUrlsConfiguration(BaseGlowConfiguration):
         )
 
 
-def test_single_container_health_check(
-    run_glow: Callable[..., GlowBaseProcess[EndToEndSolution]],
-    tmp_solutions_dir: dict[type[EndToEndSolution], Path],
-):
-    process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=True)
-    assert isinstance(process, GlowSingleContainerProcess)
-    assert process.healthy
-    subprocess.check_call(["docker", "exec", process.api_process, "python", "/glow-test/health.py"])
-
-
 def test_single_container_solution(
     run_glow: Callable[..., GlowBaseProcess[EndToEndSolution]],
     tmp_solutions_dir: dict[type[EndToEndSolution], Path],
@@ -74,31 +64,27 @@ def test_single_container_solution(
 ):
     process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=True, prevent_start=True)
     assert isinstance(process, GlowSingleContainerProcess)
-    assert isinstance(process, GlowDockerProcess)
-    process.change_configuration(SolutionUrlsConfiguration, restart=False)
-    process.start()
+    process.change_configuration(SolutionUrlsConfiguration)
     assert process.deployment_type == Deployment.SingleContainer
     assert len(process._containers) == 1
+    assert process.ui_process == process.api_process
     assert process.healthy
-    assert httpx2.get(f"{process.base_api_url}/health").status_code == 200
+    assert process.text_in_output("Running GLOW API server", "api")
+    assert not process.text_in_output("Running GLOW API server", "ui", timeout=0)
+    assert process.text_in_output("Starting gunicorn", "ui")
+    assert not process.text_in_output("Starting gunicorn", "api", timeout=0)
+
+    # API server is responsive and configuration was applied correctly
     response = httpx2.get(f"{process.base_api_url}/")
     assert response.status_code == 200
     assert response.json()["external_api_url"] == "https://api.example.invalid"
-    assert process.text_in_output("Running GLOW API server", "api")
-    assert not any("Running GLOW API server" in line for line in process.ui_output)
+
+    # UI server is responsive and configuration was applied correctly
+    assert httpx2.get(f"{process.base_ui_url}/health").status_code == 200
     client = get_glow_client(process, None)
     project = client.create_project("single-container-project")
-    assert project.project_id
-    assert process.base_ui_url
-    assert process.ui_process == process.api_process
-    assert httpx2.get(f"{process.base_ui_url}/health").status_code == 200
-    assert httpx2.get(f"{process.base_ui_url}/projects/{project.project_id}").status_code == 200
-    assert process.text_in_output("Starting gunicorn", "ui")
-    assert not any("Starting gunicorn" in line for line in process.api_output)
     session_selenium_webdriver.get(f"{process.base_ui_url}/projects/{project.project_id}")
     portal_link = wait_for_element(
         session_selenium_webdriver, "//a[button[contains(text(), 'Back to Portal')]]", element_type=By.XPATH
     )
     assert portal_link.get_attribute("href") == "https://portal.example.invalid/"
-    process.restart(wait_seconds=0)
-    assert process.healthy

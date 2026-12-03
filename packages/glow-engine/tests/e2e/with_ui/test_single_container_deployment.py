@@ -19,30 +19,40 @@ import subprocess
 
 import httpx2
 import pytest
+from selenium.webdriver.chrome.webdriver import WebDriver
+from selenium.webdriver.common.by import By
 
 from ansys.saf.glow.client import Client, Deployment
-from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import BaseGlowConfiguration, EnvVars
-from ansys.saf.testing.solution.end_to_end import GlowBaseProcess, GlowDockerProcess, GlowSingleContainerProcess
+from ansys.saf.testing.selenium import wait_for_element
+from ansys.saf.testing.solution.end_to_end import (
+    BaseGlowConfiguration,
+    EnvVars,
+    GlowBaseProcess,
+    GlowDockerProcess,
+    GlowSingleContainerProcess,
+)
 from tests.mocks.solution_end_to_end.solution.definition import EndToEndSolution
 
 pytestmark = [
     pytest.mark.use_ui,
     pytest.mark.parametrize("ui_enabled", [True], indirect=True),
     pytest.mark.parametrize("solution_type", [EndToEndSolution], indirect=True),
-    pytest.mark.parametrize("max_number_of_workers", [1], indirect=True),
     pytest.mark.parametrize(
         "deployment_type", [pytest.param("SingleContainer", marks=pytest.mark.use_containerized)], indirect=True
     ),
 ]
 
 
-class ScopedEnvironment(BaseGlowConfiguration):
+class SolutionUrlsConfiguration(BaseGlowConfiguration):
     @property
     def env_vars_to_configure(self) -> EnvVars:
         return EnvVars(
-            env_vars={"TEST_SINGLE_API": "api", "TEST_SINGLE_UI": "ui", "GLOW_PORTAL_URL": None},
-            only_api=["TEST_SINGLE_API"],
-            only_ui=["TEST_SINGLE_UI"],
+            env_vars={
+                "GLOW_EXTERNAL_API_URL": "https://api.example.invalid",
+                "GLOW_PORTAL_URL": "https://portal.example.invalid",
+            },
+            only_api=["GLOW_PORTAL_URL"],
+            only_ui=["GLOW_EXTERNAL_API_URL"],
         )
 
 
@@ -60,16 +70,20 @@ def test_single_container_solution(
     run_glow: Callable[..., GlowBaseProcess[EndToEndSolution]],
     tmp_solutions_dir: dict[type[EndToEndSolution], Path],
     get_glow_client: Callable[[GlowBaseProcess[EndToEndSolution], str | None], Client[EndToEndSolution]],
+    session_selenium_webdriver: WebDriver,
 ):
     process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=True, prevent_start=True)
     assert isinstance(process, GlowSingleContainerProcess)
     assert isinstance(process, GlowDockerProcess)
-    process.change_configuration(ScopedEnvironment, restart=False)
+    process.change_configuration(SolutionUrlsConfiguration, restart=False)
     process.start()
     assert process.deployment_type == Deployment.SingleContainer
     assert len(process._containers) == 1
     assert process.healthy
     assert httpx2.get(f"{process.base_api_url}/health").status_code == 200
+    response = httpx2.get(f"{process.base_api_url}/")
+    assert response.status_code == 200
+    assert response.json()["external_api_url"] == "https://api.example.invalid"
     assert process.text_in_output("Running GLOW API server", "api")
     assert not any("Running GLOW API server" in line for line in process.ui_output)
     client = get_glow_client(process, None)
@@ -81,24 +95,10 @@ def test_single_container_solution(
     assert httpx2.get(f"{process.base_ui_url}/projects/{project.project_id}").status_code == 200
     assert process.text_in_output("Starting gunicorn", "ui")
     assert not any("Starting gunicorn" in line for line in process.api_output)
-    code = """
-import os
-from pathlib import Path
-for entry in Path('/proc').iterdir():
-    if not entry.name.isdigit():
-        continue
-    try:
-        command = (entry / 'cmdline').read_bytes().split(b'\\0')
-        env = (entry / 'environ').read_bytes().split(b'\\0')
-    except (OSError, PermissionError):
-        continue
-    if command[1:3] not in ([b'-m', b'uvicorn'], [b'-m', b'gunicorn']):
-        continue
-    assert b'TEST_SINGLE_API=api' in env and b'TEST_SINGLE_UI=ui' in env
-    assert not any(e.startswith(b'GLOW_PORTAL_URL=') for e in env)
-    print(command[2].decode())
-"""
-    output = subprocess.check_output(["docker", "exec", process.api_process, "python", "-c", code], text=True)
-    assert {"uvicorn", "gunicorn"} <= set(output.splitlines())
+    session_selenium_webdriver.get(f"{process.base_ui_url}/projects/{project.project_id}")
+    portal_link = wait_for_element(
+        session_selenium_webdriver, "//a[button[contains(text(), 'Back to Portal')]]", element_type=By.XPATH
+    )
+    assert portal_link.get_attribute("href") == "https://portal.example.invalid/"
     process.restart(wait_seconds=0)
     assert process.healthy

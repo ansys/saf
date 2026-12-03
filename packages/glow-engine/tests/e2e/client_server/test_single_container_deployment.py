@@ -21,8 +21,13 @@ import httpx2
 import pytest
 
 from ansys.saf.glow.client import Client, Deployment
-from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import BaseGlowConfiguration, EnvVars
-from ansys.saf.testing.solution.end_to_end import GlowBaseProcess, GlowDockerProcess, GlowSingleContainerProcess
+from ansys.saf.testing.solution.end_to_end import (
+    BaseGlowConfiguration,
+    EnvVars,
+    GlowBaseProcess,
+    GlowDockerProcess,
+    GlowSingleContainerProcess,
+)
 from tests.mocks.solution_end_to_end.solution.definition import EndToEndSolution
 
 pytestmark = [
@@ -35,13 +40,12 @@ pytestmark = [
 ]
 
 
-class ScopedEnvironment(BaseGlowConfiguration):
+class ExternalApiUrlConfiguration(BaseGlowConfiguration):
     @property
     def env_vars_to_configure(self) -> EnvVars:
         return EnvVars(
-            env_vars={"TEST_SINGLE_API": "api", "TEST_SINGLE_UI": "ui", "GLOW_PORTAL_URL": None},
-            only_api=["TEST_SINGLE_API"],
-            only_ui=["TEST_SINGLE_UI"],
+            env_vars={"GLOW_EXTERNAL_API_URL": "https://api.example.invalid"},
+            only_api=["GLOW_EXTERNAL_API_URL"],
         )
 
 
@@ -76,12 +80,15 @@ def test_single_container_solution(
     process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=False, prevent_start=True)
     assert isinstance(process, GlowSingleContainerProcess)
     assert isinstance(process, GlowDockerProcess)
-    process.change_configuration(ScopedEnvironment, restart=False)
+    process.change_configuration(ExternalApiUrlConfiguration, restart=False)
     process.start()
     assert process.deployment_type == Deployment.SingleContainer
     assert len(process._containers) == 1
     assert process.healthy
     assert httpx2.get(f"{process.base_api_url}/health").status_code == 200
+    response = httpx2.get(f"{process.base_api_url}/")
+    assert response.status_code == 200
+    assert response.json()["external_api_url"] == "https://api.example.invalid"
     assert process.text_in_output("Running GLOW API server", "api")
     assert not any("Running GLOW API server" in line for line in process.ui_output)
     client = get_glow_client(process, None)

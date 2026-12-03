@@ -15,18 +15,22 @@
 
 from collections.abc import Callable
 from pathlib import Path
+import subprocess
+import time
 from types import SimpleNamespace
 
+import httpx2
 import pytest
 
 from ansys.saf.testing._solution.end_to_end import glow_process
+from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
 
 
 @pytest.fixture
 def health_responses(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[str]]:
     """Replace the health endpoint with the given status codes (or exceptions), repeating the last one."""
     monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
-    monkeypatch.setattr(glow_process.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
     requested_urls: list[str] = []
 
     def configure(*responses: int | Exception) -> list[str]:
@@ -41,22 +45,22 @@ def health_responses(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[str]
                 raise response
             return SimpleNamespace(status_code=response)
 
-        monkeypatch.setattr(glow_process.httpx2, "get", get)
+        monkeypatch.setattr(httpx2, "get", get)
         return requested_urls
 
     return configure
 
 
 def test_multicontainer_health_is_checked_on_every_read(tmp_path: Path, health_responses: Callable[..., list[str]]):
-    process = glow_process.GlowDockerProcess(tmp_path / "docker-compose.yaml", object, api_host_port=48101)
-    health_responses(200, glow_process.httpx2.ConnectError("container stopped"))
+    process = glow_process.GlowDockerProcess(tmp_path / "docker-compose.yaml", SolutionProtocol, api_host_port=48101)
+    health_responses(200, httpx2.ConnectError("container stopped"))
 
     assert process.healthy
     assert not process.healthy
 
 
 def test_multicontainer_health_gives_up_on_non_200(tmp_path: Path, health_responses: Callable[..., list[str]]):
-    process = glow_process.GlowDockerProcess(tmp_path / "docker-compose.yaml", object, api_host_port=48101)
+    process = glow_process.GlowDockerProcess(tmp_path / "docker-compose.yaml", SolutionProtocol, api_host_port=48101)
     health_responses(503)
 
     assert not process.healthy
@@ -64,7 +68,7 @@ def test_multicontainer_health_gives_up_on_non_200(tmp_path: Path, health_respon
 
 def test_single_container_health_checks_api_and_ui(tmp_path: Path, health_responses: Callable[..., list[str]]):
     process = glow_process.GlowSingleContainerProcess(
-        tmp_path / "docker-compose.yaml", object, ui_enabled=True, api_host_port=48101, ui_host_port=48102
+        tmp_path / "docker-compose.yaml", SolutionProtocol, ui_enabled=True, api_host_port=48101, ui_host_port=48102
     )
     requested_urls = health_responses(200)
 
@@ -75,12 +79,12 @@ def test_single_container_health_checks_api_and_ui(tmp_path: Path, health_respon
 def test_docker_start_waits_until_published_ports_respond(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, health_responses: Callable[..., list[str]]
 ):
-    process = glow_process.GlowDockerProcess(tmp_path / "docker-compose.yaml", object, api_host_port=48101)
+    process = glow_process.GlowDockerProcess(tmp_path / "docker-compose.yaml", SolutionProtocol, api_host_port=48101)
     monkeypatch.setattr(process, "_extract_up_command", lambda: ["docker", "compose", "up"])
     monkeypatch.setattr(process, "_extend_env", lambda: {})
-    monkeypatch.setattr(glow_process.subprocess, "check_output", lambda *_args, **_kwargs: "")
+    monkeypatch.setattr(subprocess, "check_output", lambda *_args, **_kwargs: "")
     monkeypatch.setattr(glow_process.GlowDockerInstance, "define_container_id", lambda _self: None)
-    connection_refused = glow_process.httpx2.ConnectError("published port not ready")
+    connection_refused = httpx2.ConnectError("published port not ready")
     health_responses(*[connection_refused] * (glow_process.HEALTH_CHECK_TRIES + 5), 200)
 
     process.start()
@@ -89,11 +93,11 @@ def test_docker_start_waits_until_published_ports_respond(
 def test_docker_start_fails_when_published_ports_never_respond(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, health_responses: Callable[..., list[str]]
 ):
-    process = glow_process.GlowDockerProcess(tmp_path / "docker-compose.yaml", object, api_host_port=48101)
+    process = glow_process.GlowDockerProcess(tmp_path / "docker-compose.yaml", SolutionProtocol, api_host_port=48101)
     monkeypatch.setattr(process, "_extract_up_command", lambda: ["docker", "compose", "up"])
     monkeypatch.setattr(process, "_extend_env", lambda: {})
-    monkeypatch.setattr(glow_process.subprocess, "check_output", lambda *_args, **_kwargs: "")
-    health_responses(glow_process.httpx2.ConnectError("published port not ready"))
+    monkeypatch.setattr(subprocess, "check_output", lambda *_args, **_kwargs: "")
+    health_responses(httpx2.ConnectError("published port not ready"))
 
     with pytest.raises(RuntimeError, match="not reachable from the host"):
         process.start()
@@ -111,7 +115,7 @@ def test_desktop_startup_errors_are_unhealthy_even_if_server_responds(
 
 def test_desktop_health_read_does_not_record_startup_errors(tmp_path: Path, health_responses: Callable[..., list[str]]):
     instance = glow_process.GlowApiInstance("solution", tmp_path, process_port=48101)
-    health_responses(glow_process.httpx2.ConnectError("process stopped"))
+    health_responses(httpx2.ConnectError("process stopped"))
 
     assert not instance.healthy
     assert not instance.healthy

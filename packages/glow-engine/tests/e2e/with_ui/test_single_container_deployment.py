@@ -26,6 +26,8 @@ from ansys.saf.testing.solution.end_to_end import GlowBaseProcess, GlowDockerPro
 from tests.mocks.solution_end_to_end.solution.definition import EndToEndSolution
 
 pytestmark = [
+    pytest.mark.use_ui,
+    pytest.mark.parametrize("ui_enabled", [True], indirect=True),
     pytest.mark.parametrize("solution_type", [EndToEndSolution], indirect=True),
     pytest.mark.parametrize("max_number_of_workers", [1], indirect=True),
     pytest.mark.parametrize(
@@ -44,48 +46,22 @@ class ScopedEnvironment(BaseGlowConfiguration):
         )
 
 
-@pytest.mark.parametrize("use_root_path", [False, True])
-@pytest.mark.parametrize("ui_enabled", [False], indirect=True)
-def test_container_api_root_path(
-    run_glow_production: Callable[..., GlowBaseProcess[EndToEndSolution]],
-    tmp_solutions_dir: dict[type[EndToEndSolution], Path],
-    use_root_path: bool,
-):
-    process = run_glow_production(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], use_root_path=use_root_path)
-    response = httpx2.get(f"{process.base_api_url}/openapi.json")
-    assert response.status_code == 200
-    servers = response.json().get("servers", [])
-    assert ({"url": "/api"} in servers) == use_root_path
-
-
-@pytest.mark.parametrize(
-    "ui_enabled",
-    [False, pytest.param(True, marks=pytest.mark.use_ui)],
-    indirect=True,
-)
 def test_single_container_health_check(
     run_glow: Callable[..., GlowBaseProcess[EndToEndSolution]],
     tmp_solutions_dir: dict[type[EndToEndSolution], Path],
-    ui_enabled: bool,
 ):
-    process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=ui_enabled)
+    process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=True)
     assert isinstance(process, GlowSingleContainerProcess)
     assert process.healthy
     subprocess.check_call(["docker", "exec", process.api_process, "python", "/glow-test/health.py"])
 
 
-@pytest.mark.parametrize(
-    "ui_enabled",
-    [False, pytest.param(True, marks=pytest.mark.use_ui)],
-    indirect=True,
-)
 def test_single_container_solution(
     run_glow: Callable[..., GlowBaseProcess[EndToEndSolution]],
     tmp_solutions_dir: dict[type[EndToEndSolution], Path],
     get_glow_client: Callable[[GlowBaseProcess[EndToEndSolution], str | None], Client[EndToEndSolution]],
-    ui_enabled: bool,
 ):
-    process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=ui_enabled, prevent_start=True)
+    process = run_glow(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], ui_enabled=True, prevent_start=True)
     assert isinstance(process, GlowSingleContainerProcess)
     assert isinstance(process, GlowDockerProcess)
     process.change_configuration(ScopedEnvironment, restart=False)
@@ -99,14 +75,13 @@ def test_single_container_solution(
     client = get_glow_client(process, None)
     project = client.create_project("single-container-project")
     assert project.project_id
-    if ui_enabled:
-        assert process.base_ui_url
-        assert process.ui_process == process.api_process
-        assert httpx2.get(f"{process.base_ui_url}/health").status_code == 200
-        assert httpx2.get(f"{process.base_ui_url}/projects/{project.project_id}").status_code == 200
-        assert process.text_in_output("Starting gunicorn", "ui")
-        assert not any("Starting gunicorn" in line for line in process.api_output)
-        code = """
+    assert process.base_ui_url
+    assert process.ui_process == process.api_process
+    assert httpx2.get(f"{process.base_ui_url}/health").status_code == 200
+    assert httpx2.get(f"{process.base_ui_url}/projects/{project.project_id}").status_code == 200
+    assert process.text_in_output("Starting gunicorn", "ui")
+    assert not any("Starting gunicorn" in line for line in process.api_output)
+    code = """
 import os
 from pathlib import Path
 for entry in Path('/proc').iterdir():
@@ -123,11 +98,7 @@ for entry in Path('/proc').iterdir():
     assert not any(e.startswith(b'GLOW_PORTAL_URL=') for e in env)
     print(command[2].decode())
 """
-        output = subprocess.check_output(["docker", "exec", process.api_process, "python", "-c", code], text=True)
-        assert {"uvicorn", "gunicorn"} <= set(output.splitlines())
-    else:
-        assert process.base_ui_url is None
-        assert process.solution_ui_port is None
-        assert process.ui_process is None
+    output = subprocess.check_output(["docker", "exec", process.api_process, "python", "-c", code], text=True)
+    assert {"uvicorn", "gunicorn"} <= set(output.splitlines())
     process.restart(wait_seconds=0)
     assert process.healthy

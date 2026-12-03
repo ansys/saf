@@ -15,7 +15,6 @@
 
 from collections.abc import Callable
 from pathlib import Path
-import subprocess
 
 import httpx2
 import pytest
@@ -28,7 +27,6 @@ from ansys.saf.testing.solution.end_to_end import (
     BaseGlowConfiguration,
     EnvVars,
     GlowBaseProcess,
-    GlowDockerProcess,
     GlowSingleContainerProcess,
 )
 from tests.mocks.solution_end_to_end.solution.definition import EndToEndSolution

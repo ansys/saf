@@ -19,6 +19,7 @@ services:
       context: .
       dockerfile: ./Dockerfile
     init: true
+    entrypoint: ["supervisord", "-n", "-c", "/glow-test/supervisord.conf"]
     working_dir: /tmp
     depends_on:
       my-solution-database:

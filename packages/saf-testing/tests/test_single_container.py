@@ -22,6 +22,7 @@ import yaml
 
 from ansys.saf.glow.client import Deployment
 from ansys.saf.testing._solution.end_to_end import glow_process
+from ansys.saf.testing._solution.end_to_end import glow_server
 from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
 from ansys.saf.testing._solution.end_to_end.glow_server import _get_glow_docker_process
 from ansys.saf.testing._solution.end_to_end.log_manager import LogContainer
@@ -40,6 +41,55 @@ class ScopedConfiguration(BaseGlowConfiguration):
     @property
     def ports_to_expose(self) -> Ports:
         return Ports(api=["10001:10001"], ui=["10002:10002"])
+
+
+def test_multicontainer_api_has_explicit_entrypoint():
+    compose_file = Path(glow_server.__file__).parent / "container" / "docker-compose.yaml"
+    services = yaml.safe_load(compose_file.read_text())["services"]
+    assert services["my-solution-api"]["entrypoint"] == [
+        "python",
+        "-m",
+        "uvicorn",
+        "ansys.saf.glow.api:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "50000",
+        "--workers",
+        "${GLOW_API_NUMBER_OF_WORKERS}",
+    ]
+    assert "command" not in services["my-solution-api"]
+
+
+@pytest.mark.parametrize("use_root_path", [False, True])
+def test_multicontainer_fixture_configures_uvicorn_root_path(
+    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch, use_root_path: bool
+):
+    monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
+    solution = tmp_path / "example"
+    solution.mkdir()
+    process = _get_glow_docker_process(
+        tmp_path_factory=tmp_path_factory,
+        instance_system_type=None,
+        hps_port=None,
+        pim_port=None,
+        deployment_type=Deployment.MultiContainer,
+        session_unique_id="test",
+        worker_id="master",
+        ui_enabled=False,
+        solution_type=SolutionProtocol,
+        solution_dir=solution,
+        solution_api_port=48101,
+        solution_ui_port=None,
+        debug_mode_override=False,
+        use_root_path=use_root_path,
+    )
+    compose = yaml.safe_load(process.docker_compose_file.read_text())
+    entrypoint = compose["services"]["my-solution-api"]["entrypoint"]
+    if use_root_path:
+        assert entrypoint[-2:] == ["--root-path", "/api"]
+    else:
+        assert "--root-path" not in entrypoint
 
 
 def test_single_container_configuration_targets_one_service(tmp_path: Path):
@@ -96,6 +146,13 @@ def test_fixture_prepares_api_only_single_container(
     assert isinstance(process, glow_process.GlowSingleContainerProcess)
     assert "${GLOW_DOCKER_UI_PORT" not in process.docker_compose_file.read_text()
     assert "GLOW_TEST_ROOT_PATH=/api" in (process.solution_dir / ".env").read_text()
+    compose = yaml.safe_load(process.docker_compose_file.read_text())
+    assert compose["services"]["my-solution"]["entrypoint"] == [
+        "supervisord",
+        "-n",
+        "-c",
+        "/glow-test/supervisord.conf",
+    ]
 
 
 def test_single_container_combined_output_waits_for_new_lines(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

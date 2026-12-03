@@ -506,7 +506,7 @@ def _get_glow_docker_process(
     # Copy Dockerfile
     single_container = deployment_type.name == "SingleContainer"
     container_assets = Path(__file__).parent / "container"
-    dockerfile_orig_file = container_assets / ("Dockerfile.single" if single_container else "Dockerfile")
+    dockerfile_orig_file = container_assets / "Dockerfile"
     dockerfile_dest_file = tmp_dir / "Dockerfile"
     assert dockerfile_orig_file.is_file()
     shutil.copy(dockerfile_orig_file, dockerfile_dest_file)
@@ -569,12 +569,10 @@ def _get_glow_docker_process(
         f"image: my-solution-e2e-{session_unique_id}",
     )
 
-    # Extend command in case Uvicorn's --root-path is required
-    if use_root_path:
-        docker_compose_content = docker_compose_content.replace(
-            'command: "--host 0.0.0.0 --port 50000"',
-            'command: "--host 0.0.0.0 --port 50000 --root-path /api"',
-        )
+    if use_root_path and not single_container:
+        compose = yaml.safe_load(docker_compose_content)
+        compose["services"]["my-solution-api"]["entrypoint"].extend(["--root-path", "/api"])
+        docker_compose_content = yaml.safe_dump(compose, sort_keys=False)
     docker_compose_dest_file.write_text(docker_compose_content)
 
     base_override_file: Path | None = None

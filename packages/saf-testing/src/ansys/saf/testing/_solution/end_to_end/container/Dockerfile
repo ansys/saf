@@ -37,6 +37,9 @@ RUN chmod -R 777 /.ansys
 # For the healtcheck
 RUN apt-get install --no-install-recommends -y curl
 
+# Single-container tests run the API and UI under Supervisor.
+RUN apt-get install --no-install-recommends -y supervisor
+
 # Directories for mounting solution, local library and rest of dependencies
 RUN mkdir -p /site-packages/
 RUN mkdir -p /app/src/
@@ -44,9 +47,3 @@ RUN mkdir -p /library/src/
 
 # Provide access to required libraries, included GLOW.
 ENV PYTHONPATH="/site-packages/:/app/src/:/library/src/:${PYTHONPATH}"
-
-# Launch API server directly with uvicorn
-# we are assuming that the database and API server can support multiple workers
-# this is not the case if the sqlite is being used here we are assuming that
-# postgres or similar are being used
-ENTRYPOINT ["python", "-m", "uvicorn", "ansys.saf.glow.api:app", "--workers", "${GLOW_API_NUMBER_OF_WORKERS}"]

@@ -103,9 +103,14 @@ def test_multicontainer_api_has_explicit_entrypoint():
     assert "command" not in services["my-solution-api"]
 
 
+@pytest.mark.parametrize("deployment_type", [Deployment.MultiContainer, Deployment.SingleContainer])
 @pytest.mark.parametrize("use_root_path", [False, True])
-def test_multicontainer_fixture_configures_uvicorn_root_path(
-    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch, use_root_path: bool
+def test_container_fixture_configures_uvicorn_root_path(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    deployment_type: Deployment,
+    use_root_path: bool,
 ):
     monkeypatch.setattr(glow_process, "DEFAULT_CONFIGURATIONS", [])
     solution = tmp_path / "example"
@@ -115,7 +120,7 @@ def test_multicontainer_fixture_configures_uvicorn_root_path(
         instance_system_type=None,
         hps_port=None,
         pim_port=None,
-        deployment_type=Deployment.MultiContainer,
+        deployment_type=deployment_type,
         session_unique_id="test",
         worker_id="master",
         ui_enabled=False,
@@ -126,12 +131,25 @@ def test_multicontainer_fixture_configures_uvicorn_root_path(
         debug_mode_override=False,
         use_root_path=use_root_path,
     )
-    compose = yaml.safe_load(process.docker_compose_file.read_text())
-    entrypoint = compose["services"]["my-solution-api"]["entrypoint"]
-    if use_root_path:
-        assert entrypoint[-2:] == ["--root-path", "/api"]
+    assert "GLOW_TEST_ROOT_PATH" not in (process.solution_dir / ".env").read_text()
+    if deployment_type == Deployment.MultiContainer:
+        compose = yaml.safe_load(process.docker_compose_file.read_text())
+        entrypoint = compose["services"]["my-solution-api"]["entrypoint"]
+        if use_root_path:
+            assert entrypoint[-2:] == ["--root-path", "/api"]
+        else:
+            assert "--root-path" not in entrypoint
     else:
-        assert "--root-path" not in entrypoint
+        assert isinstance(process, glow_process.GlowSingleContainerProcess)
+        monkeypatch.setattr(glow_process.GlowDockerProcess, "start", lambda self: None)
+        try:
+            process.start()
+            supervisor = (process.solution_dir / "supervisord.conf").read_text()
+            api_command = next(line for line in supervisor.splitlines() if line.startswith("command="))
+            assert ("--root-path /api" in api_command) == use_root_path
+            assert "GLOW_TEST_ROOT_PATH" not in api_command
+        finally:
+            process._stop_log_threads()
 
 
 def test_single_container_configuration_targets_one_service(tmp_path: Path):
@@ -187,7 +205,6 @@ def test_fixture_prepares_api_only_single_container(
     )
     assert isinstance(process, glow_process.GlowSingleContainerProcess)
     assert "${GLOW_DOCKER_UI_PORT" not in process.docker_compose_file.read_text()
-    assert "GLOW_TEST_ROOT_PATH=/api" in (process.solution_dir / ".env").read_text()
     compose = yaml.safe_load(process.docker_compose_file.read_text())
     assert compose["services"]["my-solution"]["entrypoint"] == [
         "supervisord",

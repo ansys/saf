@@ -538,11 +538,7 @@ def _get_glow_docker_process(
         f"LIBRARY_SRC_DIR={local_src_dir.as_posix()}\n"  # will not be used if local_src_dir doesn't exist
         f"SOLUTION_SRC_DIR={solution_src.as_posix()}\n"
         f"GLOW_API_NUMBER_OF_WORKERS={max_number_of_workers}\n"
-        + (
-            f"GLOW_TEST_DIR={tmp_dir.as_posix()}\nGLOW_TEST_ROOT_PATH={'/api' if use_root_path else ''}\n"
-            if single_container
-            else ""
-        ),
+        + (f"GLOW_TEST_DIR={tmp_dir.as_posix()}\n" if single_container else ""),
     )
 
     # Set correct python version in Dockerfile
@@ -567,10 +563,6 @@ def _get_glow_docker_process(
         f"image: my-solution-e2e-{session_unique_id}",
     )
 
-    if use_root_path and not single_container:
-        compose = yaml.safe_load(docker_compose_content)
-        compose["services"]["my-solution-api"]["entrypoint"].extend(["--root-path", "/api"])
-        docker_compose_content = yaml.safe_dump(compose, sort_keys=False)
     docker_compose_dest_file.write_text(docker_compose_content)
 
     base_override_file: Path | None = None
@@ -601,6 +593,7 @@ def _get_glow_docker_process(
         debug_mode_override=debug_mode_override,
         product_system=instance_system_type,
         certificates_directory=certificates_directory,
+        use_root_path=use_root_path,
     )
 
 

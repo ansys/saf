@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, IO, Any, Generic, TypeVar
 import httpx2
 import psutil
 from pydantic import PostgresDsn
+import yaml
 
 from ansys.saf.testing._common.network import get_random_free_port
 from ansys.saf.testing._database.psql_container_manager import PostgresqlServerInfo
@@ -1203,6 +1204,7 @@ class GlowDockerProcess(GlowBaseProcess[T]):
         debug_mode_override: bool = False,
         product_system: TestProductInstanceSystemType | None = None,
         certificates_directory: Path | None = None,
+        use_root_path: bool = False,
     ) -> None:
         self.api_port = self._define_port(api_host_port)
         self.ui_port = self._define_port(ui_host_port)
@@ -1219,6 +1221,12 @@ class GlowDockerProcess(GlowBaseProcess[T]):
         self._debug_mode_override = debug_mode_override
         self._product_system = product_system
         self._certificates_directory = certificates_directory
+        self._use_root_path = use_root_path
+
+        if use_root_path and self.deployment_type.name != "SingleContainer":
+            compose = yaml.safe_load(docker_compose_file.read_text())
+            compose["services"]["my-solution-api"]["entrypoint"].extend(["--root-path", "/api"])
+            docker_compose_file.write_text(yaml.safe_dump(compose, sort_keys=False))
 
         # Configure glow execution
         self._applied_configurations: dict[str, BaseGlowConfiguration] = {}
@@ -1589,7 +1597,7 @@ class GlowSingleContainerProcess(GlowDockerProcess[T]):
         commands = {
             "api": (
                 "python -m uvicorn ansys.saf.glow.api:app --host 0.0.0.0 --port 50000 "
-                "--workers %(ENV_GLOW_API_NUMBER_OF_WORKERS)s --root-path=%(ENV_GLOW_TEST_ROOT_PATH)s"
+                "--workers %(ENV_GLOW_API_NUMBER_OF_WORKERS)s" + (" --root-path /api" if self._use_root_path else "")
             ),
             "ui": "python -m gunicorn -b 0.0.0.0:50001 ansys.saf.glow.ui:app",
         }

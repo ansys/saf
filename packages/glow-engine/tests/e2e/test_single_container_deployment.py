@@ -44,6 +44,20 @@ class ScopedEnvironment(BaseGlowConfiguration):
         )
 
 
+@pytest.mark.parametrize("use_root_path", [False, True])
+@pytest.mark.parametrize("ui_enabled", [False], indirect=True)
+def test_container_api_root_path(
+    run_glow_production: Callable[..., GlowBaseProcess[EndToEndSolution]],
+    tmp_solutions_dir: dict[type[EndToEndSolution], Path],
+    use_root_path: bool,
+):
+    process = run_glow_production(EndToEndSolution, tmp_solutions_dir[EndToEndSolution], use_root_path=use_root_path)
+    response = httpx2.get(f"{process.base_api_url}/openapi.json")
+    assert response.status_code == 200
+    servers = response.json().get("servers", [])
+    assert ({"url": "/api"} in servers) == use_root_path
+
+
 @pytest.mark.parametrize(
     "ui_enabled",
     [False, pytest.param(True, marks=pytest.mark.use_ui)],

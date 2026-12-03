@@ -40,7 +40,6 @@ services:
       - GLOW_DATABASE_TYPE=postgresql
       - GLOW_DATABASE_LOCATION=postgresql://glow:glow@my-solution-database:5432/postgres
       - GLOW_API_NUMBER_OF_WORKERS=${GLOW_API_NUMBER_OF_WORKERS}
-      - GLOW_TEST_ROOT_PATH=${GLOW_TEST_ROOT_PATH}
     ports:
       - ${GLOW_DOCKER_API_PORT:-50000}:50000
       - ${GLOW_DOCKER_UI_PORT:-50001}:50001

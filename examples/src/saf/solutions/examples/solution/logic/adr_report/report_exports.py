@@ -28,8 +28,12 @@ from threading import Lock, get_ident
 import zipfile
 
 from ansys.dynamicreporting.core.serverless import ADR
-
-from saf.solutions.examples.solution.logic.adr_report.report_definition import PPTX_TEMPLATE_NAME, REPORT_TEMPLATE_NAME
+from saf.solutions.examples.solution.logic.adr_report.report_definition import (
+    HTML_ARCHIVE_TEMPLATE_NAME,
+    PDF_REPORT_TEMPLATE_NAME,
+    PPTX_TEMPLATE_NAME,
+    REPORT_TEMPLATE_NAME,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +86,7 @@ def export_report_html_archive(adr: ADR, item_filter: str) -> bytes:
         adr.export_report_as_html(
             export_directory,
             filename=HTML_EXPORT_FILE_NAME,
-            name=REPORT_TEMPLATE_NAME,
+            name=HTML_ARCHIVE_TEMPLATE_NAME,
             item_filter=item_filter,
         )
         buffer = io.BytesIO()
@@ -108,6 +112,8 @@ def export_report_pdf(adr: ADR, item_filter: str) -> bytes:
     """Export the report as a PDF document.
 
     ``ansys-dynamicreporting-core`` renders PDFs with the headless browser shipped with ADR.
+    The PDF template uses static HTML equations because the MathML HTML item times out in ADR's
+    browser-PDF MathJax readiness wait.
     On Windows, Uvicorn's hot-reload mode selects an event loop that cannot launch Playwright's
     driver subprocess. Use a Proactor loop for this rendering thread while preserving the original
     event-loop policy for the API server and other threads.
@@ -119,7 +125,7 @@ def export_report_pdf(adr: ADR, item_filter: str) -> bytes:
     """
     if sys.platform != "win32":
         return adr.render_report_as_browser_pdf(
-            name=REPORT_TEMPLATE_NAME,
+            name=PDF_REPORT_TEMPLATE_NAME,
             item_filter=item_filter,
         )
 
@@ -129,13 +135,13 @@ def export_report_pdf(adr: ADR, item_filter: str) -> bytes:
             asyncio.set_event_loop_policy(_RenderThreadProactorPolicy(original_policy, get_ident()))
             try:
                 return adr.render_report_as_browser_pdf(
-                    name=REPORT_TEMPLATE_NAME,
+                    name=PDF_REPORT_TEMPLATE_NAME,
                     item_filter=item_filter,
                 )
             finally:
                 asyncio.set_event_loop_policy(original_policy)
 
         return adr.render_report_as_browser_pdf(
-            name=REPORT_TEMPLATE_NAME,
+            name=PDF_REPORT_TEMPLATE_NAME,
             item_filter=item_filter,
         )

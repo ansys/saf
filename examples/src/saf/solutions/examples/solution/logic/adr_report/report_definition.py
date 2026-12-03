@@ -18,7 +18,7 @@
 # ©2026, ANSYS Inc. Unauthorized use, distribution or duplication is prohibited.
 """Names, tags, and sections shared by the items, templates, and exports of the ADR reference report.
 
-The report contains one section per common ADR item type. Each section is rendered by its own
+The report contains one section for each included ADR item type. Each section is rendered by its own
 template, which shows a short explanation of the item type followed by an example item.
 """
 
@@ -28,13 +28,28 @@ REPORT_TITLE = "ADR Reference Report"
 """Title displayed at the top of the report."""
 
 REPORT_TEMPLATE_NAME = "adr-reference-report"
-"""Name of the root template used to render the report as HTML and PDF."""
+"""Name of the root template used to render the report as HTML."""
+
+HTML_ARCHIVE_TEMPLATE_NAME = "adr-reference-report-html-archive"
+"""Name of the HTML archive template, which substitutes a download link for the File item."""
+
+PDF_REPORT_TEMPLATE_NAME = "adr-reference-report-pdf"
+"""Name of the root template used to render the report as PDF with static equation markup."""
 
 PPTX_TEMPLATE_NAME = "adr-reference-pptx-report"
 """Name of the PPTX layout template used to export the report as a PowerPoint presentation."""
 
 PPTX_INPUT_ITEM_NAME = "adr-reference-pptx-input.pptx"
 """Name of the File item holding the input PowerPoint deck used by the PPTX layout template."""
+
+PPTX_HTML_ITEM_NAME = "adr-reference-html-pptx"
+"""Name of the HTML item formatted for ADR's restricted PowerPoint HTML parser."""
+
+PDF_HTML_ITEM_NAME = "adr-reference-html-pdf"
+"""Name of the HTML item with static equation markup used by the PDF template."""
+
+HTML_ARCHIVE_FILE_LINK_ITEM_NAME = "adr-reference-html-archive-file-link"
+"""Name of the HTML item linking to the File item's payload in the standalone HTML archive."""
 
 REPORT_TAG = "adr_reference"
 """Tag set on every item of the report, so that they never mix with items of other reports."""
@@ -56,6 +71,8 @@ class ReportSection:
     @property
     def item_name(self) -> str:
         """Name of the example item shown in the section."""
+        if self.item_type == "file":
+            return "example file"
         return f"adr-reference-{self.item_type}"
 
     @property
@@ -75,7 +92,7 @@ HTML_SECTION = ReportSection(
     item_type="html",
     title="HTML item",
     description="An HTML item stores a fragment of HTML markup. "
-    "Use it for rich text such as headings, emphasized text, lists, or links.",
+    "Use it for rich text such as headings, emphasized text, lists, links or equations.",
 )
 
 TABLE_SECTION = ReportSection(
@@ -102,8 +119,8 @@ IMAGE_SECTION = ReportSection(
 SCENE_SECTION = ReportSection(
     item_type="scene",
     title="Scene item",
-    description="A Scene item stores a 3D geometry file (STL, PLY, AVZ, GLB, OBJ, and more). "
-    "Use it to show a model that readers can explore in 3D.",
+    description="An ADR Scene item accepts STL, PLY, CSF, AVZ, SCDOC, SCDOCX, DSCO, GLB, and OBJ files. "
+    "This example uses the output of the Geometry instance manager.",
 )
 
 FILE_SECTION = ReportSection(

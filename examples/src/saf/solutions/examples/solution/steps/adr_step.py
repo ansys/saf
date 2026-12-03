@@ -18,7 +18,7 @@
 # ©2026, ANSYS Inc. Unauthorized use, distribution or duplication is prohibited.
 """ADR reference step.
 
-This step generates a report showing every common item type of Ansys Dynamic Reporting (ADR)
+This step generates a report showing common item types of Ansys Dynamic Reporting (ADR)
 with serverless ADR, and exports it as PDF, PowerPoint, and HTML (ZIP archive).
 
 The transactions are regular (not long-running) on purpose: serverless ADR is set up once per
@@ -50,9 +50,9 @@ from saf.solutions.examples.solution.logic.adr_report.report_templates import re
 
 logger = logging.getLogger(__name__)
 
-PLACEHOLDER_IMAGE_ASSET = "adr_report/placeholder_image.png"
-PLACEHOLDER_SCENE_ASSET = "adr_report/placeholder_cube.avz"
-PLACEHOLDER_FILE_ASSET = "adr_report/placeholder_file.txt"
+BEAM_MODEL_IMAGE_ASSET = "beam_model.png"
+SCENE_ASSET = "adr_report/geometry_service_slot.scdocx"
+EXAMPLE_FILE_ASSET = "adr_report/adr_example_file.txt"
 
 
 class AdrStep(StepModel):
@@ -120,11 +120,11 @@ class AdrStep(StepModel):
             raise RuntimeError(f"Failed to create the report items and templates: {error}") from error
 
     def _get_report_item_files(self) -> ReportItemFiles:
-        """Get local copies of the placeholder files used by the file-based report items."""
+        """Get local copies of the image, scene, and file assets used by the report items."""
         return ReportItemFiles(
-            image=self._get_asset_path(PLACEHOLDER_IMAGE_ASSET),
-            scene=self._get_asset_path(PLACEHOLDER_SCENE_ASSET),
-            file=self._get_asset_path(PLACEHOLDER_FILE_ASSET),
+            image=self._get_asset_path(BEAM_MODEL_IMAGE_ASSET),
+            scene=self._get_asset_path(SCENE_ASSET),
+            file=self._get_asset_path(EXAMPLE_FILE_ASSET),
         )
 
     def _get_asset_path(self, asset_relative_path: str) -> Path:

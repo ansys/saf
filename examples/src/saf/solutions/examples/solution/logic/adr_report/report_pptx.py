@@ -41,6 +41,7 @@ from pptx import Presentation
 from pptx.slide import Slide
 
 from saf.solutions.examples.solution.logic.adr_report.report_definition import (
+    PPTX_HTML_ITEM_NAME,
     PPTX_INPUT_ITEM_NAME,
     REPORT_SECTIONS,
     REPORT_TITLE,
@@ -101,7 +102,8 @@ def _fill_section_slide(slide: Slide, section: ReportSection) -> None:
 
     content_placeholder = slide.placeholders[_CONTENT_PLACEHOLDER_INDEX]
     content_placeholder.element.ph.set("type", _PLACEHOLDER_TYPE_BY_ITEM_TYPE[section.item_type])
-    content_placeholder.name = f"Nexus:query=A|i_name|eq|{section.item_name};"
+    item_name = PPTX_HTML_ITEM_NAME if section.item_type == "html" else section.item_name
+    content_placeholder.name = f"Nexus:query=A|i_name|eq|{item_name};"
 
 
 def delete_pptx_input_item(adr: ADR) -> None:

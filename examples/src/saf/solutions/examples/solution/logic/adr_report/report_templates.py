@@ -19,10 +19,14 @@
 """Templates of the ADR reference report.
 
 Templates define the layout of the report and select the items to display with filters.
-Two report templates are created in the ADR database:
+Four report templates are created in the ADR database:
 
-- ``adr-reference-report``: HTML report (also used for the PDF export). It contains a table of
-  contents and one section template per item type.
+- ``adr-reference-report``: HTML report shown in the page. It contains a table of contents and one section
+  template per item type, including the MathML HTML item.
+- ``adr-reference-report-html-archive``: HTML archive version that substitutes a portable download link for
+  ADR's File item, which is omitted from HTML print exports.
+- ``adr-reference-report-pdf``: PDF-specific version using static HTML equations because MathML causes
+  ADR's browser-PDF MathJax readiness wait to time out.
 - ``adr-reference-pptx-report``: PowerPoint report, built from an input deck whose placeholders
   are filled with the report items.
 
@@ -33,8 +37,11 @@ they always match this code. Deleting a template also deletes its child template
 import logging
 
 from ansys.dynamicreporting.core.serverless import ADR, BasicLayout, PanelLayout, PPTXLayout, Template, TOCLayout
-
 from saf.solutions.examples.solution.logic.adr_report.report_definition import (
+    HTML_ARCHIVE_FILE_LINK_ITEM_NAME,
+    HTML_ARCHIVE_TEMPLATE_NAME,
+    PDF_HTML_ITEM_NAME,
+    PDF_REPORT_TEMPLATE_NAME,
     PPTX_INPUT_ITEM_NAME,
     PPTX_TEMPLATE_NAME,
     REPORT_SECTIONS,
@@ -59,13 +66,20 @@ def delete_template(adr: ADR, template_name: str) -> None:
         templates.delete()
 
 
-def create_report_template(adr: ADR) -> Template:
-    """Create the HTML report template: a title, a table of contents, and one section per item type.
+def create_report_template(
+    adr: ADR,
+    *,
+    template_name: str = REPORT_TEMPLATE_NAME,
+    section_name_suffix: str = "",
+    html_item_name: str | None = None,
+    file_item_name: str | None = None,
+) -> Template:
+    """Create a report template with a title, table of contents, and one section per item type.
 
     If the creation fails, the partially created template is deleted.
     """
-    logger.info("Creating the '%s' ADR template.", REPORT_TEMPLATE_NAME)
-    report_template = adr.create_template(BasicLayout, name=REPORT_TEMPLATE_NAME, parent=None)
+    logger.info("Creating the '%s' ADR template.", template_name)
+    report_template = adr.create_template(BasicLayout, name=template_name, parent=None)
     report_template.set_html(
         f"<h1>{REPORT_TITLE}</h1>"
         "<p>This report shows some common item types of Ansys Dynamic Reporting (ADR)."
@@ -75,20 +89,36 @@ def create_report_template(adr: ADR) -> Template:
     report_template.save()
 
     try:
-        _create_table_of_contents_template(adr, report_template)
+        _create_table_of_contents_template(
+            adr,
+            report_template,
+            template_name=f"{template_name}-table-of-contents",
+        )
         for section_number, section in enumerate(REPORT_SECTIONS, start=1):
-            create_section_template(adr, report_template, section, section_number)
+            section_item_name = section.item_name
+            if section.item_type == "html" and html_item_name is not None:
+                section_item_name = html_item_name
+            elif section.item_type == "file" and file_item_name is not None:
+                section_item_name = file_item_name
+            create_section_template(
+                adr,
+                report_template,
+                section,
+                section_number,
+                name_suffix=section_name_suffix,
+                item_name=section_item_name,
+            )
     except Exception:
-        logger.exception("Failed to create the '%s' ADR template. Deleting it.", REPORT_TEMPLATE_NAME)
+        logger.exception("Failed to create the '%s' ADR template. Deleting it.", template_name)
         report_template.delete()
         raise
 
     return report_template
 
 
-def _create_table_of_contents_template(adr: ADR, parent: Template) -> Template:
+def _create_table_of_contents_template(adr: ADR, parent: Template, *, template_name: str) -> Template:
     """Create the table of contents listing the sections flagged as TOC items."""
-    toc_template = adr.create_template(TOCLayout, name="adr-reference-table-of-contents", parent=parent)
+    toc_template = adr.create_template(TOCLayout, name=template_name, parent=parent)
     toc_template.set_html("<h2>Table of contents</h2>")
     toc_template.add_params({"TOCitems": 1})
     toc_template.set_filter(_NO_ITEM_FILTER)
@@ -96,12 +126,25 @@ def _create_table_of_contents_template(adr: ADR, parent: Template) -> Template:
     return toc_template
 
 
-def create_section_template(adr: ADR, parent: Template, section: ReportSection, section_number: int) -> Template:
+def create_section_template(
+    adr: ADR,
+    parent: Template,
+    section: ReportSection,
+    section_number: int,
+    *,
+    name_suffix: str = "",
+    item_name: str | None = None,
+) -> Template:
     """Create the template of one section: a title, the explanation of the item type, and the example item."""
-    section_template = adr.create_template(PanelLayout, name=section.template_name, parent=parent)
+    section_template = adr.create_template(
+        PanelLayout,
+        name=f"{section.template_name}{name_suffix}",
+        parent=parent,
+    )
     section_template.set_html(f"<h2>{section_number}. {section.title}</h2><p>{section.description}</p>")
     section_template.add_property({"TOCItem": "1"})
-    section_template.set_filter(f"A|i_name|eq|{section.item_name};")
+    selected_item_name = section.item_name if item_name is None else item_name
+    section_template.set_filter(f"A|i_name|eq|{selected_item_name};")
     section_template.save()
     return section_template
 
@@ -117,13 +160,28 @@ def create_pptx_report_template(adr: ADR) -> Template:
     pptx_template.input_pptx = PPTX_INPUT_ITEM_NAME
     pptx_template.output_pptx = PPTX_OUTPUT_FILE_NAME
     pptx_template.use_all_slides = "1"
+    pptx_template.html_font_scale = "0.85"
     pptx_template.save()
     return pptx_template
 
 
 def recreate_report_templates(adr: ADR) -> None:
-    """Delete the HTML and PowerPoint report templates if they exist, then create them."""
+    """Replace the page, HTML archive, PDF, and PowerPoint report templates."""
     delete_template(adr, REPORT_TEMPLATE_NAME)
+    delete_template(adr, HTML_ARCHIVE_TEMPLATE_NAME)
+    delete_template(adr, PDF_REPORT_TEMPLATE_NAME)
     create_report_template(adr)
+    create_report_template(
+        adr,
+        template_name=HTML_ARCHIVE_TEMPLATE_NAME,
+        section_name_suffix=" (HTML archive)",
+        file_item_name=HTML_ARCHIVE_FILE_LINK_ITEM_NAME,
+    )
+    create_report_template(
+        adr,
+        template_name=PDF_REPORT_TEMPLATE_NAME,
+        section_name_suffix=" (PDF)",
+        html_item_name=PDF_HTML_ITEM_NAME,
+    )
     delete_template(adr, PPTX_TEMPLATE_NAME)
     create_pptx_report_template(adr)

@@ -4,7 +4,7 @@ requires = [ "uv-build>=0.12.18,<1" ]
 
 [project]
 name = "ansys-saf-testing"
-version = "0.15.0"
+version = "0.15.1"
 description = "Collection of test utilities for the Solution Application Framework."
 readme = "README.rst"
 license = "Apache-2.0"

@@ -311,7 +311,7 @@ def _get_access_token(
     # issuer conflict. In order to bypass this, we are telling the IDP mock server to return a token with the
     # issuer name set to whatever value we pass in the request.
     issuer_name = session_idp_mock_server
-    if deployment_type == Deployment.MultiContainer:
+    if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer):
         issuer_name = issuer_name.replace("localhost", "host.docker.internal")
     return str(
         httpx2.post(

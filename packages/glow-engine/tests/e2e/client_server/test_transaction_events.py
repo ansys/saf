@@ -31,7 +31,11 @@ pytestmark = [
     pytest.mark.parametrize("solution_type", [EndToEndSolution], indirect=True),
     pytest.mark.parametrize(
         "deployment_type",
-        ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+        [
+            "Desktop",
+            pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+            pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+        ],
         indirect=True,
     ),
 ]

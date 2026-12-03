@@ -47,7 +47,11 @@ DOCKER_GATEWAY_IP = get_docker_gateway_ip() if platform.system() == "Linux" else
 )
 @pytest.mark.parametrize(
     "deployment_type",
-    ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+    [
+        "Desktop",
+        pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+        pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+    ],
     indirect=True,
 )
 class TestCustomProductInstances:
@@ -128,7 +132,7 @@ class TestCustomProductInstances:
 
         product_host = (
             "host.docker.internal"
-            if deployment_type == Deployment.MultiContainer
+            if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer)
             else "127.0.0.1"
             if instance_system_type == TestProductInstanceSystemType.PIM
             else "localhost"
@@ -144,7 +148,7 @@ class TestCustomProductInstances:
             )
 
         if instance_system_type == TestProductInstanceSystemType.PIM:
-            if deployment_type == Deployment.MultiContainer:
+            if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer):
                 assert session_glow.text_in_output(
                     f"Connecting to PIM Light Server via {product_host}:{pim_port} with credentials from /certs.",
                     "api",
@@ -915,10 +919,21 @@ def test_custom_product_instance_on_hps_with_compiled_glow(
     [
         ("Desktop", None, None),
         ("Desktop", None, "127.0.0.1"),
-        pytest.param("MultiContainer", "host.docker.internal", None, marks=pytest.mark.use_containerized),
-        pytest.param("MultiContainer", "host.docker.internal", DOCKER_GATEWAY_IP, marks=pytest.mark.use_containerized),
+        pytest.param("MultiContainer", "host.docker.internal", None, marks=pytest.mark.use_multicontainer),
+        pytest.param("MultiContainer", "host.docker.internal", DOCKER_GATEWAY_IP, marks=pytest.mark.use_multicontainer),
+        pytest.param("SingleContainer", "host.docker.internal", None, marks=pytest.mark.use_singlecontainer),
+        pytest.param(
+            "SingleContainer", "host.docker.internal", DOCKER_GATEWAY_IP, marks=pytest.mark.use_singlecontainer
+        ),
     ],
-    ids=["desktop_insecure", "desktop_custom_host", "dockercompose_insecure", "dockercompose_custom_host"],
+    ids=[
+        "desktop_insecure",
+        "desktop_custom_host",
+        "dockercompose_insecure",
+        "dockercompose_custom_host",
+        "singlecontainer_insecure",
+        "singlecontainer_custom_host",
+    ],
     indirect=True,
 )
 def test_default_binding_host_in_insecure_product_configs(

@@ -39,7 +39,7 @@ pytestmark = [
     pytest.mark.parametrize("ui_enabled", [True], indirect=True),
     pytest.mark.parametrize(
         "deployment_type",
-        [pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+        [pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer)],
         indirect=True,
     ),
 ]

@@ -85,6 +85,7 @@ jobs:
           echo "UPDATE_BRANCH=${branch}" >> "$GITHUB_ENV"
           echo "EXISTING_PR=${existing_pr}" >> "$GITHUB_ENV"
           if [[ -n "${existing_pr}" ]]; then
+            echo "ALERT_WINDOW_OVERRIDE=0" >> "$GITHUB_ENV"
             git config user.email "${EMAIL}"
             git config user.name "${USERNAME}"
             git switch --create "${branch}" --track "origin/${branch}"
@@ -104,7 +105,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
         run: |
           mkdir -p dist
-          args=(--manifest "${LOCK_FILES_DIR}/dash/uv.lock" --output dist/dependabot_alerts_dash.md)
+          args=(--manifest "${LOCK_FILES_DIR}/dash/uv.lock" --output dist/dependabot_alerts_dash.md
+                --output-json dist/dependabot_alerts_dash.json)
           window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
           if [[ -n "${window}" && "${window}" != "0" ]]; then
             args+=(--created-within-hours "${window}")
@@ -117,7 +119,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
         run: |
-          args=(--manifest "${LOCK_FILES_DIR}/no_ui/uv.lock" --output dist/dependabot_alerts_no_ui.md)
+          args=(--manifest "${LOCK_FILES_DIR}/no_ui/uv.lock" --output dist/dependabot_alerts_no_ui.md
+                --output-json dist/dependabot_alerts_no_ui.json)
+          window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
+          if [[ -n "${window}" && "${window}" != "0" ]]; then
+            args+=(--created-within-hours "${window}")
+          fi
+          uv run scripts/retrieve_dependabot_alerts.py "${args[@]}"
+
+      - name: Retrieve Dependabot alerts (awc)
+        id: alerts-awc
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+        run: |
+          args=(--manifest "${LOCK_FILES_DIR}/awc/uv.lock" --output dist/dependabot_alerts_awc.md
+                --output-json dist/dependabot_alerts_awc.json)
           window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
           if [[ -n "${window}" && "${window}" != "0" ]]; then
             args+=(--created-within-hours "${window}")
@@ -130,13 +147,15 @@ jobs:
         env:
           DASH_PACKAGES: ${{ steps.alerts-dash.outputs.packages }}
           NO_UI_PACKAGES: ${{ steps.alerts-no-ui.outputs.packages }}
+          AWC_PACKAGES: ${{ steps.alerts-awc.outputs.packages }}
           DASH_PATCHES: ${{ steps.alerts-dash.outputs.patches }}
           NO_UI_PATCHES: ${{ steps.alerts-no-ui.outputs.patches }}
+          AWC_PATCHES: ${{ steps.alerts-awc.outputs.patches }}
         run: |
-          names=$(echo "${DASH_PACKAGES} ${NO_UI_PACKAGES}" | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ' | xargs)
+          names=$(echo "${DASH_PACKAGES} ${NO_UI_PACKAGES} ${AWC_PACKAGES}" | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ' | xargs)
           echo "names=${names}" >> "$GITHUB_OUTPUT"
           echo "Packages with a suggested patch: ${names:-none}"
-          echo "${DASH_PATCHES} ${NO_UI_PATCHES}" | tr ' ' '\n' | sed '/^$/d' | sort -u > dist/packages_to_update.txt
+          echo "${DASH_PATCHES} ${NO_UI_PATCHES} ${AWC_PATCHES}" | tr ' ' '\n' | sed '/^$/d' | sort -u > dist/packages_to_update.txt
 
       - name: Update lock files
         id: update
@@ -157,12 +176,21 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Check for lock file changes
+      - name: Select complete manifest fixes
         id: changes
-        if: steps.packages.outputs.names != ''
         shell: bash
         run: |
-          if [[ -n "$(git status --porcelain -- "${LOCK_FILES_DIR}")" ]]; then
+          uv run --script scripts/select_completed_lock_updates.py --ecosystem python --template \
+            --alerts dist/dependabot_alerts_dash.json dist/dependabot_alerts_no_ui.json dist/dependabot_alerts_awc.json \
+            --repository "${GITHUB_REPOSITORY}" --paths dist/completed-template-paths.txt \
+            --staging-paths dist/staging-template-paths.txt --report dist/completed-template-updates.md
+          if [[ -s dist/completed-template-paths.txt ]]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            git --literal-pathspecs add --pathspec-from-file=dist/staging-template-paths.txt
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --cached --quiet; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -173,7 +201,7 @@ jobs:
         if: steps.changes.outputs.changed == 'true' && inputs.dry-run
         shell: bash
         run: |
-          git diff --stat -- "${LOCK_FILES_DIR}" | tee dist/lock_files_diff.txt
+          git diff --cached --stat | tee dist/lock_files_diff.txt
           {
             echo "## Dry run: lock file changes (no branch pushed, no PR created)"
             echo
@@ -184,7 +212,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create or update pull request
-        if: steps.changes.outputs.changed == 'true' && !inputs.dry-run
+        if: steps.changes.outputs.complete == 'true' && (steps.changes.outputs.changed
+          == 'true' || env.EXISTING_PR != '') && !inputs.dry-run
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
@@ -192,40 +221,31 @@ jobs:
             || 'actions@github.com' }}
           USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
             || 'actions' }}
+          CHANGED: ${{ steps.changes.outputs.changed }}
         run: |
           git config user.email "${EMAIL}"
           git config user.name "${USERNAME}"
           if [[ "$(git branch --show-current)" != "${UPDATE_BRANCH}" ]]; then
             git switch --create "${UPDATE_BRANCH}"
           fi
-          git add -- "${LOCK_FILES_DIR}"
-          git commit -m "chore(deps): update solution template lock files for Dependabot alerts"
+          if [[ "${CHANGED}" == "true" ]]; then
+            git commit -m "chore(deps): update solution template lock files for Dependabot alerts"
+          fi
           auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
           echo "::add-mask::${auth}"
           git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" push --force-with-lease origin "HEAD:${UPDATE_BRANCH}"
 
           existing_pr="${EXISTING_PR}"
-          if [[ -n "${existing_pr}" ]]; then
-            gh pr view "${existing_pr}" --json body --jq .body > dist/previous_pr_body.md
-          fi
 
           {
+            echo '<!--- PR title must start by one of the following keyword: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert_ --->'
+            echo
+            echo "## Description"
+            echo '<!--- Please replace this line with an explanation of the changes that were made in this pull request and provide a high-level overview of the approach taken. --->'
+            echo
             echo "Automated update of the solution template \`uv.lock\` files to resolve open Dependabot alerts."
             echo
-            echo "### Packages with a suggested patch"
-            cat dist/packages_to_update.txt | sed 's/^/- /'
-            echo
-            echo "### Update results"
-            cat dist/update_results.md
-            echo
-            echo "## Related Issues"
-            echo
-            {
-              grep -h '^- Related Issue ' dist/dependabot_alerts_dash.md dist/dependabot_alerts_no_ui.md || true
-              if [[ -f dist/previous_pr_body.md ]]; then
-                grep '^- Related Issue ' dist/previous_pr_body.md || true
-              fi
-            } | sort -u
+            cat dist/completed-template-updates.md
             echo
             echo "Generated by the [${GITHUB_WORKFLOW}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) workflow."
           } > dist/pr_body.md
@@ -245,7 +265,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          for report in dist/dependabot_alerts_dash.md dist/dependabot_alerts_no_ui.md \
+          for report in dist/dependabot_alerts_dash.md dist/dependabot_alerts_no_ui.md dist/dependabot_alerts_awc.md \
                         dist/solution-template-dependabot-report.md dist/update_results.md; do
             if [[ -f "${report}" ]]; then
               {
@@ -322,6 +342,7 @@ jobs:
           echo "UPDATE_BRANCH=${branch}" >> "$GITHUB_ENV"
           echo "EXISTING_PR=${existing_pr}" >> "$GITHUB_ENV"
           if [[ -n "${existing_pr}" ]]; then
+            echo "ALERT_WINDOW_OVERRIDE=0" >> "$GITHUB_ENV"
             git config user.email "${EMAIL}"
             git config user.name "${USERNAME}"
             git switch --create "${branch}" --track "origin/${branch}"
@@ -356,9 +377,16 @@ jobs:
         env:
           ECOSYSTEM: ${{ matrix.ecosystem }}
         run: |
-          paths="dist/lock-paths-${ECOSYSTEM}.txt"
-          if [[ -s "${paths}" ]]; then
-            git --literal-pathspecs add --pathspec-from-file="${paths}"
+          uv run --script scripts/select_completed_lock_updates.py --ecosystem "${ECOSYSTEM}" \
+            --alerts "dist/dependabot-alerts-${ECOSYSTEM}.json" --repository "${GITHUB_REPOSITORY}" \
+            --paths "dist/completed-${ECOSYSTEM}-paths.txt" \
+            --staging-paths "dist/staging-${ECOSYSTEM}-paths.txt" \
+            --report "dist/completed-${ECOSYSTEM}-updates.md"
+          if [[ -s "dist/completed-${ECOSYSTEM}-paths.txt" ]]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            git --literal-pathspecs add --pathspec-from-file="dist/staging-${ECOSYSTEM}-paths.txt"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
           fi
           if ! git diff --cached --quiet; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -381,7 +409,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create or update pull request
-        if: steps.changes.outputs.changed == 'true' && !inputs.dry-run
+        if: steps.changes.outputs.complete == 'true' && (steps.changes.outputs.changed
+          == 'true' || env.EXISTING_PR != '') && !inputs.dry-run
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
@@ -390,6 +419,7 @@ jobs:
           USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
             || 'actions' }}
           ECOSYSTEM: ${{ matrix.ecosystem }}
+          CHANGED: ${{ steps.changes.outputs.changed }}
         run: |
           branch="${UPDATE_BRANCH}"
           existing_pr="${EXISTING_PR}"
@@ -398,14 +428,12 @@ jobs:
           if [[ "$(git branch --show-current)" != "${branch}" ]]; then
             git switch --create "${branch}"
           fi
-          git commit -m "chore(deps): update ${ECOSYSTEM} lock files for Dependabot alerts"
+          if [[ "${CHANGED}" == "true" ]]; then
+            git commit -m "chore(deps): update ${ECOSYSTEM} lock files for Dependabot alerts"
+          fi
           auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
           echo "::add-mask::${auth}"
           git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" push --force-with-lease origin "HEAD:${branch}"
-
-          if [[ -n "${existing_pr}" ]]; then
-            gh pr view "${existing_pr}" --json body --jq .body > dist/previous_pr_body.md
-          fi
 
           {
             echo '<!--- PR title must start by one of the following keyword: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert_ --->'
@@ -415,28 +443,7 @@ jobs:
             echo
             echo "Automated updates of non-template ${ECOSYSTEM} lock files with open Dependabot alerts."
             echo
-            echo "### Update results"
-            if grep -q '^> \*\*Partial fix:\*\*' "dist/lock-update-${ECOSYSTEM}.md"; then
-              grep -h '^> \*\*Partial fix:\*\*' "dist/lock-update-${ECOSYSTEM}.md"
-              echo
-            fi
-            cat "dist/lock-update-${ECOSYSTEM}.md"
-            echo
-            echo "## Related Tickets"
-            echo '<!--- Adding an issue with the keywords **related issue** will make the pull request to be referred automatically in the issue description.'
-            echo ' The link must be provided in one of the following formats:'
-            echo
-            echo ' - Related Issue #<issue_number>'
-            echo ' - Related Issue ansys/<github_repo>#<issue_number>'
-            echo ' - Related Issue <full_issue_url>'
-            echo '--->'
-            echo
-            {
-              grep '^- Related Issue ' "dist/dependabot-alerts-${ECOSYSTEM}.md" || true
-              if [[ -f dist/previous_pr_body.md ]]; then
-                grep '^- Related Issue ' dist/previous_pr_body.md || true
-              fi
-            } | sort -u
+            cat "dist/completed-${ECOSYSTEM}-updates.md"
             echo
             echo "Generated by the [${GITHUB_WORKFLOW}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) workflow."
           } > dist/pr_body.md

@@ -112,7 +112,11 @@ def test_get_deployment_type_returns_desktop_if_glow_deployment_is_not_set(monke
         ("Desktop", Deployment.Desktop),
         ("MultiContainer", Deployment.MultiContainer),
         ("SingleContainer", Deployment.SingleContainer),
-        ("DockerCompose", Deployment.MultiContainer),
+        pytest.param(
+            "DockerCompose",
+            Deployment.MultiContainer,
+            marks=pytest.mark.filterwarnings("ignore:GLOW_DEPLOYMENT=DockerCompose is deprecated:DeprecationWarning"),
+        ),
     ],
 )
 def test_get_deployment_type_returns_deployment_if_glow_deployment_is_set(

@@ -36,12 +36,17 @@ from tenacity import TryAgain, retry, stop_after_attempt, wait_fixed
 
 from ansys.saf.glow.client import Client, Deployment
 from ansys.saf.glow.solution import Solution
-from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import EnvVars, Volumes
 from ansys.saf.testing.common import YieldFixture
 from ansys.saf.testing.network import get_random_free_port
 from ansys.saf.testing.process import Process
 from ansys.saf.testing.selenium import wait_for_element, wait_for_element_and_click, wait_for_element_and_send_text
-from ansys.saf.testing.solution.end_to_end import BaseGlowConfiguration, GlowBaseProcess, ProjectFixture
+from ansys.saf.testing.solution.end_to_end import (
+    BaseGlowConfiguration,
+    EnvVars,
+    GlowBaseProcess,
+    ProjectFixture,
+    Volumes,
+)
 from tests.conftest import IGNORE_PYC_FILES, MOCKS_DIR, PACKAGE_ROOT, SOLUTIONS_MOCKS_DIR
 from tests.mocks.solution_end_to_end.solution.definition import EndToEndSolution
 
@@ -306,7 +311,7 @@ def _get_access_token(
     # issuer conflict. In order to bypass this, we are telling the IDP mock server to return a token with the
     # issuer name set to whatever value we pass in the request.
     issuer_name = session_idp_mock_server
-    if deployment_type == Deployment.MultiContainer:
+    if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer):
         issuer_name = issuer_name.replace("localhost", "host.docker.internal")
     return str(
         httpx2.post(

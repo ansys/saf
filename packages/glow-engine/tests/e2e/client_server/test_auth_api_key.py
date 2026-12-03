@@ -32,7 +32,11 @@ pytestmark = [
     pytest.mark.parametrize("solution_type", [EndToEndSolution], indirect=True),
     pytest.mark.parametrize(
         "deployment_type",
-        ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+        [
+            "Desktop",
+            pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+            pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+        ],
         indirect=True,
     ),
 ]
@@ -45,7 +49,7 @@ def authenticated_solution(
     deployment_type: Deployment,
 ) -> YieldFixture[None]:
     idp_server_url = session_idp_mock_server
-    if deployment_type == Deployment.MultiContainer:
+    if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer):
         idp_server_url = idp_server_url.replace("localhost", "host.docker.internal")
     session_glow.change_configuration(EnableAuthValidationConfiguration, idp_server=idp_server_url)
     yield
@@ -99,7 +103,7 @@ def test_glow_client_using_api_key(
             _ = unauthenticated_client.get_project(existing_project.project_name).project_display_name
 
     with Client(session_glow.solution_type, session_glow.base_api_url, api_key=api_key) as client_with_api_key:
-        if deployment_type == Deployment.MultiContainer:
+        if deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer):
             with pytest.raises((PermissionException, UnauthorizedException), match="Not authenticated"):
                 _ = client_with_api_key.get_project(existing_project.project_name).project_display_name
         else:

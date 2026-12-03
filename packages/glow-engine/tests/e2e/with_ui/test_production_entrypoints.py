@@ -49,7 +49,11 @@ def env_file(tmp_path: Path) -> Path:
 class TestProductionEntrypoints:
     @pytest.mark.parametrize(
         "deployment_type",
-        ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+        [
+            "Desktop",
+            pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+            pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+        ],
         indirect=True,
     )
     def test_api_and_ui(

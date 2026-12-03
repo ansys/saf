@@ -26,13 +26,14 @@ import platform
 import re
 import subprocess
 import sys
-from threading import Thread
+from threading import Event, Thread
 import time
 from typing import TYPE_CHECKING, IO, Any, Generic, TypeVar
 
 import httpx2
 import psutil
 from pydantic import PostgresDsn
+import yaml
 
 from ansys.saf.testing._common.network import get_random_free_port
 from ansys.saf.testing._database.psql_container_manager import PostgresqlServerInfo
@@ -86,19 +87,39 @@ def _get_env_value_from_file(env_file: Path, env_var_name: str) -> str | None:
     return None
 
 
+# A health read of an already-started server only tolerates transient failures; startups wait longer.
+HEALTH_CHECK_TRIES = 10
+DESKTOP_STARTUP_HEALTH_CHECK_TRIES = 250
+DOCKER_STARTUP_HEALTH_CHECK_TRIES = 100
+
+
+def _wait_until_healthy(urls: list[str], max_tries: int) -> bool:
+    """Return whether every URL's ``/health`` endpoint answers 200 within ``max_tries`` attempts."""
+    if not urls:
+        return False
+    for attempt in range(max_tries):
+        try:
+            if all(
+                httpx2.get(f"{url}/health", headers={"accept": "application/json"}, timeout=1).status_code == 200
+                for url in urls
+            ):
+                return True
+        except httpx2.RequestError:
+            pass
+        if attempt < max_tries - 1:
+            time.sleep(0.1)
+    return False
+
+
 class GlowBaseInstance(ABC):
+    @property
     @abstractmethod
-    def __init__(self) -> None:
-        self._healthy: bool = False
+    def base_service_url(self) -> str:
+        raise NotImplementedError()
 
     @property
     def healthy(self) -> bool:
-        self._health_check()
-        return self._healthy
-
-    @abstractmethod
-    def _health_check(self) -> None:
-        raise NotImplementedError()
+        return _wait_until_healthy([self.base_service_url], HEALTH_CHECK_TRIES)
 
 
 class GlowBaseProcess(ABC, Generic[T]):
@@ -159,9 +180,12 @@ class GlowBaseProcess(ABC, Generic[T]):
         raise NotImplementedError()
 
     @property
-    @abstractmethod
     def healthy(self) -> bool:
-        raise NotImplementedError()
+        return not self.startup_errors and _wait_until_healthy(self._health_urls, HEALTH_CHECK_TRIES)
+
+    @property
+    def _health_urls(self) -> list[str]:
+        return [self.base_api_url] + ([self.base_ui_url] if self.base_ui_url else [])
 
     @property
     @abstractmethod
@@ -277,6 +301,8 @@ class GlowBaseProcess(ABC, Generic[T]):
         max_tries = int(timeout / sleep_interval)
         n = 0
         while n < max_tries:
+            if not service:
+                output = api_output + ui_output
             if self._find_content(content, output):
                 return True
             else:
@@ -448,32 +474,22 @@ class GlowDesktopInstance(GlowBaseInstance):
 
         self._health_check()
 
-        if self.startup_errors:
-            self._healthy = False
+    @property
+    def base_service_url(self) -> str:
+        return f"http://127.0.0.1:{self.process_port}"
+
+    @property
+    def healthy(self) -> bool:
+        return not self.startup_errors and super().healthy
 
     def _health_check(self) -> None:
-        tries = 0
-        max_tries = 250
-        is_not_healthy = True
-        while tries < max_tries and is_not_healthy:
-            try:
-                response = httpx2.get(
-                    f"http://127.0.0.1:{self.process_port}/health",
-                    headers={"accept": "application/json"},
-                )
-                if response.status_code == 200:
-                    is_not_healthy = False
-            except Exception:
-                time.sleep(0.1)
-                tries += 1
-        if is_not_healthy:
+        if self.startup_errors:
+            return
+        if not _wait_until_healthy([self.base_service_url], DESKTOP_STARTUP_HEALTH_CHECK_TRIES):
             logger.error(self.output)
             self.startup_errors.append(
                 f"GLOW {self.server_mode} startup was not successful. {self.server_mode} server is NOT healthy.",
             )
-            self._healthy = False
-        else:
-            self._healthy = True
 
     def stop(self) -> None:
         """Stop the service"""
@@ -711,13 +727,8 @@ class GlowDesktopProcess(GlowBaseProcess[T]):
         return self._solution_type
 
     @property
-    def healthy(self) -> bool:
-        healthy = False
-        if self.glow_api_process:
-            healthy = self.glow_api_process.healthy
-            if self.glow_ui_process:
-                healthy = healthy and self.glow_ui_process.healthy
-        return healthy
+    def _health_urls(self) -> list[str]:
+        return [instance.base_service_url for instance in self.glow_instances]
 
     @property
     def startup_errors(self) -> list[str]:
@@ -1086,7 +1097,6 @@ class GlowDockerInstance(GlowBaseInstance):
         self._container_id: str = ""
         self._service = service
         self._docker_compose_file: Path = docker_compose_file
-        super().__init__()
         self._output: list[str] = []
 
     @property
@@ -1127,7 +1137,8 @@ class GlowDockerInstance(GlowBaseInstance):
                 else:
                     container_data_list = container_data_json
                 for service_data in container_data_list:
-                    if self._service in service_data["Service"]:
+                    service_name = service_data["Service"]
+                    if service_name == self._service or service_name.endswith(f"-{self._service}"):
                         self._container_id = service_data["ID"]
                         self._thread_output()
                         return
@@ -1154,19 +1165,6 @@ class GlowDockerInstance(GlowBaseInstance):
     @property
     def console_output(self) -> list[str]:
         return self._output
-
-    def _health_check(self) -> None:
-        tries = 0
-        max_tries = 100
-
-        while tries < max_tries and not self._healthy:
-            try:
-                response = httpx2.get(f"{self.base_service_url}/health", headers={"accept": "application/json"})
-                if response.status_code == 200:
-                    self._healthy = True
-            except Exception:
-                time.sleep(0.1)
-                tries += 1
 
     @property
     def transactions_data_volume(self) -> Path:
@@ -1200,6 +1198,7 @@ class GlowDockerProcess(GlowBaseProcess[T]):
         debug_mode_override: bool = False,
         product_system: TestProductInstanceSystemType | None = None,
         certificates_directory: Path | None = None,
+        use_root_path: bool = False,
     ) -> None:
         self.api_port = self._define_port(api_host_port)
         self.ui_port = self._define_port(ui_host_port)
@@ -1216,6 +1215,12 @@ class GlowDockerProcess(GlowBaseProcess[T]):
         self._debug_mode_override = debug_mode_override
         self._product_system = product_system
         self._certificates_directory = certificates_directory
+        self._use_root_path = use_root_path
+
+        if use_root_path and self.deployment_type.name != "SingleContainer":
+            compose = yaml.safe_load(docker_compose_file.read_text())
+            compose["services"]["my-solution-api"]["entrypoint"].extend(["--root-path", "/api"])
+            docker_compose_file.write_text(yaml.safe_dump(compose, sort_keys=False))
 
         # Configure glow execution
         self._applied_configurations: dict[str, BaseGlowConfiguration] = {}
@@ -1224,12 +1229,15 @@ class GlowDockerProcess(GlowBaseProcess[T]):
         if base_override_file:
             self._base_override_file = base_override_file
 
-        self._containers = {
+        self._containers = self._create_containers()
+
+    def _create_containers(self) -> dict[str, GlowDockerInstance]:
+        containers = {
             "api": GlowDockerInstance(self.api_port, "api", self.docker_compose_file),
         }
-
         if self._ui_enabled:
-            self._containers["ui"] = GlowDockerInstance(self.ui_port, "ui", self.docker_compose_file)
+            containers["ui"] = GlowDockerInstance(self.ui_port, "ui", self.docker_compose_file)
+        return containers
 
     @property
     def deployment_type(self) -> Deployment:
@@ -1252,13 +1260,6 @@ class GlowDockerProcess(GlowBaseProcess[T]):
     @property
     def solution_type(self) -> type[T]:
         return self._solution_type
-
-    @property
-    def healthy(self) -> bool:
-        health = True
-        for container in self._containers.values():
-            health &= container.healthy
-        return health
 
     @property
     def debugpy_port(self) -> int | None:
@@ -1452,7 +1453,9 @@ class GlowDockerProcess(GlowBaseProcess[T]):
                 logger.error(line.strip())
             raise
 
-        assert self.healthy
+        # Compose health is checked inside the containers; published host ports can lag behind it.
+        if not _wait_until_healthy(self._health_urls, DOCKER_STARTUP_HEALTH_CHECK_TRIES):
+            raise RuntimeError(f"GLOW containers are not reachable from the host at {self._health_urls}")
 
         for container in self._containers:
             self._containers[container].define_container_id()
@@ -1516,3 +1519,134 @@ class GlowDockerProcess(GlowBaseProcess[T]):
         self._catch_up_logs_before_clear("Clearing output.")
         for container in self._containers.values():
             container.clear_output()
+
+
+class GlowSingleContainerProcess(GlowDockerProcess[T]):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self._server_output: dict[str, list[str]] = {"api": [], "ui": []}
+        self._log_stop = Event()
+        self._log_threads: list[Thread] = []
+        self._started_once = False
+        super().__init__(*args, **kwargs)
+
+    def _create_containers(self) -> dict[str, GlowDockerInstance]:
+        return {"api": GlowDockerInstance(self.api_port, "my-solution", self.docker_compose_file)}
+
+    @property
+    def deployment_type(self) -> Deployment:
+        from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+
+        return deployment_from_name("SingleContainer", Deployment)
+
+    @property
+    def base_ui_url(self) -> str | None:
+        return f"http://127.0.0.1:{self.ui_port}" if self._ui_enabled else None
+
+    @property
+    def ui_process(self) -> str | None:
+        return self.api_process if self._ui_enabled else None
+
+    @property
+    def api_output(self) -> list[str]:
+        return self._server_output["api"]
+
+    @property
+    def ui_output(self) -> list[str]:
+        return self._server_output["ui"]
+
+    @property
+    def console_output(self) -> dict[str, list[str]]:
+        return self.process_output
+
+    def _extract_up_command(self) -> list[str]:
+        return self._extract_command() + ["up", "--detach", "--wait", "my-solution-database", "my-solution"]
+
+    def _read_server_log(self, service: str) -> None:
+        with (self.solution_dir / "glow-test" / f"{service}.log").open(encoding="utf-8") as log:
+            while not self._log_stop.is_set():
+                line = log.readline()
+                if line:
+                    self._server_output[service].append(line)
+                else:
+                    self._log_stop.wait(0.1)
+            self._server_output[service].extend(log.readlines())
+
+    def start(self) -> None:
+        programs = ["api", "ui"] if self._ui_enabled else ["api"]
+        commands = {
+            "api": (
+                "python -m uvicorn ansys.saf.glow.api:app --host 0.0.0.0 --port 50000 "
+                "--workers %(ENV_GLOW_API_NUMBER_OF_WORKERS)s" + (" --root-path /api" if self._use_root_path else "")
+            ),
+            "ui": "python -m gunicorn -b 0.0.0.0:50001 ansys.saf.glow.ui:app",
+        }
+        supervisor = [
+            "[supervisord]",
+            "nodaemon=true",
+            "logfile=/glow-test/supervisord.log",
+            "pidfile=/glow-test/supervisord.pid",
+        ]
+        for service in programs:
+            supervisor.extend(
+                [
+                    f"[program:{service}]",
+                    f"command={commands[service]}",
+                    "directory=/tmp",
+                    "autostart=true",
+                    "autorestart=true",
+                    "startsecs=5",
+                    f"stdout_logfile=/glow-test/{service}.log",
+                    "stdout_logfile_maxbytes=0",
+                    "redirect_stderr=true",
+                    "stopasgroup=true",
+                    "killasgroup=true",
+                ],
+            )
+        test_dir = self.solution_dir / "glow-test"
+        test_dir.mkdir(exist_ok=True)
+        (test_dir / "supervisord.conf").write_text("\n".join(supervisor) + "\n")
+        self._log_stop.clear()
+        for service in programs:
+            self._server_output[service].clear()
+            (test_dir / f"{service}.log").write_text("")
+            thread = Thread(target=self._read_server_log, args=(service,), daemon=True)
+            thread.start()
+            self._log_threads.append(thread)
+        try:
+            super().start()
+            self._started_once = True
+        except Exception:
+            self._stop_log_threads()
+            for service in programs:
+                for line in self._server_output[service]:
+                    logger.error("%s: %s", service, line.rstrip())
+            try:
+                super().stop(clean_volumes=not self._started_once)
+            except (OSError, subprocess.CalledProcessError):
+                logger.exception("Failed to clean up containers after startup failure.")
+            raise
+
+    def _stop_log_threads(self) -> None:
+        self._log_stop.set()
+        for thread in self._log_threads:
+            thread.join()
+        self._log_threads.clear()
+
+    def stop(self, clean_volumes: bool = True) -> None:
+        try:
+            super().stop(clean_volumes)
+        finally:
+            self._stop_log_threads()
+            for container in getattr(self, "_log_containers", []):
+                container.copy_and_return_lines("container shutdown")
+
+    def restart(self, wait_seconds: int = 10, log_tag: str = "session restart", keep_ports: bool = True) -> None:
+        self.stop(clean_volumes=False)
+        self._catch_up_logs_before_clear(log_tag)
+        time.sleep(wait_seconds)
+        self.start()
+
+    def clear_output(self) -> None:
+        self._catch_up_logs_before_clear("Clearing output.")
+        for output in self._server_output.values():
+            output.clear()

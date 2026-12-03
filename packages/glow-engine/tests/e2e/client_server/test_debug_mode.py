@@ -107,7 +107,11 @@ def exit_module(session_glow: GlowBaseProcess[EndToEndSolution]) -> Generator[No
 )
 @pytest.mark.parametrize(
     "deployment_type",
-    ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+    [
+        "Desktop",
+        pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+        pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+    ],
     indirect=True,
 )
 class TestDebugModeWithDebugpy:
@@ -146,7 +150,11 @@ class TestDebugModeWithDebugpy:
 )
 @pytest.mark.parametrize(
     "deployment_type",
-    ["Desktop", pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+    [
+        "Desktop",
+        pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+        pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+    ],
     indirect=True,
 )
 class TestDebugMode:

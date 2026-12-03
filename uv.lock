@@ -1424,7 +1424,7 @@ source = { editable = "packages/saf-templates" }
 
 [[package]]
 name = "ansys-saf-testing"
-version = "0.15.dev0"
+version = "0.16.dev0"
 source = { editable = "packages/saf-testing" }
 dependencies = [
     { name = "click" },

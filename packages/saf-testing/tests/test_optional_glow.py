@@ -70,3 +70,29 @@ def test_deployment_configuration_with_glow(tmp_path: Path) -> None:
     assert services["my-solution-ui"]["environment"]["GLOW_DEPLOYMENT"] == "MultiContainer"
     container.teardown()
     assert not compose_file.exists()
+
+
+def test_public_configuration_types_support_custom_container_configuration(tmp_path: Path) -> None:
+    glow = pytest.importorskip("ansys.saf.glow.client")
+    from ansys.saf.testing.solution.end_to_end import BaseGlowConfiguration, EnvVars, Ports, Volumes
+
+    class CustomConfiguration(BaseGlowConfiguration):
+        @property
+        def env_vars_to_configure(self) -> EnvVars:
+            return EnvVars(env_vars={"CUSTOM_SETTING": "value"})
+
+        @property
+        def ports_to_expose(self) -> Ports:
+            return Ports(api=["1234:1234"])
+
+        @property
+        def volumes_to_mount(self) -> Volumes:
+            return Volumes(common=["test-data:/data"])
+
+    config = CustomConfiguration(glow.Deployment.SingleContainer)
+    compose_file = tmp_path / "override.yaml"
+    config.setup(compose_override_file=compose_file)
+    service = yaml.safe_load(compose_file.read_text())["services"]["my-solution"]
+    assert service["environment"]["CUSTOM_SETTING"] == "value"
+    assert service["ports"] == ["1234:1234"]
+    assert service["volumes"] == ["test-data:/data"]

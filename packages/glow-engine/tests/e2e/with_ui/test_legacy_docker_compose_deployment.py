@@ -25,10 +25,10 @@ from selenium.webdriver.chrome.webdriver import WebDriver
 from selenium.webdriver.common.by import By
 
 from ansys.saf.glow.client import Client
-from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import EnvVars
 from ansys.saf.testing.selenium import wait_for_element
 from ansys.saf.testing.solution.end_to_end import (
     DeploymentConfiguration,
+    EnvVars,
     GlowBaseProcess,
 )
 from tests.mocks.solution_end_to_end.solution.definition import EndToEndSolution
@@ -39,7 +39,7 @@ pytestmark = [
     pytest.mark.parametrize("ui_enabled", [True], indirect=True),
     pytest.mark.parametrize(
         "deployment_type",
-        [pytest.param("MultiContainer", marks=pytest.mark.use_containerized)],
+        [pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer)],
         indirect=True,
     ),
 ]

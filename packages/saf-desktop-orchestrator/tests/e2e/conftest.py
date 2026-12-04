@@ -23,6 +23,7 @@ from pathlib import Path
 import sys
 import sysconfig
 from typing import Protocol
+import uuid
 import venv
 from zipfile import ZipFile
 
@@ -74,9 +75,9 @@ def kill_leftover_processes() -> Generator[None]:
 
     Leftover processes keep the CI step's output pipe open, so the step hangs after pytest has finished. Everything
     started by this pytest process (xdist worker) inherits the marker env var, which also finds orphans that are no
-    longer in our process tree.
+    longer in our process tree. The marker is a uuid, unique per worker, so workers never kill each other's processes.
     """
-    marker = str(os.getpid())
+    marker = uuid.uuid4().hex
     os.environ[LEAK_MARKER_ENV_VAR] = marker
     yield
     os.environ.pop(LEAK_MARKER_ENV_VAR, None)

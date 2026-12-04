@@ -411,3 +411,39 @@ stage_phases.py      splits install and build into phases from stage.log (stdlib
 fixture_builder.py   builds each run's solution from fixture/; --relock, --check, --write
 fixture/             shared solution, dependencies.toml (with [sizes]), base poetry.lock and uv.lock
 ```
+
+## Published results (December 2026)
+
+Two sessions, 360 runs, all passed: cold cache for all stages (5 runs per case),
+and warm cache for `saf install`. SAF CLI 4.5.dev0, installer 1.20.0, Poetry
+2.5.1, uv 0.13.7, Python 3.12, on one Windows 11 machine and WSL2 (Ubuntu 22.04)
+on the same machine. At the time, `large` also included a package from a
+private index. Absolute times depend on the machine and network; compare the
+Poetry/UV difference, not the seconds.
+
+Median time saved by UV, and how many times faster it is, over the three sizes:
+
+| Command | Windows: saved | Windows: UV faster | Linux (WSL2): saved | Linux (WSL2): UV faster |
+|---|---:|---:|---:|---:|
+| `saf install` | 67–68 s | 2.0–2.4× | 58–83 s | 4.2–5.1× |
+| `saf install`, packages already cached | 70–73 s | 2.9–3.0× | 50–60 s | 4.9–5.0× |
+| `saf build` (online and offline) | 45–57 s | 1.2–1.3× | 9–28 s | 1.02–1.05× |
+| Installer launch (online and offline) | 57–76 s | 1.7–2.0× | 35–66 s | 2.7–3.5× |
+
+- **UV is faster for every command, size, and OS**, but not the "10×" uv is
+  known for. Runs of the same case vary by about ±2%, far less than these
+  differences, except for the Linux builds.
+- **Most of the gain is that SAF no longer installs Poetry.** With Poetry, SAF
+  creates a venv and installs Poetry before installing anything (about 67 s on
+  Windows, 29 s on Linux), and the Poetry installer does it again on the user's
+  machine.
+- **Installing packages from scratch takes the same time on Windows** with both
+  tools (about 19–32 s). uv is much faster on Linux (6–9×) and when packages are
+  already cached, because it links files from its cache instead of copying them.
+- **Builds gain the least:** getting Python (compiled from source on Linux,
+  about 300 s) and PyInstaller take the same time with both. The backend steps
+  alone are about 2× faster with UV online.
+- **Dependency resolution** (measured separately, not by this benchmark):
+  `uv lock` is about 4× faster than `poetry lock` with empty caches and 9× with
+  filled caches. Users see it when they add or update a dependency, not when
+  they install, build, or launch.

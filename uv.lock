@@ -1408,7 +1408,7 @@ provides-extras = ["aedt", "all", "fluent", "geometry", "mapdl", "mechanical", "
 
 [[package]]
 name = "ansys-saf-projects-dashboard"
-version = "0.3.dev0"
+version = "0.4.dev0"
 source = { editable = "packages/saf-projects-dashboard" }
 dependencies = [
     { name = "dash" },

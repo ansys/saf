@@ -127,12 +127,14 @@ def test_select_uv_lock_packages_from_selected_requirements(tmp_path: Path) -> N
         "version = 1\n"
         '[[package]]\nname = "example"\nversion = "1.0"\nsource = { path = "example-1.0-py3-none-any.whl" }\n'
         '[[package]]\nname = "idna"\nversion = "3.10"\nsource = { registry = "https://pypi.org/simple" }\n'
-        '[[package]]\nname = "dev-only"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n',
+        '[[package]]\nname = "dev-only"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n'
+        '[[package]]\nname = "jeepney"\nversion = "0.9.0"\nsource = { registry = "https://pypi.org/simple" }\n',
         encoding="utf-8",
     )
     requirements = tmp_path / "requirements.txt"
     requirements.write_text(
-        f"{wheel.as_uri()} \\\n    --hash=sha256:example\nidna==3.10 \\\n    --hash=sha256:example\n",
+        f"{wheel.as_uri()} \\\n    --hash=sha256:example\nidna==3.10 \\\n    --hash=sha256:example\n"
+        "jeepney==0.9.0 ; platform_system == 'DragonFly'\n",
         encoding="utf-8",
     )
 
@@ -385,6 +387,35 @@ def test_rewrite_uv_local_sources_points_at_staged_wheels(tmp_path: Path) -> Non
     assert project["project"]["dependencies"] == [
         "local-dependency ; ((sys_platform == 'win32'))",
         "private-package",
+    ]
+
+
+def test_exclude_unselected_uv_packages_overrides_packages_unused_on_target(tmp_path: Path) -> None:
+    """Override only locked packages the target does not install, keeping existing overrides."""
+    (tmp_path / "uv.lock").write_text(
+        "version = 1\n"
+        + "".join(
+            f'[[package]]\nname = "{name}"\nversion = "1.0"\n'
+            for name in ("my-solution", "wakepy", "Jeepney", "secretstorage", "pinned-tool")
+        ),
+        encoding="utf-8",
+    )
+    project: dict[str, Any] = {
+        "project": {"name": "My_Solution"},
+        "tool": {"uv": {"override-dependencies": ["Pinned.Tool==2.0"]}},
+    }
+
+    manage_dependencies._exclude_unselected_uv_packages(  # pyright: ignore[reportPrivateUsage]
+        project,
+        tmp_path,
+        [{"name": "wakepy", "version": "1.0"}],
+        "win32",
+    )
+
+    assert project["tool"]["uv"]["override-dependencies"] == [
+        "Pinned.Tool==2.0",
+        "jeepney ; sys_platform != 'win32'",
+        "secretstorage ; sys_platform != 'win32'",
     ]
 
 

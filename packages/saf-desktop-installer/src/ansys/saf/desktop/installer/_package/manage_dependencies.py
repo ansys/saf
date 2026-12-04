@@ -501,10 +501,10 @@ def _selected_uv_requirements(
     solution_root_dir: Path,
     python_exec: Path | None = None,
 ) -> tuple[dict[str, set[str | None]], set[str]]:
-    """Parse names, exact versions and target-applicable local archive paths from UV's requirements export."""
+    """Parse names, exact versions and local archive paths of target-applicable requirements from UV's export."""
     selected: dict[str, set[str | None]] = {}
     local_archives: set[str] = set()
-    marker_environment: dict[str, str] | None = None
+    marker_environment: dict[str, str] = {}
     for line in requirements_path.read_text(encoding="utf-8").splitlines():
         requirement_line = line.strip().removesuffix("\\").rstrip()
         if not requirement_line or requirement_line.startswith(("#", "-")):
@@ -517,16 +517,19 @@ def _selected_uv_requirements(
             file_package = _uv_file_requirement_package(location, solution_root_dir)
             if file_package is None:
                 continue
-            if marker.strip():
-                if marker_environment is None and python_exec is not None:
-                    marker_environment = _uv_target_marker_environment(python_exec)
-                if not Marker(marker.strip()).evaluate(marker_environment):
-                    continue
+            if marker.strip() and not _uv_target_marker_applies(
+                Marker(marker.strip()), python_exec, marker_environment
+            ):
+                continue
             name, version, archive_path = file_package
             selected.setdefault(canonicalize_name(name), set()).add(version)
             local_archives.add(archive_path)
             continue
 
+        if requirement.marker is not None and not _uv_target_marker_applies(
+            requirement.marker, python_exec, marker_environment
+        ):
+            continue
         exact_versions = {
             specifier.version
             for specifier in requirement.specifier
@@ -535,6 +538,13 @@ def _selected_uv_requirements(
         versions = exact_versions or {None}
         selected.setdefault(canonicalize_name(requirement.name), set()).update(versions)
     return selected, local_archives
+
+
+def _uv_target_marker_applies(marker: Marker, python_exec: Path | None, marker_environment: dict[str, str]) -> bool:
+    """Evaluate a marker for the target interpreter, caching its environment in ``marker_environment``."""
+    if not marker_environment and python_exec is not None:
+        marker_environment.update(_uv_target_marker_environment(python_exec))
+    return marker.evaluate(marker_environment or None)
 
 
 def _normalized_local_path(path: Path) -> str:
@@ -759,6 +769,46 @@ def _use_built_uv_solution_version(project: dict[str, Any], definitions_folder: 
         del metadata["dynamic"]
 
 
+def _exclude_unselected_uv_packages(
+    project: dict[str, Any],
+    solution_root_dir: Path,
+    lock_packages: list[dict[str, Any]],
+    sys_platform: str,
+) -> None:
+    """Override locked packages unused on the target so an offline lock does not resolve them.
+
+    UV cannot prove some platform markers, such as ``platform_system == 'DragonFly'``, disjoint from the target
+    environment, so it would otherwise look for their packages in a wheelhouse that only holds the target's wheels.
+    """
+    lock_file = solution_root_dir / "uv.lock"
+    packages = load_toml(lock_file).get("package", [])
+    if not isinstance(packages, list):
+        raise ValueError(f"Invalid package list in {lock_file}.")
+    uv_settings = project.setdefault("tool", {}).setdefault("uv", {})
+    overrides = uv_settings.get("override-dependencies", [])
+    if not isinstance(overrides, list):
+        raise ValueError("'tool.uv.override-dependencies' must be a list.")
+    excluded_names = {canonicalize_name(package["name"]) for package in lock_packages}
+    excluded_names.add(canonicalize_name(project["project"]["name"]))
+    excluded_names.update(
+        canonicalize_name(Requirement(override).name) for override in overrides if isinstance(override, str)
+    )
+    unselected_names = sorted(
+        {
+            name
+            for package in packages
+            if isinstance(package, dict)
+            and isinstance(package.get("name"), str)
+            and (name := canonicalize_name(package["name"])) not in excluded_names
+        }
+    )
+    if unselected_names:
+        uv_settings["override-dependencies"] = [
+            *overrides,
+            *(f"{name} ; sys_platform != '{sys_platform}'" for name in unselected_names),
+        ]
+
+
 def create_uv_installation_project(
     solution_root_dir: Path,
     definitions_folder: Path,
@@ -795,6 +845,8 @@ def create_uv_installation_project(
         requirements_path = Path(temporary_directory) / "requirements.txt"
         export_uv_requirements(solution_root_dir, python_exec, requirements_path)
         lock_packages = _selected_uv_lock_packages(solution_root_dir, requirements_path, python_exec)
+        if offline_package:
+            _exclude_unselected_uv_packages(project, solution_root_dir, lock_packages, target["sys_platform"])
         stage_uv_selected_local_dependencies(solution_root_dir, lock_packages, wheelhouse, python_exec, github_token)
         _stage_uv_private_dependencies(solution_root_dir, lock_packages, wheelhouse, python_exec)
         _pin_staged_wheel_url_dependencies(wheelhouse)

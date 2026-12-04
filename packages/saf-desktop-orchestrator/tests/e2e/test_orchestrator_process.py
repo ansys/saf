@@ -51,11 +51,6 @@ from tests.e2e.conftest import (
     OrchestrateSolution,
 )
 
-pytestmark = pytest.mark.skipif(
-    find_spec("ansys.saf.aspire") is None,
-    reason="Install ansys-saf-aspire to run the tests in test_orchestrator_process.py module.",
-)
-
 
 @pytest.mark.parametrize(
     "solution_main_module",
@@ -123,10 +118,6 @@ def test_run_orchestrator_with_module(
     assert process.get_log_file_path()
 
 
-@pytest.mark.skipif(
-    find_spec("ansys.saf.desktop.portal") is None,
-    reason="Install ansys-saf-desktop-portal to run the desktop portal E2E test.",
-)
 def test_run_orchestrator_with_desktop_portal(
     orchestrate_solution: OrchestrateSolution,
     isolated_desktop_portal_python: tuple[Path, Path],
@@ -160,10 +151,6 @@ def test_run_orchestrator_with_desktop_portal(
     assert not process.additional_services_running()
 
 
-@pytest.mark.skipif(
-    find_spec(PROJECTS_DASHBOARD_MODULE) is None,
-    reason="Install ansys-saf-projects-dashboard to run the Projects Dashboard E2E test.",
-)
 def test_run_orchestrator_with_projects_dashboard(orchestrate_solution: OrchestrateSolution):
     args = [
         "-m",
@@ -423,10 +410,6 @@ def test_run_orchestrator_with_project_display_name(
     assert any(project["display_name"] == random_project_name for project in list_projects.json()["projects"])
 
 
-@pytest.mark.skipif(
-    find_spec("ansys.saf.desktop.portal") is None,
-    reason="Install ansys-saf-desktop-portal to run the desktop portal E2E test.",
-)
 def test_run_orchestrator_with_custom_ports(
     orchestrate_solution: OrchestrateSolution,
     isolated_desktop_portal_python: tuple[Path, Path],

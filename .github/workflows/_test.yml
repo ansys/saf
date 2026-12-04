@@ -316,7 +316,7 @@ jobs:
       - name: Prepare runner for tests
         if: matrix.prepare-runner == 'true' || matrix.upgrade-docker == 'true' ||
           matrix.install-hps == 'true'
-        uses: ansys/saf-devops/prepare-runner-for-tests@baa22e0dcc7e6598c662b4c003b2aac5b860f466 # v1.0.0
+        uses: ansys/saf-devops/prepare-runner-for-tests@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           python-version: ${{ inputs.python-version }}
           upgrade-docker: ${{ matrix.upgrade-docker == 'true' }}
@@ -358,7 +358,7 @@ jobs:
 
       - name: Install dependencies
         id: prepare-env
-        uses: ansys/saf-devops/prepare-python-environment@baa22e0dcc7e6598c662b4c003b2aac5b860f466 # v1.0.0
+        uses: ansys/saf-devops/prepare-python-environment@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           python-version: ${{ inputs.python-version }}
           poetry-version: ${{ vars.POETRY_VERSION }}
@@ -463,7 +463,10 @@ jobs:
 
       - name: Run tests
         id: run-tests
-        uses: ansys/saf-devops/run-tests@baa22e0dcc7e6598c662b4c003b2aac5b860f466 # v1.0.0
+        env:
+          PYTEST_DEBUG_TEMPROOT: ${{ runner.os == 'Windows' && 'C:/' || '/tmp' }}
+          APPDATA: ${{ runner.temp }}
+        uses: ansys/saf-devops/run-tests@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           python-version: ${{ inputs.python-version }}
           poetry-version: ${{ vars.POETRY_VERSION}}
@@ -489,7 +492,7 @@ jobs:
       - name: Collect hps logs
         if: ${{ always() && steps.run-tests.outcome != 'cancelled' && steps.run-tests.outcome
           != 'skipped' && matrix.install-hps == 'true' }}
-        uses: ansys/saf-devops/collect-hps-logs@baa22e0dcc7e6598c662b4c003b2aac5b860f466 # v1.0.0
+        uses: ansys/saf-devops/collect-hps-logs@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           artifact-prefix: "hps_test_reports_${{ matrix.test-report-artifact-name-suffix
             }}_${{ inputs.python-version }}_${{ runner.os }}"

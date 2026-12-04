@@ -128,7 +128,7 @@ def test_uv_offline_lock_ignores_unstaged_packages_for_other_platforms(tmp_path:
         wheel.writestr(
             "portable_parent-1.0.dist-info/METADATA",
             "Metadata-Version: 2.1\nName: portable-parent\nVersion: 1.0\n"
-            "Requires-Dist: unavailable-bsd>=1 ; platform_system == 'DragonFly' or sys_platform == 'linux'\n",
+            "Requires-Dist: unavailable-bsd>=1 ; platform_system == 'DragonFly'\n",
         )
         wheel.writestr(
             "portable_parent-1.0.dist-info/WHEEL",
@@ -138,10 +138,21 @@ def test_uv_offline_lock_ignores_unstaged_packages_for_other_platforms(tmp_path:
     solution_root = tmp_path / "solution"
     solution_root.mkdir()
     (solution_root / "uv.lock").write_text(
-        'version = 1\n[[package]]\nname = "portable-parent"\nversion = "1.0"\n'
-        '[[package]]\nname = "unavailable-bsd"\nversion = "1.0"\n',
+        "version = 1\n"
+        '[[package]]\nname = "portable-parent"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n'
+        '[[package]]\nname = "unavailable-bsd"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n',
         encoding="utf-8",
     )
+    # UV keeps markers in its requirements export, so the build must drop the requirement that the target skips.
+    requirements = solution_root / "requirements.txt"
+    requirements.write_text(
+        "portable-parent==1.0\nunavailable-bsd==1.0 ; platform_system == 'DragonFly'\n",
+        encoding="utf-8",
+    )
+    lock_packages = manage_dependencies._selected_uv_lock_packages(  # pyright: ignore[reportPrivateUsage]
+        solution_root, requirements, Path(sys.executable)
+    )
+    assert [package["name"] for package in lock_packages] == ["portable-parent"]
     project = {
         "project": {
             "name": "portable-test",
@@ -164,7 +175,7 @@ def test_uv_offline_lock_ignores_unstaged_packages_for_other_platforms(tmp_path:
     manage_dependencies._exclude_unselected_uv_packages(  # pyright: ignore[reportPrivateUsage]
         project,
         solution_root,
-        [{"name": "portable-parent", "version": "1.0"}],
+        lock_packages,
         sys.platform,
     )
     (tmp_path / "pyproject.toml").write_text(tomlkit.dumps(project), encoding="utf-8")

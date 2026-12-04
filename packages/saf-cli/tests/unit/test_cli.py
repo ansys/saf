@@ -628,7 +628,7 @@ def test_saf_run_handles_subprocess_error(
 
 @pytest.mark.parametrize(
     "flag",
-    ["--portal", "--no-ui", "--browser", "--streamlit-ui", "--no-automatic-project-migration"],
+    ["--portal", "--no-ui", "--browser", "--streamlit-ui", "--no-automatic-project-migration", "--no-project"],
 )
 def test_saf_run_with_flags(
     mocked_subprocess: MagicMock,
@@ -680,6 +680,17 @@ def test_saf_run_with_project(
         cwd=mocked_stored_solution.root_dir,
         check=True,
     )
+
+
+def test_saf_run_with_project_and_no_project(
+    mocked_subprocess: MagicMock,
+    mocked_stored_solution: SolutionRegistry,
+):
+    runner = CliRunner()
+    result = runner.invoke(saf, ["run", "--project", "my_project", "--no-project"])
+    assert result.exit_code == 1
+    assert "Cannot use both --project and --no-project flags together." in result.output
+    mocked_subprocess.assert_not_called()
 
 
 def test_saf_run_with_env_file_absolute_path(

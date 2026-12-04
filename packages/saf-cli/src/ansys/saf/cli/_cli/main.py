@@ -469,6 +469,15 @@ def templates(steps: bool, solutions: bool, verbose: bool):
     help="Display name of the project to open or create. This option cannot be used if Portal is running.",
 )
 @click.option(
+    "--no-project",
+    is_flag=True,
+    default=False,
+    help=(
+        "Do not create or select a project at startup, e.g. to run the backend and MCP server only. "
+        "Requires --no-ui or --portal. Cannot be combined with --project."
+    ),
+)
+@click.option(
     "--env-file",
     type=click.Path(exists=True, file_okay=True, path_type=Path),
     help="Load environment variables from this file. [default: .env in the solution root directory]",
@@ -499,6 +508,7 @@ def run(
     solution_api_port: int | None,
     solution_ui_port: int | None,
     project: str | None,
+    no_project: bool,
     env_file: Path | None,
     no_automatic_project_migration: bool,
     log_to_files: bool,
@@ -511,6 +521,8 @@ def run(
     if the resolved directory is a valid solution directory, the solution is registered in the database.
     """
     try:
+        if project and no_project:
+            raise click.UsageError("Cannot use both --project and --no-project flags together.")
         stored_solution, main_module = _resolve_input_solution(solution)
         env_file = _resolve_effective_env_file(stored_solution.root_dir, env_file)
 
@@ -538,6 +550,7 @@ def run(
         cmd += ["--browser"] if browser else []
         cmd += ["--streamlit-ui"] if streamlit_ui else []
         cmd += ["--project-display-name", project] if project else []
+        cmd += ["--no-project"] if no_project else []
         cmd += ["--env-file", env_file.resolve().as_posix()] if env_file else []
         cmd += ["--no-automatic-project-migration"] if no_automatic_project_migration else []
         cmd += ["--log-to-files"] if log_to_files else []

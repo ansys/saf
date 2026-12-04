@@ -63,11 +63,11 @@ The following steps assume you are using SAF CLI to manage your solution. For di
 
     GLOW_MCP_DISABLED=False
 
-3. Run your solution. No need to launch the UI:
+3. Run your solution. No need to launch the UI or to create a project:
 
    .. code-block:: console
 
-    saf run --no-ui
+    saf run --no-ui --no-project
 
 4. Check the GLOW API logs and confirm that MCP is mounted. Look for an ``INFO`` line similar to:
 

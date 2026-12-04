@@ -48,6 +48,18 @@ PPTX_HTML_ITEM_NAME = "adr-reference-html-pptx"
 PDF_HTML_ITEM_NAME = "adr-reference-html-pdf"
 """Name of the HTML item with static equation markup used by the PDF template."""
 
+PDF_SCENE_UNAVAILABLE_ITEM_NAME = "adr-reference-pdf-scene-unavailable"
+"""Name of the PDF placeholder explaining that the Scene is unavailable."""
+
+PDF_FILE_UNAVAILABLE_ITEM_NAME = "adr-reference-pdf-file-unavailable"
+"""Name of the PDF placeholder explaining that the File download is unavailable."""
+
+PPTX_SCENE_UNAVAILABLE_ITEM_NAME = "adr-reference-pptx-scene-unavailable"
+"""Name of the PPTX placeholder explaining that the Scene is unavailable."""
+
+PPTX_FILE_UNAVAILABLE_ITEM_NAME = "adr-reference-pptx-file-unavailable"
+"""Name of the PPTX placeholder explaining that the File download is unavailable."""
+
 HTML_ARCHIVE_FILE_LINK_ITEM_NAME = "adr-reference-html-archive-file-link"
 """Name of the HTML item linking to the File item's payload in the standalone HTML archive."""
 

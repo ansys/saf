@@ -24,8 +24,8 @@ ADR builds PowerPoint reports from an input deck: every placeholder whose name s
 
 - String and HTML items go into text (body) placeholders.
 - Table and Tree items go into table placeholders.
-- Image, Scene, and File items go into picture placeholders. Scenes and files are only shown
-  when ADR has generated a preview picture for them.
+- Image items go into picture placeholders. Scene and File sections use text placeholders to explain
+  that their downloads are unavailable in the PPTX export.
 
 The deck is generated with python-pptx (a dependency of ansys-dynamicreporting-core) and stored in
 the ADR database as a File item. You can also design your own deck in PowerPoint and rename its
@@ -41,8 +41,10 @@ from pptx import Presentation
 from pptx.slide import Slide
 
 from saf.solutions.examples.solution.logic.adr_report.report_definition import (
+    PPTX_FILE_UNAVAILABLE_ITEM_NAME,
     PPTX_HTML_ITEM_NAME,
     PPTX_INPUT_ITEM_NAME,
+    PPTX_SCENE_UNAVAILABLE_ITEM_NAME,
     REPORT_SECTIONS,
     REPORT_TITLE,
     ReportSection,
@@ -54,6 +56,7 @@ _TITLE_SLIDE_LAYOUT_INDEX = 0
 _CONTENT_WITH_CAPTION_LAYOUT_INDEX = 7
 _CONTENT_PLACEHOLDER_INDEX = 1
 _CAPTION_PLACEHOLDER_INDEX = 2
+_HTML_LINES_PER_SLIDE = 31
 
 # OOXML placeholder types accepted by ADR for each item type.
 _PLACEHOLDER_TYPE_BY_ITEM_TYPE = {
@@ -62,8 +65,13 @@ _PLACEHOLDER_TYPE_BY_ITEM_TYPE = {
     "table": "tbl",
     "tree": "tbl",
     "image": "pic",
-    "scene": "pic",
-    "file": "pic",
+    "scene": "body",
+    "file": "body",
+}
+_PPTX_PLACEHOLDER_ITEM_NAME_BY_ITEM_TYPE = {
+    "html": PPTX_HTML_ITEM_NAME,
+    "scene": PPTX_SCENE_UNAVAILABLE_ITEM_NAME,
+    "file": PPTX_FILE_UNAVAILABLE_ITEM_NAME,
 }
 
 
@@ -102,8 +110,9 @@ def _fill_section_slide(slide: Slide, section: ReportSection) -> None:
 
     content_placeholder = slide.placeholders[_CONTENT_PLACEHOLDER_INDEX]
     content_placeholder.element.ph.set("type", _PLACEHOLDER_TYPE_BY_ITEM_TYPE[section.item_type])
-    item_name = PPTX_HTML_ITEM_NAME if section.item_type == "html" else section.item_name
-    content_placeholder.name = f"Nexus:query=A|i_name|eq|{item_name};"
+    item_name = _PPTX_PLACEHOLDER_ITEM_NAME_BY_ITEM_TYPE.get(section.item_type, section.item_name)
+    line_limit = f"&lines={_HTML_LINES_PER_SLIDE}" if section.item_type == "html" else ""
+    content_placeholder.name = f"Nexus:query=A|i_name|eq|{item_name};{line_limit}"
 
 
 def delete_pptx_input_item(adr: ADR) -> None:

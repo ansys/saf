@@ -39,7 +39,11 @@ from saf.solutions.examples.solution.logic.adr_report.report_definition import (
     HTML_SECTION,
     IMAGE_SECTION,
     PDF_HTML_ITEM_NAME,
+    PDF_FILE_UNAVAILABLE_ITEM_NAME,
+    PDF_SCENE_UNAVAILABLE_ITEM_NAME,
+    PPTX_FILE_UNAVAILABLE_ITEM_NAME,
     PPTX_HTML_ITEM_NAME,
+    PPTX_SCENE_UNAVAILABLE_ITEM_NAME,
     SCENE_SECTION,
     STRING_SECTION,
     TABLE_SECTION,
@@ -341,6 +345,20 @@ def create_html_file_download_item(adr: ADR, tags: str, file_item: File, downloa
     return adr.create_item(HTML, name=HTML_ARCHIVE_FILE_LINK_ITEM_NAME, content=content, tags=tags)
 
 
+def create_export_unavailable_item(
+    adr: ADR,
+    tags: str,
+    *,
+    item_name: str,
+    item_label: str,
+    export_format: str,
+) -> Item:
+    """Create an HTML message for an item unavailable in a specific export format."""
+    html_tag = "h6" if export_format == "PPTX" else "p"
+    content = f"<{html_tag}>{item_label} is not available in {export_format} export.</{html_tag}>"
+    return adr.create_item(HTML, name=item_name, content=content, tags=tags)
+
+
 def create_report_items(adr: ADR, project_tag: str, files: ReportItemFiles) -> None:
     """Create the example items of every section of the report for a project."""
     tags = build_item_tags(project_tag)
@@ -355,6 +373,34 @@ def create_report_items(adr: ADR, project_tag: str, files: ReportItemFiles) -> N
     create_scene_item(adr, tags, files.scene)
     file_item = create_file_item(adr, tags, files.file)
     create_html_file_download_item(adr, tags, file_item, files.file.name)
+    create_export_unavailable_item(
+        adr,
+        tags,
+        item_name=PDF_SCENE_UNAVAILABLE_ITEM_NAME,
+        item_label="Scene",
+        export_format="PDF",
+    )
+    create_export_unavailable_item(
+        adr,
+        tags,
+        item_name=PDF_FILE_UNAVAILABLE_ITEM_NAME,
+        item_label="File download",
+        export_format="PDF",
+    )
+    create_export_unavailable_item(
+        adr,
+        tags,
+        item_name=PPTX_SCENE_UNAVAILABLE_ITEM_NAME,
+        item_label="Scene",
+        export_format="PPTX",
+    )
+    create_export_unavailable_item(
+        adr,
+        tags,
+        item_name=PPTX_FILE_UNAVAILABLE_ITEM_NAME,
+        item_label="File download",
+        export_format="PPTX",
+    )
 
 
 def delete_report_items(adr: ADR, project_tag: str) -> None:

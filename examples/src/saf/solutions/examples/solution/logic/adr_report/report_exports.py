@@ -18,13 +18,12 @@
 # ©2026, ANSYS Inc. Unauthorized use, distribution or duplication is prohibited.
 """Rendering and exports of the ADR reference report (HTML, ZIP archive of the HTML report / PowerPoint / PDF)."""
 
-import asyncio
 import io
 import logging
+import os
 from pathlib import Path
 import sys
 import tempfile
-from threading import Lock, get_ident
 import zipfile
 
 from ansys.dynamicreporting.core.serverless import ADR
@@ -38,26 +37,6 @@ from saf.solutions.examples.solution.logic.adr_report.report_definition import (
 logger = logging.getLogger(__name__)
 
 HTML_EXPORT_FILE_NAME = "adr_reference_report.html"
-_PDF_EXPORT_LOCK = Lock()
-
-
-class _RenderThreadProactorPolicy(asyncio.AbstractEventLoopPolicy):
-    """Use a Proactor loop only in the PDF-rendering thread."""
-
-    def __init__(self, original_policy: asyncio.AbstractEventLoopPolicy, render_thread_id: int) -> None:
-        self._original_policy = original_policy
-        self._render_thread_id = render_thread_id
-
-    def get_event_loop(self) -> asyncio.AbstractEventLoop:
-        return self._original_policy.get_event_loop()
-
-    def set_event_loop(self, loop: asyncio.AbstractEventLoop | None) -> None:
-        self._original_policy.set_event_loop(loop)
-
-    def new_event_loop(self) -> asyncio.AbstractEventLoop:
-        if get_ident() == self._render_thread_id:
-            return asyncio.ProactorEventLoop()
-        return self._original_policy.new_event_loop()
 
 
 def render_report_html(adr: ADR, item_filter: str) -> str:
@@ -113,35 +92,37 @@ def export_report_pdf(adr: ADR, item_filter: str) -> bytes:
 
     ``ansys-dynamicreporting-core`` renders PDFs with the headless browser shipped with ADR.
     The PDF template uses static HTML equations because the MathML HTML item times out in ADR's
-    browser-PDF MathJax readiness wait.
-    On Windows, Uvicorn's hot-reload mode selects an event loop that cannot launch Playwright's
-    driver subprocess. Use a Proactor loop for this rendering thread while preserving the original
-    event-loop policy for the API server and other threads.
+    browser-PDF MathJax readiness wait. A Windows debug-mode subprocess failure receives a
+    targeted diagnostic; other failures propagate to the step's generic error handling.
 
     Returns
     -------
     bytes
         Content of the PDF file.
     """
-    if sys.platform != "win32":
+    try:
         return adr.render_report_as_browser_pdf(
             name=PDF_REPORT_TEMPLATE_NAME,
             item_filter=item_filter,
         )
+    except Exception as error:
+        if _is_windows_debug_subprocess_error(error):
+            raise RuntimeError(
+                "ADR's browser PDF renderer cannot start its subprocess with the Windows debug-mode event loop. "
+                "Retry without `saf run --debug`."
+            ) from error
+        raise
 
-    with _PDF_EXPORT_LOCK:
-        original_policy = asyncio.get_event_loop_policy()
-        if isinstance(original_policy, asyncio.WindowsSelectorEventLoopPolicy):
-            asyncio.set_event_loop_policy(_RenderThreadProactorPolicy(original_policy, get_ident()))
-            try:
-                return adr.render_report_as_browser_pdf(
-                    name=PDF_REPORT_TEMPLATE_NAME,
-                    item_filter=item_filter,
-                )
-            finally:
-                asyncio.set_event_loop_policy(original_policy)
 
-        return adr.render_report_as_browser_pdf(
-            name=PDF_REPORT_TEMPLATE_NAME,
-            item_filter=item_filter,
-        )
+def _is_windows_debug_subprocess_error(error: Exception) -> bool:
+    """Return whether an exception chain indicates the Windows debug-mode subprocess failure."""
+    debug_enabled = os.getenv("GLOW_DEBUG", "").strip().casefold() in {"1", "true", "yes", "on"}
+    if sys.platform != "win32" or not debug_enabled:
+        return False
+
+    current_error: BaseException | None = error
+    while current_error is not None:
+        if isinstance(current_error, NotImplementedError) and "subprocess" in str(current_error).casefold():
+            return True
+        current_error = current_error.__cause__ or current_error.__context__
+    return False

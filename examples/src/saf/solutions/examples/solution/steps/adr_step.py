@@ -163,12 +163,15 @@ class AdrStep(StepModel):
             raise RuntimeError(f"Failed to export the report as PowerPoint: {error}") from error
 
     def _export_pdf(self, adr: ADR, item_filter: str) -> None:
-        """Export the report as PDF."""
+        """Export the report as PDF without failing the other report formats."""
+        self.report_pdf = NO_ENTITY
         try:
             pdf_content = export_report_pdf(adr, item_filter)
             self.report_pdf = self.storage_scope.store_stream(
                 pdf_content, relative_location=Path("adr_reference_report.pdf")
             )
-        except Exception as error:
-            logger.exception("Failed to export the ADR reference report as PDF.")
-            raise RuntimeError(f"Failed to export the report as PDF: {error}") from error
+        except Exception:
+            logger.warning(
+                "Failed to export the ADR reference report as PDF. The report remains available in the other formats.",
+                exc_info=True,
+            )

@@ -29,9 +29,9 @@ NETWORK_ORDER = {None: 0, "online": 1, "offline": 2}
 OS_ORDER = {"Windows": 0, "Linux": 1}
 BACKEND_LABELS = {"poetry": "Poetry", "uv": "UV"}
 STAGE_DESCRIPTIONS = {
-    "install": "`saf install` on a fresh copy of the solution (dev).",
-    "build": "`saf build` after an un-timed `saf install` (dev).",
-    "launch": "Unattended installer run: `<installer> --no-ui --installation-directory <dir>` (prod).",
+    "install": "`saf install` on a fresh copy of the solution.",
+    "build": "`saf build` after an un-timed `saf install`.",
+    "launch": "Unattended installer run: `<installer> --no-ui --installation-directory <dir>`.",
 }
 CACHE_DESCRIPTIONS = {
     "cold": "cold: every run starts with empty package caches and downloads everything",

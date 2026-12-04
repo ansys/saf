@@ -3,17 +3,16 @@
 The harness builds one solution per backend and size from the shared fixture and
 times three stages for both backends:
 
-* ``dev`` mode:  ``install`` (``saf install``) and ``build`` (``saf build``,
-  online or ``--offline-package``).
-* ``prod`` mode: ``launch`` (unattended run of the generated installer).
+* ``install``: ``saf install`` (on the developer's machine).
+* ``build``: ``saf build``, online or ``--offline-package`` (on the developer's machine).
+* ``launch``: unattended run of the generated installer (on the user's machine).
 
 Without options, the harness runs the default matrix on the current operating
-system: both modes, all sizes, both backends, both network modes, three runs
+system: all stages, all sizes, both backends, both network modes, three runs
 each. Linux cases can be run from Windows through WSL.
 
-Results are written to ``results/<timestamp>/`` using the same tree as the
-manual benchmark (``<mode>/<stage>/<OS>/<size>/[<network>/]<Backend>/runN``)
-and summarized in ``report.md``.
+Results are written to ``results/<timestamp>/``
+(``<stage>/<OS>/<size>/[<network>/]<Backend>/runN``) and summarized in ``report.md``.
 """
 
 from __future__ import annotations
@@ -35,15 +34,20 @@ from typing import Any
 import urllib.error
 import urllib.request
 
-from fixture_builder import BASE_SIZE, LOCK_FILES, Dependencies, available_sizes, make_size_locks
+from fixture_builder import (
+    BASE_SIZE,
+    LOCK_FILES,
+    Dependencies,
+    available_sizes,
+    ensure_index_access,
+    make_size_locks,
+)
 from report import collect_records, write_reports
 
 SCRIPT_DIRECTORY = Path(__file__).resolve().parent
 WORKER_SCRIPT = SCRIPT_DIRECTORY / "lifecycle_stage.py"
 DEFAULT_CONFIG_NAME = "config.local.json"
 
-MODES = ("dev", "prod")
-MODE_STAGES = {"dev": ("install", "build"), "prod": ("launch",)}
 STAGES = ("install", "build", "launch")
 OPERATING_SYSTEMS = ("Windows", "Linux")
 # Sizes add dependencies to the shared fixture ([sizes] in fixture/dependencies.toml);
@@ -114,7 +118,6 @@ def check_published(package: str, version: str) -> None:
 class PlannedRun:
     """One benchmark run in the matrix."""
 
-    mode: str
     stage: str
     os_name: str
     size: str
@@ -125,7 +128,7 @@ class PlannedRun:
     @property
     def case_parts(self) -> tuple[str, ...]:
         """Return the directory parts identifying the case (without the run number)."""
-        parts = [self.mode, self.stage, self.os_name, self.size]
+        parts = [self.stage, self.os_name, self.size]
         if self.network is not None:
             parts.append(self.network)
         parts.append(BACKEND_LABELS[self.backend])
@@ -242,18 +245,11 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     )
     selection = parser.add_argument_group("matrix selection (each option accepts one or more values)")
     selection.add_argument(
-        "--mode",
-        nargs="+",
-        type=case_insensitive(MODES),
-        metavar="MODE",
-        help="dev (install + build) and/or prod (launch). Default: dev prod.",
-    )
-    selection.add_argument(
         "--stage",
         nargs="+",
         type=case_insensitive(STAGES),
         metavar="STAGE",
-        help="Narrow the stages: install, build, launch. Default: all stages of the selected modes.",
+        help="install, build, and/or launch. Default: all.",
     )
     selection.add_argument(
         "--os",
@@ -342,33 +338,24 @@ def build_plan(arguments: argparse.Namespace) -> list[PlannedRun]:
     """Build the ordered run matrix.
 
     Runs of the same case alternate between backends so that slow drifts of the
-    machine or network affect Poetry and UV equally. ``dev`` runs first so that
-    ``prod`` can reuse the installers built during the ``build`` stage.
+    machine or network affect Poetry and UV equally. Stages run in order, so that
+    ``launch`` can reuse the installers built during the ``build`` stage.
     """
-    modes = [mode for mode in MODES if mode in (arguments.mode or MODES)]
-    requested_stages = set(arguments.stage or STAGES)
-    if arguments.stage and not arguments.mode:
-        modes = [mode for mode in MODES if requested_stages & set(MODE_STAGES[mode])]
+    stages = [stage for stage in STAGES if stage in (arguments.stage or STAGES)]
     os_names = [name for name in OPERATING_SYSTEMS if name in (arguments.os_names or (current_os(),))]
     sizes = [size for size in SIZES if size in (arguments.size or SIZES)]
     networks = [network for network in NETWORKS if network in (arguments.network or NETWORKS)]
     backends = [backend for backend in BACKENDS if backend in (arguments.backend or BACKENDS)]
 
     plan: list[PlannedRun] = []
-    for mode in modes:
-        stages = [stage for stage in MODE_STAGES[mode] if stage in requested_stages]
-        if not stages:
-            raise ValueError(f"No selected stage belongs to mode '{mode}'.")
-        for stage in stages:
-            stage_networks: list[str | None] = [None] if stage == "install" else list(networks)
-            for os_name in os_names:
-                for size in sizes:
-                    for network in stage_networks:
-                        for repetition in range(1, arguments.run_count + 1):
-                            for backend in backends:
-                                plan.append(
-                                    PlannedRun(mode, stage, os_name, size, network, backend, repetition),
-                                )
+    for stage in stages:
+        stage_networks: list[str | None] = [None] if stage == "install" else list(networks)
+        for os_name in os_names:
+            for size in sizes:
+                for network in stage_networks:
+                    for repetition in range(1, arguments.run_count + 1):
+                        for backend in backends:
+                            plan.append(PlannedRun(stage, os_name, size, network, backend, repetition))
     return plan
 
 
@@ -696,7 +683,6 @@ def run_one(
     run_directory.mkdir(parents=True, exist_ok=True)
     record: dict[str, Any] = {
         "label": item.label,
-        "mode": item.mode,
         "stage": item.stage,
         "os": item.os_name,
         "size": item.size,
@@ -789,7 +775,15 @@ def prepare_size_locks(config: HarnessConfig, plan: list[PlannedRun], output_roo
     and only the size's additions are resolved; Poetry and UV must agree. They are
     kept in ``<results>/locks/<size>/`` and reused by ``--rerun-failed``.
     """
-    for size in sorted({item.size for item in plan if item.size != BASE_SIZE}, key=SIZES.index):
+    sizes = sorted({item.size for item in plan if item.size != BASE_SIZE}, key=SIZES.index)
+    # Private indexes ([indexes] in dependencies.toml): ask for missing credentials now, before anything
+    # runs. They only live in this process's environment, which every run inherits (and WSL through WSLENV).
+    indexes = sorted({index for size in sizes for index in Dependencies.load(config.fixture_directory, size).indexes})
+    if indexes:
+        asked = ensure_index_access(indexes)
+        origin = f"asked for {', '.join(asked)}" if asked else "from the environment"
+        print(f"Private indexes: {', '.join(indexes)} ({origin}).", flush=True)
+    for size in sizes:
         destination = output_root / "locks" / size
         print(f"Preparing {size} locks (not timed): {destination}", flush=True)
         config.size_locks[size] = make_size_locks(size, destination, config.fixture_directory)
@@ -797,7 +791,6 @@ def prepare_size_locks(config: HarnessConfig, plan: list[PlannedRun], output_roo
 
 # Options that choose which runs a session contains; --rerun-failed reuses the session's own values.
 SELECTION_OPTIONS = {
-    "mode": "--mode",
     "stage": "--stage",
     "os_names": "--os",
     "size": "--size",
@@ -867,7 +860,7 @@ def main(argv: list[str] | None = None) -> int:
     selection = selection_of(arguments)  # what the user chose, saved so --rerun-failed can reuse it
     if arguments.run_count is None:
         arguments.run_count = DEFAULT_RUN_COUNT
-    if arguments.warm_cache and not arguments.stage and not arguments.mode:
+    if arguments.warm_cache and not arguments.stage:
         # Build and launch always start from a clean machine; only saf install has a warm-cache case.
         arguments.stage = ["install"]
     plan = build_plan(arguments)

@@ -40,7 +40,7 @@ from typing import Any, TextIO
 import urllib.request
 import zipfile
 
-from fixture_builder import available_sizes, write_solution
+from fixture_builder import available_sizes, secret_values, write_solution
 from stage_phases import split_phases
 
 STAGES = ("install", "build", "launch")
@@ -94,6 +94,17 @@ def utc_now() -> str:
 def command_text(command: list[str | Path]) -> str:
     """Return a readable command line for logs."""
     return subprocess.list2cmdline([str(argument) for argument in command])
+
+
+# Private index URLs, their hosts, and passwords: never written to logs or results (set in main).
+SECRETS: list[str] = []
+
+
+def redact(text: str) -> str:
+    """Replace private index URLs, hosts, and passwords in ``text`` by ``***``."""
+    for secret in SECRETS:
+        text = text.replace(secret, "***")
+    return text
 
 
 def make_tree_writable(path: Path) -> None:
@@ -182,6 +193,7 @@ class Recorder:
 
     def note(self, message: str) -> None:
         """Write a line to the log and optionally to the console."""
+        message = redact(message)
         self._stream.write(message + "\n")
         self._stream.flush()
         if self.echo:
@@ -218,7 +230,7 @@ class Recorder:
         try:
             for line in process.stdout:
                 offset = time.perf_counter() - started
-                text = line.rstrip("\r\n")
+                text = redact(line.rstrip("\r\n"))
                 lines.append((offset, text))
                 self._stream.write(f"[{offset:9.3f}s] {text}\n")
             self._stream.flush()
@@ -619,7 +631,7 @@ def run_stage(arguments: argparse.Namespace) -> dict[str, Any]:
 
         result["status"] = "passed"
     except (OSError, StageError, subprocess.SubprocessError, KeyError, ValueError, zipfile.BadZipFile) as error:
-        result["error"] = str(error).splitlines()[0] if str(error) else type(error).__name__
+        result["error"] = redact(str(error).splitlines()[0]) if str(error) else type(error).__name__
         result["network_error"] = bool(NETWORK_ERROR_PATTERN.search(str(error)))
         stage_log.note(f"\nFAILED: {error}")
     finally:
@@ -677,6 +689,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     """Run one stage and print the result marker."""
     arguments = parse_arguments(argv)
+    SECRETS[:] = secret_values(Path(arguments.fixture).expanduser().resolve())
     result = run_stage(arguments)
     print("BENCHMARK_RESULT=" + json.dumps(result), flush=True)
     return 0 if result["status"] == "passed" else 1

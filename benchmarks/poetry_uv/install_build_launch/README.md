@@ -5,28 +5,28 @@ This directory automates a Poetry-versus-UV comparison. It benchmarks three SAF 
 solution lifecycle are not measured.
 
 Each step runs on prepared, minimal but real SAF solutions (one per backend),
-in two sizes: `small` and `medium`. The size concerns the number of
-dependencies. The harness stores logs for every run and writes a Markdown
+in three sizes: `small`, `medium`, and `large`. The size concerns the number
+and kinds of dependencies. The harness stores logs for every run and writes a Markdown
 report with the measured numbers.
-
-The structure follows the sibling `installation_stage` benchmark.
 
 ## What is measured
 
-| Mode | Stage | Timed command | Un-timed preparation |
-|---|---|---|---|
-| `dev` | `install` | `saf install` | Solution built from the fixture |
-| `dev` | `build` | `saf build` (online) or `saf build --offline-package` (offline) | Copy + `saf install` |
-| `prod` | `launch` | `<solution>-installer --no-ui --installation-directory <dir>` | Copy + install + build, or reuse of the installer built in `dev/build` |
+`install` and `build` are what the solution developer runs; `launch` is what the
+user of the installer runs.
+
+| Stage | Timed command | Un-timed preparation |
+|---|---|---|
+| `install` | `saf install` | Solution built from the fixture |
+| `build` | `saf build` (online) or `saf build --offline-package` (offline) | Copy + `saf install` |
+| `launch` | `<solution>-installer --no-ui --installation-directory <dir>` | Copy + install + build, or reuse of the installer built in the `build` stage |
 
 Each case varies:
 
 | Option | Values | Default |
 |---|---|---|
-| `--mode` | `dev`, `prod` | both |
-| `--stage` | `install`, `build`, `launch` (narrows `--mode`) | all stages of the selected modes |
+| `--stage` | `install`, `build`, `launch` | all |
 | `--os` | `Windows`, `Linux` (Linux runs through WSL on Windows) | current OS |
-| `--size` | `small`, `medium` | all |
+| `--size` | `small`, `medium`, `large` (see [Sizes](#sizes)) | all |
 | `--backend` | `poetry`, `uv` | both |
 | `--network` | `online`, `offline` (build and launch only) | both |
 | `--run N` | number of runs per case | 3 |
@@ -40,6 +40,7 @@ solution and only the backend differs:
 fixture/
   solution/            README.md and src/ (shared by both backends)
   dependencies.toml    the only list of dependencies; [sizes] lists what larger sizes add
+  local_package/       source of the local wheel of the large size (built for each run)
   poetry.lock          committed base locks; both pin exactly the same versions
   uv.lock
 ```
@@ -75,20 +76,50 @@ and `style` dependency groups.
 |---|---|
 | `small` | The fixture as is: `ansys-saf-sdk` with the `desktop`, `ui`, and `build` groups (162 packages). |
 | `medium` | `small` + pinned binary wheels in the `ui` group: `duckdb`, `orjson`, `lz4`, `xxhash` (166 packages). |
+| `large` | `medium` + a Git dependency (`sampleproject`), a local wheel (`saf-benchmark-local`), and a full `doc` group (Sphinx and its extensions). A private package can be added locally (see [Private index](#private-index)). |
 
 Only the base locks are committed. When a session selects a larger size, the
 harness first makes that size's locks, once and not timed, in
 `results/<session>/locks/<size>/`. They start from the committed base locks, so
 every base version is kept and only the added packages are resolved; the
-session stops if Poetry and UV disagree or a base version would change.
-`--rerun-failed` reuses the same locks.
+session stops if Poetry and UV disagree or a base version would change. A size
+can list exceptions in `may-change`: `large` changes `docutils` (0.23 to
+0.21.2), because the Sphinx versions that support Python 3.11 need
+`docutils < 0.22`. `--rerun-failed` reuses the same locks.
 
-To add a size, add a `[sizes.<name>]` table to `dependencies.toml` (only public
-packages) and check it:
+Packages that do not come from PyPI are listed in `[sources]` of
+`dependencies.toml`: a private index, a Git repository, or a local
+package, whose wheel `fixture_builder.py` builds into the solution's
+`build_assets/` for each run (always the same bytes, so the hash in the locks
+stays valid).
 
-```powershell
-python fixture_builder.py --lock-size medium $env:TEMP\medium-locks
-```
+#### Private index
+
+For security reasons, the repository contains no private index or package. The
+published results were measured with a `large` solution that also included a
+package from a private index. To add one, keep the change local (never commit
+internal index names, URLs, or package names) and edit `fixture/dependencies.toml`:
+
+1. Uncomment `[indexes]` and give the index a name and its URL:
+   `my-index = { url = "<url>" }`.
+2. Add the package to `[sources]`: `my-package = { index = "my-index" }`.
+3. Add it to a group of `[sizes.large]`, with a version: `"my-package==1.2.3"` in `main`.
+
+The credentials are never written in a file. SAF reads them from
+`POETRY_HTTP_BASIC_<NAME>_USERNAME` and `POETRY_HTTP_BASIC_<NAME>_PASSWORD`
+(`<NAME>`: the index name in upper case, `-` replaced by `_`); when they are not
+set, `run_benchmarks.py` asks for them at the start, before any run (the
+password is not shown). They only live in that process and the runs it starts
+(WSL included), and UV gets them as `UV_INDEX_<NAME>_*`. The URL, its host name,
+and the password are replaced by `***` in the logs and results.
+
+If the private package needs other versions of packages that `small` already
+uses, the session stops at the lock step and lists them: add them to
+`may-change` in `[sizes.large]`.
+
+To add a size, add a `[sizes.<name>]` table to `dependencies.toml`. A short
+session such as `python run_benchmarks.py --size <name> --stage install --run 1`
+checks it: it stops before any timed run if the size cannot be locked.
 
 ### Updating the base locks
 
@@ -182,7 +213,7 @@ python benchmarks\poetry_uv\install_build_launch\run_benchmarks.py
 ```
 
 Without options the default matrix runs on the current OS: 3 runs each of
-`dev/install`, `dev/build` (online and offline), and `prod/launch` (online and
+`install`, `build` (online and offline), and `launch` (online and
 offline), for all sizes and both backends: 30 runs per size. A cold build can
 take several minutes, so check the selection with `--dry-run` first.
 
@@ -190,11 +221,14 @@ take several minutes, so check the selection with `--dry-run` first.
 # Preview the default matrix
 python run_benchmarks.py --dry-run
 
-# dev install only, 5 runs
-python run_benchmarks.py --mode dev --stage install --size small --run 5
+# install only, 5 runs
+python run_benchmarks.py --stage install --size small --run 5
 
-# prod launch for UV offline on Linux (WSL)
-python run_benchmarks.py --mode prod --os Linux --backend uv --network offline
+# large only
+python run_benchmarks.py --size large
+
+# launch for UV offline on Linux (WSL)
+python run_benchmarks.py --stage launch --os Linux --backend uv --network offline
 
 # Both operating systems from Windows
 python run_benchmarks.py --os Windows Linux --size small
@@ -248,16 +282,15 @@ python run_benchmarks.py --warm-cache --run 5
 
 ## Results
 
-Each session writes to `results/<timestamp>/`, using the same tree as the
-manual benchmark:
+Each session writes to `results/<timestamp>/`:
 
 ```text
 results/<timestamp>/
   report.md                              Markdown report
   results.json                           all records and settings
-  dev/install/<OS>/<size>/<Backend>/runN/
-  dev/build/<OS>/<size>/<network>/<Backend>/runN/
-  prod/launch/<OS>/<size>/<network>/<Backend>/runN/
+  install/<OS>/<size>/<Backend>/runN/
+  build/<OS>/<size>/<network>/<Backend>/runN/
+  launch/<OS>/<size>/<network>/<Backend>/runN/
       stage.log        timed command output, each line time-stamped
       preparation.log  un-timed preparation commands
       worker.log       worker console output
@@ -363,7 +396,7 @@ python report.py results\<timestamp>
   start Poetry's helper process.
 - Scratch workspaces are deleted after each run unless `--keep-workspace` is
   used; logs and results are always kept.
-- `prod/launch` creates the solution shortcut as the real installer does. The
+- `launch` creates the solution shortcut as the real installer does. The
   harness removes the shortcut reported by the installer after each run.
 - On Windows, the installer requires WebView2 and Windows long paths enabled.
   Otherwise the `--no-ui` run fails and the reason is in `stage.log`.

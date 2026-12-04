@@ -53,9 +53,9 @@ build = [
 ]
 
 # Larger sizes: requirements added to a dependency group above. "small" is the
-# lists above as they are. A size only adds packages; its locks are made from
-# poetry.lock and uv.lock, so every base version stays the same. Only public
-# packages (no private index or credentials).
+# lists above as they are; `extends` adds to an earlier size instead. A size only
+# adds packages; its locks are made from poetry.lock and uv.lock, so every base
+# version stays the same.
 [sizes.medium]
 # Pinned binary wheels without dependencies of their own: more and bigger
 # downloads, same solution code.
@@ -65,3 +65,58 @@ ui = [
     "lz4==4.4.4",
     "xxhash==3.6.0",
 ]
+
+[sizes.large]
+# medium + the other kinds of dependencies a real solution has: a Git dependency,
+# a local wheel, and a documentation group (installed by `saf install` by
+# default). Private packages can be added locally, see [indexes] below.
+extends = "medium"
+# Sphinx < 9.1 (the newest for Python 3.11) needs docutils < 0.22, while small
+# locks docutils 0.23: large is the only size allowed to change it (to 0.21.2).
+# If a private package needs other versions of packages small already uses, the
+# session stops at the lock step and lists them: add them here.
+may-change = ["docutils"]
+main = [
+    "sampleproject",
+    "saf-benchmark-local",
+]
+doc = [
+    "ansys-sphinx-theme[autoapi]>=1.7.0,<2.0.0",
+    "autodoc-pydantic>=2.2.0,<3.0.0",
+    "nbsphinx>=0.9.8,<0.10.0",
+    "numpydoc>=1.10.0,<2.0.0",
+    "sphinx>=8.1.3,<9.0.0",
+    "sphinx-autodoc-typehints>=2.2.0,<3.0.0",
+    "sphinx-code-tabs>=0.5.5,<0.6.0",
+    "sphinx-copybutton>=0.5.2,<0.6.0",
+    "sphinx-design>=0.6.1,<0.7.0",
+    "sphinx-gallery>=0.20,<0.21",
+    "sphinx-jinja>=2.0.0,<3.0.0",
+    "sphinx-markdown-builder>=0.6.9,<0.7.0",
+    "sphinx-tabs>=1.2.1,<3.5.0",
+    "sphinx-toolbox>=4.1.0,<5.0.0",
+    "sphinxcontrib-mermaid>=1.2.3,<2.0.0",
+    "sphinxcontrib-video>=0.4.1,<0.5.0",
+    "sphinxemoji>=0.3.1,<0.4.0",
+    "toml>=0.10.2,<0.11.0",
+    "vale>=3.13.0.0,<4.0.0",
+]
+
+# Private index (optional). Keep it local: do not commit internal index names,
+# URLs, or package names. Credentials are never written here: SAF reads them from
+# POETRY_HTTP_BASIC_<NAME>_USERNAME / _PASSWORD (<NAME> is the index name in upper
+# case, "-" replaced by "_"), and the benchmark asks for them at the start of a
+# session when they are not set. To add one, uncomment and fill in:
+#
+# [indexes]
+# my-index = { url = "<url>" }
+#
+# then add the package to [sources] below, e.g. my-package = { index = "my-index" },
+# and to a group of [sizes.large], e.g. "my-package==1.2.3" in main.
+
+# Requirements that do not come from PyPI: a private index from [indexes], a Git
+# repository, or a local package, built into the solution's build_assets/ for
+# each run.
+[sources]
+sampleproject = { git = "https://github.com/pypa/sampleproject.git", rev = "621e4974ca25ce531773def586ba3ed8e736b3fc" }
+saf-benchmark-local = { local = "local_package" }

@@ -254,6 +254,82 @@ def test_run_orchestrator_with_no_ui(orchestrate_solution: OrchestrateSolution):
     assert not process.find_msg_in_log_file("Splash screen stopped.")
 
 
+def test_run_orchestrator_with_no_ui_and_no_project(orchestrate_solution: OrchestrateSolution):
+    """
+    Test running a solution with --no-ui and --no-project and verify that the backend is up without any project.
+    """
+    args = [
+        "-m",
+        "ansys.saf.desktop.orchestrator",
+        "--solution-main-module-name",
+        MINIMAL_SOLUTION_WITH_DASH_UI + ".main",
+        "--no-ui",
+        "--no-project",
+    ]
+
+    process = orchestrate_solution(args=args)
+
+    assert process.api_running()
+    assert not process.ui_running()
+    assert not process.project_running()
+    assert process.find_msg_in_output("Project: no project created or selected")
+    assert not process.get_project_name()
+    assert not process.portal_running()
+    assert not process.projects_dashboard_started()
+
+    # The backend is up but no project was created.
+    projects_url = process.get_api_docs_url().removesuffix("docs") + "projects"
+    with httpx2.Client(trust_env=False) as client:
+        response = client.get(projects_url)
+    assert response.status_code == 200
+    assert response.json()["total_projects"] == 0
+
+
+def test_run_orchestrator_with_portal_and_no_project(orchestrate_solution: OrchestrateSolution):
+    """
+    Test that --no-project is accepted with --portal and behaves like --portal alone.
+    """
+    args = [
+        "-m",
+        "ansys.saf.desktop.orchestrator",
+        "--solution-main-module-name",
+        MINIMAL_SOLUTION_WITH_DASH_UI + ".main",
+        "--portal",
+        "--no-project",
+    ]
+    process = orchestrate_solution(args=args)
+
+    assert process.api_running()
+    assert process.ui_running(no_project=True)
+    assert process.find_msg_in_output("Project: no project created or selected")
+    assert process.projects_dashboard_running()
+
+
+@pytest.mark.parametrize(
+    ("extra_args", "expected_error"),
+    [
+        (["--no-ui", "--project-display-name", "my-project"], "A project display name cannot be specified when no"),
+        ([], "No project cannot be requested when the solution UI is enabled"),
+        (["--browser"], "No project cannot be requested when the solution UI is enabled"),
+    ],
+    ids=["with-project-display-name", "with-ui", "with-browser"],
+)
+def test_run_orchestrator_with_no_project_invalid_combinations(extra_args: list[str], expected_error: str):
+    python_exec = find_exec_in_venv(Path.cwd().parent.parent, "python")
+    args = [
+        python_exec,
+        "-m",
+        "ansys.saf.desktop.orchestrator",
+        "--solution-main-module-name",
+        MINIMAL_SOLUTION_WITH_DASH_UI + ".main",
+        "--no-project",
+        *extra_args,
+    ]
+    process = subprocess.run(args, text=True, capture_output=True)
+    assert process.returncode == 1
+    assert expected_error in process.stderr
+
+
 def test_run_orchestrator_with_browser(orchestrate_solution: OrchestrateSolution):
     """
     Test running a solution with --browser option and verify webview.

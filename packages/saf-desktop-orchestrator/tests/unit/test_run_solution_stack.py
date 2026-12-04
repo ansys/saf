@@ -717,6 +717,68 @@ def test_run_solution_stack_with_portal_and_input_project_display_name(portal: b
         run_solution_stack(SOLUTION_MAIN_MODULE, portal=portal, input_project_display_name=input_project_display_name)
 
 
+@pytest.mark.parametrize("ui_module", ["", "test"], ids=["solution-without-ui", "solution-with-ui"], indirect=True)
+@pytest.mark.parametrize("no_ui", [True], indirect=True)
+def test_run_solution_stack_no_ui_no_project(
+    no_ui: bool,
+    mock_orchestrator: tuple[MagicMock, MagicMock, MagicMock],
+    capsys: pytest.CaptureFixture[str],
+):
+    mock_webview_create, mock_webview_start, mock_webbrowser_open = mock_orchestrator
+    run_solution_stack(SOLUTION_MAIN_MODULE, no_ui=no_ui, no_project=True)
+
+    printed_msgs = capsys.readouterr().err
+    assert "Project: no project created or selected" in printed_msgs
+    assert "Solution UI: not launched" in printed_msgs
+    mock_webview_create.assert_not_called()
+    mock_webview_start.assert_not_called()
+    mock_webbrowser_open.assert_not_called()
+
+
+@pytest.mark.parametrize("ui_module", [""], indirect=True)
+def test_run_solution_stack_no_project_for_solution_without_ui_module(
+    mock_orchestrator: tuple[MagicMock, MagicMock, MagicMock],
+    capsys: pytest.CaptureFixture[str],
+):
+    run_solution_stack(SOLUTION_MAIN_MODULE, no_project=True)
+    assert "Project: no project created or selected" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("portal", [True], indirect=True)
+def test_run_solution_stack_with_portal_and_no_project(
+    portal: bool,
+    mock_orchestrator: tuple[MagicMock, MagicMock, MagicMock],
+    verify_user_msgs: Callable[[], str],
+    verify_user_ui: Callable[[MagicMock, MagicMock, MagicMock, str], None],
+):
+    # --no-project is redundant with --portal, which already creates no project.
+    mock_webview_create, mock_webview_start, mock_webbrowser_open = mock_orchestrator
+    run_solution_stack(SOLUTION_MAIN_MODULE, portal=portal, no_project=True)
+    portal_ui_url = verify_user_msgs()
+    verify_user_ui(mock_webview_create, mock_webview_start, mock_webbrowser_open, portal_ui_url)
+
+
+@pytest.mark.parametrize("browser", [False, True], ids=["no-browser", "with-browser"], indirect=True)
+@pytest.mark.parametrize("streamlit_ui", [False, True], ids=["dash", "streamlit"], indirect=True)
+@pytest.mark.usefixtures("mock_orchestrator")
+def test_run_solution_stack_with_ui_and_no_project(browser: bool, streamlit_ui: bool):
+    with pytest.raises(ValueError, match="No project cannot be requested when the solution UI is enabled"):
+        run_solution_stack(SOLUTION_MAIN_MODULE, browser=browser, streamlit_ui=streamlit_ui, no_project=True)
+
+
+@pytest.mark.parametrize("no_ui", [False, True], ids=["with-ui", "no-ui"], indirect=True)
+@pytest.mark.parametrize("input_project_display_name", ["custom_project"], indirect=True)
+@pytest.mark.usefixtures("mock_orchestrator")
+def test_run_solution_stack_with_input_project_and_no_project(no_ui: bool, input_project_display_name: str):
+    with pytest.raises(ValueError, match="A project display name cannot be specified when no project is requested."):
+        run_solution_stack(
+            SOLUTION_MAIN_MODULE,
+            no_ui=no_ui,
+            input_project_display_name=input_project_display_name,
+            no_project=True,
+        )
+
+
 @pytest.mark.parametrize("project_exists_in_db", [False, True], ids=["new-project", "existing-project"], indirect=True)
 @pytest.mark.parametrize("input_project_display_name", ["custom_project"], indirect=True)
 def test_run_solution_stack_with_input_project(

@@ -134,7 +134,7 @@ def test_select_uv_lock_packages_from_selected_requirements(tmp_path: Path) -> N
     requirements = tmp_path / "requirements.txt"
     requirements.write_text(
         f"{wheel.as_uri()} \\\n    --hash=sha256:example\nidna==3.10 \\\n    --hash=sha256:example\n"
-        "jeepney==0.9.0 ; platform_system == 'DragonFly' and sys_platform == 'unavailable'\n",
+        "jeepney==0.9.0 ; platform_system == 'DragonFly'\n",
         encoding="utf-8",
     )
 

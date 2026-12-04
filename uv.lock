@@ -897,7 +897,7 @@ requires-dist = [
 
 [[package]]
 name = "ansys-saf-desktop-orchestrator"
-version = "1.15.dev0"
+version = "1.16.dev0"
 source = { editable = "packages/saf-desktop-orchestrator" }
 dependencies = [
     { name = "ansys-saf-glow-engine", extra = ["pim"] },

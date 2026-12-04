@@ -50,7 +50,6 @@ ui = [
     "dash-extensions>=0.1.13",
     "dash-iconify>=0.1,<0.2",
     "dash-mantine-components>=2.6,<3.0",
-    "dash-uploader>=0.6,<0.7",
     "pandas>=2.2.2,<3.0.0",
 ]
 tests = [

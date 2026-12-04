@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from enum import Enum
 from pathlib import Path
 import platform
 import socket
@@ -28,14 +29,14 @@ from ansys.saf.testing._common.grpc_certificates import (
     save_certificate,
     save_private_key,
 )
-from ansys.saf.testing._solution.const import TestDeployment
+from ansys.saf.testing._solution.deployment import is_containerized_deployment
 
 
 def get_random_free_port() -> int:
     """Return a free socket port. Handled by the OS."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         try:
-            sock.bind(("", 0))
+            sock.bind(("127.0.0.1", 0))
             return sock.getsockname()[1]
         except OSError as err:
             raise OSError("no free ports") from err
@@ -58,8 +59,8 @@ def get_docker_gateway_ip() -> str:
 
 
 @pytest.fixture(scope="session")
-def docker_gateway_ip(deployment_type: TestDeployment) -> str:
-    if deployment_type == TestDeployment.DockerCompose and platform.system() == "Linux":
+def docker_gateway_ip(deployment_type: Enum) -> str:
+    if is_containerized_deployment(deployment_type) and platform.system() == "Linux":
         return get_docker_gateway_ip()
     else:
         return "127.0.0.1"

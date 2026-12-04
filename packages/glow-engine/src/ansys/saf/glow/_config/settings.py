@@ -21,6 +21,7 @@ import os
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 import platform
 from typing import TYPE_CHECKING, Annotated, Literal
+import warnings
 
 from pydantic import (
     Discriminator,
@@ -569,6 +570,18 @@ class Settings(BaseSettings):
             if project_path and not project_path.is_absolute():
                 raise ValueError(f"Project files directory should be an absolute path: {project_path}.")
         return self
+
+    @field_validator("glow_deployment", mode="before")
+    @classmethod
+    def normalize_legacy_deployment(cls, value: object) -> object:
+        if value == "DockerCompose":
+            warnings.warn(
+                "GLOW_DEPLOYMENT=DockerCompose is deprecated. Use MultiContainer instead.",
+                DeprecationWarning,
+                stacklevel=1,
+            )
+            return "MultiContainer"
+        return value
 
     @field_validator(
         "glow_project_files_directory",

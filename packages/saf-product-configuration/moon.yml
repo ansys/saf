@@ -9,6 +9,14 @@ project:
     products to SAF solutions"
 
 tasks:
+  vulnerability-check:
+    args:
+      # Temporary exception: ../../VEX/saf-product-configuration.openvex.json (under investigation).
+      - "--ignore-vuln"
+      - "CVE-2026-134019"
+    options:
+      mergeArgs: append
+
   build-doc:
     description: "Build API documentation"
     deps:

@@ -21,11 +21,9 @@
 
 import logging
 import os
-import tempfile
 
 import dash
 from dash_extensions.enrich import DashProxy, MultiplexerTransform, TriggerTransform
-import dash_uploader as du
 from visordash import init_endpoints
 
 dash._dash_renderer._set_react_version("18.2.0")
@@ -43,10 +41,6 @@ app = DashProxy(
 
 VISOR_BASE_PATH = os.getenv("GLOW_UI_PATH_PREFIX", "/").rstrip("/")
 init_endpoints(app, base_path=VISOR_BASE_PATH)
-
-# If folder doesn't exist, it will be created later
-UPLOAD_DIRECTORY = os.path.join(tempfile.gettempdir(), "GLOW")
-du.configure_upload(app, UPLOAD_DIRECTORY)
 
 
 def _register_adr_asset_routes_if_configured(dash_app) -> None:
@@ -72,9 +66,8 @@ def _register_adr_asset_routes_if_configured(dash_app) -> None:
         )
 
 
-# !IMPORTANT Keeping the import line here to adapt with dash_uploader config, moving the import above will fail the
-# dash uploader configuration
-from saf.solutions.examples.ui.pages.page import layout
+# Page modules register themselves with Dash, so import them after creating the app.
+from saf.solutions.examples.ui.pages.page import layout  # noqa: E402
 
 _register_adr_asset_routes_if_configured(app)
 

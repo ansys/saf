@@ -47,7 +47,11 @@ def project_list_diff(
 
 @pytest.mark.parametrize(
     "deployment_type",
-    ["Desktop", pytest.param("DockerCompose", marks=pytest.mark.use_containerized)],
+    [
+        "Desktop",
+        pytest.param("MultiContainer", marks=pytest.mark.use_multicontainer),
+        pytest.param("SingleContainer", marks=pytest.mark.use_singlecontainer),
+    ],
     indirect=True,
 )
 class TestRenameProjects:

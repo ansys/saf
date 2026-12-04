@@ -1,0 +1,487 @@
+name: Update lock files
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && format('Manual run triggered by
+  {0}', github.actor) || 'Scheduled run' }} ${{ (github.event_name == 'workflow_dispatch'
+  &&  inputs.dry-run) && format('Dry run: {0}', inputs.dry-run) || '' }}
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Dry run: update the lock files and report the diff, but do not
+          push a branch or create a PR"
+        type: boolean
+        default: true
+      update-solution-template-lock-files:
+        description: "Update the solution template lock files"
+        type: boolean
+        default: true
+      update-lock-files:
+        description: "Update the lock files other than the solution template"
+        type: boolean
+        default: true
+      created-within-hours:
+        description: "Only include alerts created in this many whole hours; 0 includes
+          all open alerts"
+        type: number
+        default: 0
+
+concurrency:
+  group: update-lock-files
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  LOCK_FILES_DIR: packages/saf-cli/src/ansys/saf/cli/_solutions/templates/solution/{{cookiecutter.__solution_name}}/lock_files
+  UV_PYTHON: "3.12"
+  ALERT_CREATED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '36' || inputs.created-within-hours
+    }}
+
+jobs:
+  update-solution-template-lock-files:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch'
+      && inputs.update-solution-template-lock-files)
+    name: Update solution template lock files from Dependabot alerts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false # the token is only provided to the push step, not left in .git/config
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Resume an existing pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL != '' && secrets.PYANSYS_CI_BOT_EMAIL
+            || 'actions@github.com' }}
+          USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
+            || 'actions' }}
+        run: |
+          # Branch names must start with a number, so a new branch is prefixed with the run id; an open PR's
+          # existing branch is found by its suffix and reused.
+          suffix="update-solution-template-lock-files"
+          match=$(gh pr list --base main --state open --limit 200 --json number,headRefName,isCrossRepository \
+            | jq -r --arg suffix "${suffix}" \
+              'map(select(.isCrossRepository == false and (.headRefName | test("^[0-9]+/" + $suffix + "$")))) | first // empty | "\(.number) \(.headRefName)"')
+          if [[ -n "${match}" ]]; then
+            existing_pr="${match%% *}"
+            branch="${match#* }"
+          else
+            existing_pr=""
+            branch="${GITHUB_RUN_ID}/${suffix}"
+          fi
+          echo "UPDATE_BRANCH=${branch}" >> "$GITHUB_ENV"
+          echo "EXISTING_PR=${existing_pr}" >> "$GITHUB_ENV"
+          if [[ -n "${existing_pr}" ]]; then
+            echo "ALERT_WINDOW_OVERRIDE=0" >> "$GITHUB_ENV"
+            git config user.email "${EMAIL}"
+            git config user.name "${USERNAME}"
+            git switch --create "${branch}" --track "origin/${branch}"
+            if ! git merge --no-edit origin/main; then
+              # Lock files conflict easily; restart from main and rebuild the whole update set from all open alerts.
+              echo "::warning::Could not merge main into ${branch}; resetting it to main and processing all open alerts"
+              git merge --abort
+              git reset --hard origin/main
+              echo "ALERT_WINDOW_OVERRIDE=0" >> "$GITHUB_ENV"
+            fi
+          fi
+
+      - name: Retrieve Dependabot alerts (dash)
+        id: alerts-dash
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+        run: |
+          mkdir -p dist
+          args=(--manifest "${LOCK_FILES_DIR}/dash/uv.lock" --output dist/dependabot_alerts_dash.md
+                --output-json dist/dependabot_alerts_dash.json)
+          window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
+          if [[ -n "${window}" && "${window}" != "0" ]]; then
+            args+=(--created-within-hours "${window}")
+          fi
+          uv run scripts/retrieve_dependabot_alerts.py "${args[@]}"
+
+      - name: Retrieve Dependabot alerts (no_ui)
+        id: alerts-no-ui
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+        run: |
+          args=(--manifest "${LOCK_FILES_DIR}/no_ui/uv.lock" --output dist/dependabot_alerts_no_ui.md
+                --output-json dist/dependabot_alerts_no_ui.json)
+          window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
+          if [[ -n "${window}" && "${window}" != "0" ]]; then
+            args+=(--created-within-hours "${window}")
+          fi
+          uv run scripts/retrieve_dependabot_alerts.py "${args[@]}"
+
+      - name: Retrieve Dependabot alerts (awc)
+        id: alerts-awc
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+        run: |
+          args=(--manifest "${LOCK_FILES_DIR}/awc/uv.lock" --output dist/dependabot_alerts_awc.md
+                --output-json dist/dependabot_alerts_awc.json)
+          window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
+          if [[ -n "${window}" && "${window}" != "0" ]]; then
+            args+=(--created-within-hours "${window}")
+          fi
+          uv run scripts/retrieve_dependabot_alerts.py "${args[@]}"
+
+      - name: Merge packages to update
+        id: packages
+        shell: bash
+        env:
+          DASH_PACKAGES: ${{ steps.alerts-dash.outputs.packages }}
+          NO_UI_PACKAGES: ${{ steps.alerts-no-ui.outputs.packages }}
+          AWC_PACKAGES: ${{ steps.alerts-awc.outputs.packages }}
+          DASH_PATCHES: ${{ steps.alerts-dash.outputs.patches }}
+          NO_UI_PATCHES: ${{ steps.alerts-no-ui.outputs.patches }}
+          AWC_PATCHES: ${{ steps.alerts-awc.outputs.patches }}
+        run: |
+          names=$(echo "${DASH_PACKAGES} ${NO_UI_PACKAGES} ${AWC_PACKAGES}" | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ' | xargs)
+          echo "names=${names}" >> "$GITHUB_OUTPUT"
+          echo "Packages with a suggested patch: ${names:-none}"
+          echo "${DASH_PATCHES} ${NO_UI_PATCHES} ${AWC_PATCHES}" | tr ' ' '\n' | sed '/^$/d' | sort -u > dist/packages_to_update.txt
+
+      - name: Update lock files
+        id: update
+        if: steps.packages.outputs.names != ''
+        shell: bash
+        env:
+          PACKAGES: ${{ steps.packages.outputs.names }}
+        run: |
+          : > dist/update_results.md
+          for package in ${PACKAGES}; do
+            echo "::group::Updating ${package}"
+            if uv run packages/saf-cli/scripts/upgrade_solution_template_uv_lock.py --packages "${package}"; then
+              echo "- \`${package}\`: processed" >> dist/update_results.md
+            else
+              echo "::warning::Could not update ${package} (blocked or failed, see logs)"
+              echo "- \`${package}\`: blocked or failed" >> dist/update_results.md
+            fi
+            echo "::endgroup::"
+          done
+
+      - name: Select complete manifest fixes
+        id: changes
+        shell: bash
+        run: |
+          uv run --script scripts/select_completed_lock_updates.py --ecosystem python --template \
+            --alerts dist/dependabot_alerts_dash.json dist/dependabot_alerts_no_ui.json dist/dependabot_alerts_awc.json \
+            --repository "${GITHUB_REPOSITORY}" --paths dist/completed-template-paths.txt \
+            --staging-paths dist/staging-template-paths.txt --report dist/completed-template-updates.md
+          if [[ -s dist/completed-template-paths.txt ]]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            git --literal-pathspecs add --pathspec-from-file=dist/staging-template-paths.txt
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --cached --quiet; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No lock file was updated, no pull request is needed."
+          fi
+
+      - name: Show lock file diff (dry run)
+        if: steps.changes.outputs.changed == 'true' && inputs.dry-run
+        shell: bash
+        run: |
+          git diff --cached --stat | tee dist/lock_files_diff.txt
+          {
+            echo "## Dry run: lock file changes (no branch pushed, no PR created)"
+            echo
+            echo '```'
+            cat dist/lock_files_diff.txt
+            echo '```'
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update pull request
+        if: steps.changes.outputs.complete == 'true' && (steps.changes.outputs.changed
+          == 'true' || env.EXISTING_PR != '') && !inputs.dry-run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL != '' && secrets.PYANSYS_CI_BOT_EMAIL
+            || 'actions@github.com' }}
+          USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
+            || 'actions' }}
+          CHANGED: ${{ steps.changes.outputs.changed }}
+        run: |
+          git config user.email "${EMAIL}"
+          git config user.name "${USERNAME}"
+          if [[ "$(git branch --show-current)" != "${UPDATE_BRANCH}" ]]; then
+            git switch --create "${UPDATE_BRANCH}"
+          fi
+          if [[ "${CHANGED}" == "true" ]]; then
+            git commit -m "chore(deps): update solution template lock files for Dependabot alerts"
+          fi
+          auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" push --force-with-lease origin "HEAD:${UPDATE_BRANCH}"
+
+          existing_pr="${EXISTING_PR}"
+
+          {
+            echo '<!--- PR title must start by one of the following keyword: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert_ --->'
+            echo
+            echo "## Description"
+            echo '<!--- Please replace this line with an explanation of the changes that were made in this pull request and provide a high-level overview of the approach taken. --->'
+            echo
+            echo "Automated update of the solution template \`uv.lock\` files to resolve open Dependabot alerts."
+            echo
+            cat dist/completed-template-updates.md
+            echo
+            echo "Generated by the [${GITHUB_WORKFLOW}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) workflow."
+          } > dist/pr_body.md
+
+          if [[ -n "${existing_pr}" ]]; then
+            gh pr edit "${existing_pr}" --body-file dist/pr_body.md
+            echo "Updated existing pull request #${existing_pr}"
+          else
+            gh pr create \
+              --base main \
+              --head "${UPDATE_BRANCH}" \
+              --title "chore(deps): update solution template lock files" \
+              --body-file dist/pr_body.md
+          fi
+
+      - name: Publish job summary
+        if: always()
+        shell: bash
+        run: |
+          for report in dist/dependabot_alerts_dash.md dist/dependabot_alerts_no_ui.md dist/dependabot_alerts_awc.md \
+                        dist/solution-template-dependabot-report.md dist/update_results.md; do
+            if [[ -f "${report}" ]]; then
+              {
+                echo "## $(basename "${report}")"
+                echo
+                cat "${report}"
+                echo
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: template-lock-files-reports
+          path: |
+            dist/dependabot_alerts_*.md
+            dist/solution-template-dependabot-report.md
+            dist/update_results.md
+          if-no-files-found: ignore
+
+  update-lock-files:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch'
+      && inputs.update-lock-files)
+    name: Update ${{ matrix.ecosystem }} lock files from Dependabot alerts
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ecosystem: [python, npm]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false # the token is only provided to the push step, not left in .git/config
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Set up Node.js
+        if: matrix.ecosystem == 'npm'
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "22"
+
+      - name: Resume an existing pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL != '' && secrets.PYANSYS_CI_BOT_EMAIL
+            || 'actions@github.com' }}
+          USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
+            || 'actions' }}
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          # Branch names must start with a number, so a new branch is prefixed with the run id; an open PR's
+          # existing branch is found by its suffix and reused.
+          suffix="update-${ECOSYSTEM}-lock-files"
+          match=$(gh pr list --base main --state open --limit 200 --json number,headRefName,isCrossRepository \
+            | jq -r --arg suffix "${suffix}" \
+              'map(select(.isCrossRepository == false and (.headRefName | test("^[0-9]+/" + $suffix + "$")))) | first // empty | "\(.number) \(.headRefName)"')
+          if [[ -n "${match}" ]]; then
+            existing_pr="${match%% *}"
+            branch="${match#* }"
+          else
+            existing_pr=""
+            branch="${GITHUB_RUN_ID}/${suffix}"
+          fi
+          echo "UPDATE_BRANCH=${branch}" >> "$GITHUB_ENV"
+          echo "EXISTING_PR=${existing_pr}" >> "$GITHUB_ENV"
+          if [[ -n "${existing_pr}" ]]; then
+            echo "ALERT_WINDOW_OVERRIDE=0" >> "$GITHUB_ENV"
+            git config user.email "${EMAIL}"
+            git config user.name "${USERNAME}"
+            git switch --create "${branch}" --track "origin/${branch}"
+            if ! git merge --no-edit origin/main; then
+              # Lock files conflict easily; restart from main and rebuild the whole update set from all open alerts.
+              echo "::warning::Could not merge main into ${branch}; resetting it to main and processing all open alerts"
+              git merge --abort
+              git reset --hard origin/main
+              echo "ALERT_WINDOW_OVERRIDE=0" >> "$GITHUB_ENV"
+            fi
+          fi
+
+      - name: Retrieve alerts and update affected lock files
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          args=(--dependabot)
+          if [[ "${ECOSYSTEM}" == "npm" ]]; then
+            args+=(--npm)
+          fi
+          window="${ALERT_WINDOW_OVERRIDE:-${ALERT_CREATED_WITHIN_HOURS}}"
+          if [[ -n "${window}" && "${window}" != "0" ]]; then
+            args+=(--created-within-hours "${window}")
+          fi
+          uv run --script scripts/update_lock_files.py "${args[@]}"
+
+      - name: Stage affected lock file changes
+        id: changes
+        shell: bash
+        env:
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          uv run --script scripts/select_completed_lock_updates.py --ecosystem "${ECOSYSTEM}" \
+            --alerts "dist/dependabot-alerts-${ECOSYSTEM}.json" --repository "${GITHUB_REPOSITORY}" \
+            --paths "dist/completed-${ECOSYSTEM}-paths.txt" \
+            --staging-paths "dist/staging-${ECOSYSTEM}-paths.txt" \
+            --report "dist/completed-${ECOSYSTEM}-updates.md"
+          if [[ -s "dist/completed-${ECOSYSTEM}-paths.txt" ]]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            git --literal-pathspecs add --pathspec-from-file="dist/staging-${ECOSYSTEM}-paths.txt"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --cached --quiet; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No affected lock file was updated."
+          fi
+
+      - name: Show lock file diff (dry run)
+        if: steps.changes.outputs.changed == 'true' && inputs.dry-run
+        shell: bash
+        run: |
+          git diff --cached --stat
+          {
+            echo "## Dry run: lock file changes"
+            echo
+            echo '```'
+            git diff --cached --stat
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update pull request
+        if: steps.changes.outputs.complete == 'true' && (steps.changes.outputs.changed
+          == 'true' || env.EXISTING_PR != '') && !inputs.dry-run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL != '' && secrets.PYANSYS_CI_BOT_EMAIL
+            || 'actions@github.com' }}
+          USERNAME: ${{ secrets.PYANSYS_CI_BOT_USERNAME != '' && secrets.PYANSYS_CI_BOT_USERNAME
+            || 'actions' }}
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+          CHANGED: ${{ steps.changes.outputs.changed }}
+        run: |
+          branch="${UPDATE_BRANCH}"
+          existing_pr="${EXISTING_PR}"
+          git config user.email "${EMAIL}"
+          git config user.name "${USERNAME}"
+          if [[ "$(git branch --show-current)" != "${branch}" ]]; then
+            git switch --create "${branch}"
+          fi
+          if [[ "${CHANGED}" == "true" ]]; then
+            git commit -m "chore(deps): update ${ECOSYSTEM} lock files for Dependabot alerts"
+          fi
+          auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git -c "http.${GITHUB_SERVER_URL}/.extraheader=AUTHORIZATION: basic ${auth}" push --force-with-lease origin "HEAD:${branch}"
+
+          {
+            echo '<!--- PR title must start by one of the following keyword: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert_ --->'
+            echo
+            echo "## Description"
+            echo '<!--- Please replace this line with an explanation of the changes that were made in this pull request and provide a high-level overview of the approach taken. --->'
+            echo
+            echo "Automated updates of non-template ${ECOSYSTEM} lock files with open Dependabot alerts."
+            echo
+            cat "dist/completed-${ECOSYSTEM}-updates.md"
+            echo
+            echo "Generated by the [${GITHUB_WORKFLOW}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) workflow."
+          } > dist/pr_body.md
+
+          if [[ -n "${existing_pr}" ]]; then
+            gh pr edit "${existing_pr}" --body-file dist/pr_body.md
+            echo "Updated existing pull request #${existing_pr}"
+          else
+            gh pr create \
+              --base main \
+              --head "${branch}" \
+              --title "chore(deps): update ${ECOSYSTEM} lock files" \
+              --body-file dist/pr_body.md
+          fi
+
+      - name: Publish job summary
+        if: always()
+        shell: bash
+        env:
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+        run: |
+          for report in "dist/dependabot-alerts-${ECOSYSTEM}.md" "dist/lock-update-${ECOSYSTEM}.md"; do
+            if [[ -f "${report}" ]]; then
+              {
+                echo "## $(basename "${report}")"
+                echo
+                cat "${report}"
+                echo
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.ecosystem }}-lock-files-reports
+          path: |
+            dist/dependabot-alerts-${{ matrix.ecosystem }}.md
+            dist/lock-update-${{ matrix.ecosystem }}.md
+          if-no-files-found: ignore

@@ -514,6 +514,11 @@ Optional
       - Runs the solution without starting the UI server.
       - Disabled
 
+   *  - ``--no-project``
+      - Does not create or select a project at startup. Requires ``--no-ui`` or ``--portal`` and cannot be
+        used with ``--project-display-name``.
+      - Disabled
+
    *  - ``--browser``
       - Opens the solution UI in the default web browser instead of a dedicated window.
       - Disabled

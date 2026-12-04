@@ -4,7 +4,8 @@
   "author": "ANSYS, Inc.",
   "role": "Product supplier",
   "timestamp": "2026-11-14T09:46:00Z",
-  "version": 1,
+  "version": 2,
+  "last_updated": "2026-12-01T07:58:57Z",
   "statements": [
     {
       "vulnerability": {
@@ -85,6 +86,38 @@
       ],
       "status": "fixed",
       "status_notes": "The recorded lock resolutions are SoupSieve 2.10 for Python below 3.11.5 and 4.1 from Python 3.11.5 onward. Both are at or above the first patched version 2.10."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://github.com/advisories/GHSA-3r7g-mq96-7hhc",
+        "name": "CVE-2026-134019",
+        "aliases": [
+          "GHSA-3r7g-mq96-7hhc"
+        ],
+        "description": "PyTables can execute attacker-controlled code when it automatically unpickles an attribute read from an untrusted HDF5 file."
+      },
+      "products": [
+        {
+          "identifiers": {
+            "purl": "pkg:pypi/ansys-saf-sdk@0.7.0"
+          },
+          "subcomponents": [
+            {
+              "identifiers": {
+                "purl": "pkg:pypi/tables@3.10.2"
+              }
+            },
+            {
+              "identifiers": {
+                "purl": "pkg:pypi/tables@3.11.1"
+              }
+            }
+          ]
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "The SDK manifest's instance-management-aedt, instance-management-all, core-all and all extras request the aedt or all extras of ansys-saf-product-configuration 0.26.0 and ansys-saf-product-manager 0.6.0. Hash-verified wheel metadata for those dependencies confirms conditional runtime requirements on tables. The separate packages/saf-sdk/uv.lock resolves tables 3.10.2 for Python 3.11-3.12 and 3.11.1 for Python 3.13-3.14; these are alternative resolutions, not simultaneous requirements. No vulnerable PyTables HDF5 attribute-reading call path was found in the repository code and selected dependency paths reviewed. Users could nevertheless be exposed if their own solution code uses an installed affected PyTables version, directly or through pandas or another dependency, to read attacker-controlled HDF5 attributes. Kept under investigation because deployed inventories and exhaustive indirect reachability, including the SDK's pinned release dependency code, have not been verified; the static review is insufficient to conclude not_affected. The SDK product itself has only manifest and lock evidence, not a verified release artifact or deployment inventory. Evidence checked 2026-12-01 against the advisory, SDK manifest, separate lock and dependency wheel metadata.",
+      "action_statement": "Verify the SDK release artifact, selected extras and installed dependency versions; trace untrusted HDF5 inputs through the pinned dependencies and consuming solution code. Restrict untrusted HDF5 processing while investigating and assess upstream fixes or compatible mitigations. Obtain authorized security-maintainer review before treating this proposal as approved."
     }
   ]
 }

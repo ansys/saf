@@ -1,0 +1,6 @@
+# Local package of the large size. fixture_builder.py builds its wheel into the
+# solution's build_assets/ for each run (always the same bytes).
+[project]
+name = "saf-benchmark-local"
+version = "1.0.0"
+requires-python = ">=3.11"

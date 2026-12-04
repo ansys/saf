@@ -4,7 +4,7 @@
   "author": "ANSYS, Inc.",
   "role": "Product supplier",
   "timestamp": "2026-11-24T07:36:11.772724Z",
-  "version": 1,
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -17,7 +17,7 @@
       "products": [
         {
           "identifiers": {
-            "purl": "pkg:pypi/ansys-saf-glow-engine@2.6.dev0"
+            "purl": "pkg:pypi/ansys-saf-glow-engine@2.6.0"
           },
           "subcomponents": [
             {
@@ -32,5 +32,6 @@
       "status_notes": "Scope: ansys-saf-glow-engine 2.6.dev0 package runtime. DiskCache is resolved only through the root workspace's tests-glow-engine development group via dash[diskcache], not through the Glow Engine package's runtime or optional dependencies; the current CycloneDX 1.5 package SBOM contains no diskcache component. The only repository code use is packages/glow-engine/tests/mocks/solution_end_to_end/ui/first_page.py, a test mock. That fixture is conditionally vulnerable if an attacker can write to ./cache and the test app reads that cache. This statement covers only the package runtime; it does not cover test/development executions, generated customer applications, or deployments that independently install DiskCache.",
       "justification": "component_not_present"
     }
-  ]
+  ],
+  "last_updated": "2026-12-04T10:09:30.626691Z"
 }

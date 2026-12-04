@@ -934,7 +934,7 @@ requires-dist = [
 
 [[package]]
 name = "ansys-saf-glow-engine"
-version = "2.6.dev0"
+version = "2.6.0"
 source = { editable = "packages/glow-engine" }
 dependencies = [
     { name = "aiofiles" },

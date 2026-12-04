@@ -127,12 +127,14 @@ def test_select_uv_lock_packages_from_selected_requirements(tmp_path: Path) -> N
         "version = 1\n"
         '[[package]]\nname = "example"\nversion = "1.0"\nsource = { path = "example-1.0-py3-none-any.whl" }\n'
         '[[package]]\nname = "idna"\nversion = "3.10"\nsource = { registry = "https://pypi.org/simple" }\n'
-        '[[package]]\nname = "dev-only"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n',
+        '[[package]]\nname = "dev-only"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n'
+        '[[package]]\nname = "jeepney"\nversion = "0.9.0"\nsource = { registry = "https://pypi.org/simple" }\n',
         encoding="utf-8",
     )
     requirements = tmp_path / "requirements.txt"
     requirements.write_text(
-        f"{wheel.as_uri()} \\\n    --hash=sha256:example\nidna==3.10 \\\n    --hash=sha256:example\n",
+        f"{wheel.as_uri()} \\\n    --hash=sha256:example\nidna==3.10 \\\n    --hash=sha256:example\n"
+        "jeepney==0.9.0 ; platform_system == 'DragonFly' and sys_platform == 'unavailable'\n",
         encoding="utf-8",
     )
 

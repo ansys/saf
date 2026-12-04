@@ -117,6 +117,70 @@ def test_uv_offline_lock_uses_staged_transitive_wheels(tmp_path: Path) -> None:
     assert all(package["source"] in ({"virtual": "."}, {"registry": "wheelhouse"}) for package in lock["package"])
 
 
+def test_uv_offline_lock_ignores_unstaged_packages_for_other_platforms(tmp_path: Path) -> None:
+    """Lock offline when a dependency marker cannot be proven disjoint from the target, as wakepy's jeepney."""
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.skip("UV is required for the portable lock integration test.")
+    wheelhouse = tmp_path / "wheelhouse"
+    wheelhouse.mkdir()
+    with ZipFile(wheelhouse / "portable_parent-1.0-py3-none-any.whl", "w") as wheel:
+        wheel.writestr(
+            "portable_parent-1.0.dist-info/METADATA",
+            "Metadata-Version: 2.1\nName: portable-parent\nVersion: 1.0\n"
+            "Requires-Dist: unavailable-bsd>=1 ; platform_system == 'DragonFly' or sys_platform == 'linux'\n",
+        )
+        wheel.writestr(
+            "portable_parent-1.0.dist-info/WHEEL",
+            "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        )
+        wheel.writestr("portable_parent-1.0.dist-info/RECORD", "")
+    solution_root = tmp_path / "solution"
+    solution_root.mkdir()
+    (solution_root / "uv.lock").write_text(
+        'version = 1\n[[package]]\nname = "portable-parent"\nversion = "1.0"\n'
+        '[[package]]\nname = "unavailable-bsd"\nversion = "1.0"\n',
+        encoding="utf-8",
+    )
+    project = {
+        "project": {
+            "name": "portable-test",
+            "version": "1.0",
+            "requires-python": ">=3.11",
+            "dependencies": ["portable-parent==1.0"],
+        },
+        "tool": {
+            "uv": {
+                "package": False,
+                "no-index": True,
+                "find-links": ["wheelhouse"],
+                "environments": [
+                    f"sys_platform == '{sys.platform}' and "
+                    f"python_version == '{sys.version_info.major}.{sys.version_info.minor}'",
+                ],
+            }
+        },
+    }
+    manage_dependencies._exclude_unselected_uv_packages(  # pyright: ignore[reportPrivateUsage]
+        project,
+        solution_root,
+        [{"name": "portable-parent", "version": "1.0"}],
+        sys.platform,
+    )
+    (tmp_path / "pyproject.toml").write_text(tomlkit.dumps(project), encoding="utf-8")
+
+    subprocess.run(
+        [uv, "--cache-dir", str(tmp_path / "empty-cache"), "lock", "--offline", "--python", sys.executable],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lock = load_toml(tmp_path / "uv.lock")
+    assert {package["name"] for package in lock["package"]} == {"portable-test", "portable-parent"}
+
+
 def _create_private_package_wheel(wheel_path: Path) -> None:
     distribution = "saf_uv_e2e_private_package-0.1.0.dist-info"
     files = {

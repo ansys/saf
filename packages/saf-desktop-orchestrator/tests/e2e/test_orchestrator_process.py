@@ -14,7 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from importlib.util import find_spec
 import os
 from pathlib import Path
 import platform
@@ -33,7 +32,6 @@ from ansys.saf.desktop.orchestrator._config.schema import (
     OTEL_EXPORTER_OTLP_ENDPOINT,
     SAF_DESKTOP_LOG_TO_FILES,
 )
-from ansys.saf.desktop.orchestrator._orchestration.launcher import PROJECTS_DASHBOARD_MODULE
 from ansys.saf.desktop.orchestrator._utilities.ip_utilities import get_random_free_port
 from ansys.saf.testing.common import find_exec_in_venv
 from ansys.saf.testing.platform_specific import windows_only

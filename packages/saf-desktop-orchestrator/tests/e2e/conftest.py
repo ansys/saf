@@ -15,15 +15,18 @@
 # limitations under the License.
 
 from collections.abc import Generator
+import contextlib
 from importlib.util import find_spec
 import logging
 import os
 from pathlib import Path
+import sys
 import sysconfig
 from typing import Protocol
 import venv
 from zipfile import ZipFile
 
+import psutil
 import pytest
 from tenacity import TryAgain, retry, stop_after_attempt, wait_fixed
 
@@ -43,6 +46,50 @@ from tests.generate_grpc_certificates import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+# ============================================== [Leaked processes] ============================================== #
+
+LEAK_MARKER_ENV_VAR = "SAF_E2E_SESSION_MARKER"
+
+
+def _find_marked_processes(marker: str) -> list[psutil.Process]:
+    """Find live processes, even orphaned ones, that inherited the marker env var from this pytest process."""
+    found: list[psutil.Process] = []
+    for proc in psutil.process_iter():
+        if proc.pid == os.getpid():
+            continue
+        try:
+            if proc.environ().get(LEAK_MARKER_ENV_VAR) == marker:
+                found.append(proc)
+        except (psutil.Error, OSError):
+            continue  # exited, or not allowed to read its environment: not ours
+    return found
+
+
+@pytest.fixture(scope="session", autouse=True)
+def kill_leftover_processes() -> Generator[None]:
+    """
+    Make sure pytest can exit in CI: kill every process the tests started and left running.
+
+    Leftover processes keep the CI step's output pipe open, so the step hangs after pytest has finished. Everything
+    started by this pytest process (xdist worker) inherits the marker env var, which also finds orphans that are no
+    longer in our process tree.
+    """
+    marker = str(os.getpid())
+    os.environ[LEAK_MARKER_ENV_VAR] = marker
+    yield
+    os.environ.pop(LEAK_MARKER_ENV_VAR, None)
+
+    leftovers = _find_marked_processes(marker)
+    if not leftovers:
+        return
+    print(f"\nKilling {len(leftovers)} leftover process(es) from the e2e tests:", file=sys.__stderr__)
+    for proc in leftovers:
+        with contextlib.suppress(psutil.Error):
+            print(f"  pid={proc.pid} cmdline={' '.join(proc.cmdline())}", file=sys.__stderr__)
+            proc.kill()
+    psutil.wait_procs(leftovers, timeout=10)
 
 
 # ================================================== [Solutions] ================================================== #

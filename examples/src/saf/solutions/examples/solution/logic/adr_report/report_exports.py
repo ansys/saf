@@ -16,7 +16,7 @@
 # limitations under the License.
 
 # ©2026, ANSYS Inc. Unauthorized use, distribution or duplication is prohibited.
-"""Rendering and exports of the ADR reference report (HTML, ZIP archive of the HTML report, PowerPoint, PDF)."""
+"""Rendering and exports of the ADR reference report (HTML, ZIP archive of the HTML report / PowerPoint / PDF)."""
 
 import asyncio
 import io

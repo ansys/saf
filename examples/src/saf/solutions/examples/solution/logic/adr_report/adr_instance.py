@@ -17,8 +17,6 @@
 
 # ©2026, ANSYS Inc. Unauthorized use, distribution or duplication is prohibited.
 """Creation and setup of the serverless ADR instance used by the ADR reference example.
-
-PyDynamicReporting documentation: https://dynamicreporting.docs.pyansys.com/version/stable/index.html
 """
 
 import logging

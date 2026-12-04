@@ -19,7 +19,6 @@
 """Items of the ADR reference report.
 
 Each function creates the example item of one section of the report and saves it in the ADR database.
-The examples use placeholder content: replace it with your own data to build a real report.
 
 Items are created with ``adr.create_item(<ItemType>, name=..., content=..., tags=...)``. The tags are
 used to select the items of a given project when rendering the report.
@@ -232,16 +231,42 @@ def create_pdf_html_item(adr: ADR, tags: str) -> Item:
 def create_pptx_html_item(adr: ADR, tags: str) -> Item:
     """Create compact slide-friendly HTML for ADR's PPTX renderer."""
     content = (
-        "<h6>Problem and model</h6>"
-        "Predict the deflection of a simply supported beam of length l under load P. "
-        "Use Euler-Bernoulli theory: two-dimensional, gravity neglected, small deflection, "
-        "homogeneous elastic material."
+        "<h3>Example</h3>"
+        "This example is copied from the Beam Bending example. It show how you can use the HTML item to"
+        "write headers, emphasize text, create lists and write equations."
+        "<br><br>"
+        "<h4>Engineering problem</h4>"
+        "Consider a simply supported uniform beam of length l subjected to a concentrated load "
+        "P applied at a specific point. We want to predict the beam deflection given the position "
+        "of P along the beam centerline."
+        "<br><br>"
+        "<h4>Model</h4>"
+        "The Euler-Bernoulli beam theory is used to predict the deflection."
+        "<br><br>"
+        "<h6>Assumptions:</h6>"
+        "- H1: two-dimensional problem. <br>"
+        "- H2: the gravity is neglected. <br>"
+        "- H3: the beam deflection is very small compared to the length of the beam. <br>"
+        "- H4: the beam is made of an homogeneous elastic material. <br>"
         "<br>"
-        "<h6>Parameters and equations</h6>"
-        "l is beam length; a and b are distances from the load to the supports; d is beam diameter; "
-        "E is Young's modulus; P is the concentrated force. "
-        "For 0 &lt; x &lt; a: y = P b x / (6 l E I) (l^2 - x^2 - b^2). "
-        "For a &lt; x &lt; l: y = P b / (6 l E I) ((l / b) (x - a)^3 + (l^2 - b^2) x - x^3)."
+        "<h6>Geometry parameters:</h6>"
+        "- l: beam length. <br>"
+        "- a: distance of the load P with respect to the left support. <br>"
+        "- b: distance of the load P with respect to the right support. <br>"
+        "- d: diameter of the beam section. <br>"
+        "<br>"
+        "<h6>Material:</h6>"
+        "- E: Young's modulus of elasticity. <br>"
+        "<br>"
+        "<h6>Loading:</h6>"
+        "- P: concentrated force. <br>"
+        "<br>"
+        "<h4>Solution</h4>"
+        "Deflection at any section for 0 &lt; x &lt; a:<br>"
+        "y = P b x / (6 l E I) (l^2 - x^2 - b^2). "
+        "<br><br>"
+        "Deflection at any section for a &lt; x &lt; l:<br>"
+        "y = (P b / (6 l E I)) ((l / b) (x - a)^3 + (l^2 - b^2) x - x^3). "
     )
     return adr.create_item(HTML, name=PPTX_HTML_ITEM_NAME, content=content, tags=tags)
 

@@ -22,7 +22,7 @@ Templates define the layout of the report and select the items to display with f
 Four report templates are created in the ADR database:
 
 - ``adr-reference-report``: HTML report shown in the page. It contains a table of contents and one section
-  template per item type, including the MathML HTML item.
+  template per item type.
 - ``adr-reference-report-html-archive``: HTML archive version that substitutes a portable download link for
   ADR's File item, which is omitted from HTML print exports.
 - ``adr-reference-report-pdf``: PDF-specific version using static HTML equations because MathML causes

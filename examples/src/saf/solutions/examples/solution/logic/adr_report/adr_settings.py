@@ -20,7 +20,6 @@
 
 ``ADR_INSTALLATION_DIRECTORY`` is read from the solution's ``.env`` file first. If it is unset
 or does not point to an existing directory, the system environment variable is checked next.
-``GLOW_PROJECT_FILES_DIRECTORY`` is read from the system environment:
 
 - ``ADR_INSTALLATION_DIRECTORY``: Ansys Dynamic Reporting installation directory,
   for example ``C:\\Program Files\\ANSYS Inc\\v271\\ADR``.

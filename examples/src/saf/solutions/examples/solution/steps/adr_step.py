@@ -50,9 +50,9 @@ from saf.solutions.examples.solution.logic.adr_report.report_templates import re
 
 logger = logging.getLogger(__name__)
 
-BEAM_MODEL_IMAGE_ASSET = "beam_model.png"
+IMAGE_ASSET = "beam_model.png"
 SCENE_ASSET = "adr_report/geometry_service_slot.scdocx"
-EXAMPLE_FILE_ASSET = "adr_report/adr_example_file.txt"
+FILE_ASSET = "adr_report/adr_example_file.txt"
 
 
 class AdrStep(StepModel):
@@ -122,9 +122,9 @@ class AdrStep(StepModel):
     def _get_report_item_files(self) -> ReportItemFiles:
         """Get local copies of the image, scene, and file assets used by the report items."""
         return ReportItemFiles(
-            image=self._get_asset_path(BEAM_MODEL_IMAGE_ASSET),
+            image=self._get_asset_path(IMAGE_ASSET),
             scene=self._get_asset_path(SCENE_ASSET),
-            file=self._get_asset_path(EXAMPLE_FILE_ASSET),
+            file=self._get_asset_path(FILE_ASSET),
         )
 
     def _get_asset_path(self, asset_relative_path: str) -> Path:

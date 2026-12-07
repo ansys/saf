@@ -6,6 +6,8 @@ bdm-python-api:
   - '.github/workflows/tests_groups_definitions/bdm-python-api.json'
   - '.github/workflows/_test.yml'
   - '.github/workflows/ci_cd_pr.yml'
+uv-lock:
+  - 'uv.lock'
 bdm-python-shared-volume:
   - 'packages/bdm-python-shared-volume/src/**'
   - 'packages/bdm-python-shared-volume/tests/**'

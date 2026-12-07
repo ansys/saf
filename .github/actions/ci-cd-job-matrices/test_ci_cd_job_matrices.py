@@ -19,37 +19,31 @@
 # dependencies = ["pytest>=8"]
 # ///
 
-"""Tests for ``ci_cd_job_matrices.py``."""
+"""Tests for ``ci_cd_job_matrices.py``.
 
+Run with ``uv run .github/actions/ci-cd-job-matrices/test_ci_cd_job_matrices.py``.
+"""
+
+from copy import deepcopy
 import json
-import os
 from pathlib import Path
+import subprocess
 import sys
-import tempfile
 
 import pytest
 
-# Set up environment variables BEFORE importing the module
-# (The module executes code at import time that requires GITHUB_OUTPUT and GITHUB_STEP_SUMMARY)
-with tempfile.TemporaryDirectory() as temp_dir:
-    _temp_output = Path(temp_dir) / "output.txt"
-    _temp_summary = Path(temp_dir) / "summary.md"
-    _temp_output.touch()
-    _temp_summary.touch()
-    os.environ["GITHUB_OUTPUT"] = str(_temp_output)
-    os.environ["GITHUB_STEP_SUMMARY"] = str(_temp_summary)
-
-    from ci_cd_job_matrices import (
-        SAF_PACKAGES,
-        TESTS_DEFINITIONS_DIR,
-        TESTS_DEFINITIONS_PER_TARGET,
-        get_changed_packages,
-        get_pr_changes,
-        get_tests_matrix_entries,
-        write_matrix_to_output,
-        write_output,
-        write_to_github_step_summary,
-    )
+from ci_cd_job_matrices import (
+    SAF_PACKAGES,
+    TESTS_DEFINITIONS_DIR,
+    TESTS_DEFINITIONS_PER_TARGET,
+    get_changed_packages,
+    get_pr_changes,
+    get_tests_matrix_entries,
+    lockfile_affected_packages,
+    write_matrix_to_output,
+    write_output,
+    write_to_github_step_summary,
+)
 
 
 @pytest.fixture
@@ -281,6 +275,137 @@ class TestGetPrChanges:
         assert "pr_changes" in outputs
         pr_changes_list = json.loads(outputs["pr_changes"])
         assert len(pr_changes_list) == 2
+
+
+@pytest.fixture
+def lock_graph() -> dict:
+    """Provide a small workspace graph with runtime and test dependencies."""
+    return {
+        "version": 1,
+        "manifest": {"members": ["workspace", "engine", "cli"]},
+        "package": [
+            {
+                "name": "workspace",
+                "source": {"virtual": "."},
+                "dev-dependencies": {
+                    "tests": [{"name": "pytest"}],
+                    "tests-glow-engine": [{"name": "engine-test"}],
+                },
+            },
+            {
+                "name": "engine",
+                "source": {"editable": "packages/glow-engine"},
+                "dependencies": [{"name": "runtime"}],
+                "optional-dependencies": {"feature": [{"name": "optional"}]},
+            },
+            {"name": "cli", "source": {"editable": "packages/saf-cli"}},
+            {"name": "runtime", "version": "1", "dependencies": [{"name": "transitive"}]},
+            {"name": "transitive", "version": "1"},
+            {"name": "optional", "version": "1"},
+            {"name": "engine-test", "version": "1"},
+            {"name": "pytest", "version": "1"},
+            {"name": "unrelated", "version": "1"},
+        ],
+    }
+
+
+class TestLockfileImpact:
+    @pytest.mark.parametrize(
+        ("dependency", "expected"),
+        [
+            ("runtime", ["glow-engine"]),
+            ("transitive", ["glow-engine"]),
+            ("optional", ["glow-engine"]),
+            ("engine-test", ["glow-engine"]),
+            ("pytest", ["glow-engine", "saf-cli"]),
+            ("unrelated", []),
+        ],
+    )
+    def test_dependency_changes(self, lock_graph: dict, dependency: str, expected: list[str]):
+        updated = deepcopy(lock_graph)
+        next(pkg for pkg in updated["package"] if pkg["name"] == dependency)["version"] = "2"
+        assert lockfile_affected_packages(lock_graph, updated) == expected
+
+    def test_removed_dependency_and_group_change(self, lock_graph: dict):
+        updated = deepcopy(lock_graph)
+        updated["package"][1]["dependencies"] = []
+        updated["package"] = [pkg for pkg in updated["package"] if pkg["name"] not in {"runtime", "transitive"}]
+        assert lockfile_affected_packages(lock_graph, updated) == ["glow-engine"]
+
+        updated = deepcopy(lock_graph)
+        updated["package"][0]["dev-dependencies"]["tests-glow-engine"] = []
+        assert lockfile_affected_packages(lock_graph, updated) == ["glow-engine"]
+
+    def test_workspace_dependency_and_global_settings(self, lock_graph: dict):
+        lock_graph["package"][2]["dependencies"] = [{"name": "engine"}]
+        updated = deepcopy(lock_graph)
+        next(pkg for pkg in updated["package"] if pkg["name"] == "transitive")["version"] = "2"
+        assert lockfile_affected_packages(lock_graph, updated) == ["glow-engine", "saf-cli"]
+        updated["requires-python"] = ">=3.12"
+        assert lockfile_affected_packages(lock_graph, updated) == SAF_PACKAGES
+        assert lockfile_affected_packages(None, updated) == SAF_PACKAGES
+
+    def test_only_selected_transitive_extras_are_followed(self, lock_graph: dict):
+        runtime = next(pkg for pkg in lock_graph["package"] if pkg["name"] == "runtime")
+        runtime["optional-dependencies"] = {"feature": [{"name": "unrelated"}]}
+        updated = deepcopy(lock_graph)
+        next(pkg for pkg in updated["package"] if pkg["name"] == "unrelated")["version"] = "2"
+        assert lockfile_affected_packages(lock_graph, updated) == []
+        lock_graph["package"][1]["dependencies"][0]["extra"] = ["feature"]
+        updated["package"][1]["dependencies"][0]["extra"] = ["feature"]
+        assert lockfile_affected_packages(lock_graph, updated) == ["glow-engine"]
+
+    def test_pr_merge_base_and_matrices(self, tmp_path: Path, github_env: tuple[Path, Path], monkeypatch):
+        def git(*args: str) -> str:
+            return subprocess.check_output(["git", "-C", str(tmp_path), *args], text=True).strip()
+
+        git("init")
+        git("config", "user.email", "test@example.com")
+        git("config", "user.name", "Test")
+        lock = tmp_path / "uv.lock"
+        lock.write_text(
+            'version = 1\n'
+            '[[package]]\nname = "engine"\nsource = { editable = "packages/glow-engine" }\n'
+            'dependencies = [{ name = "runtime" }]\n'
+            '[[package]]\nname = "runtime"\nversion = "1"\n',
+            encoding="utf-8",
+        )
+        git("add", "uv.lock")
+        git("commit", "-m", "base")
+        git("branch", "feature")
+        (tmp_path / "base-only").write_text("base", encoding="utf-8")
+        git("add", "base-only")
+        git("commit", "-m", "base advances")
+        base = git("rev-parse", "HEAD")
+        git("switch", "feature")
+        lock.write_text(lock.read_text(encoding="utf-8").replace('version = "1"', 'version = "2"'), encoding="utf-8")
+        git("add", "uv.lock")
+        git("commit", "-m", "update dependency")
+        head = git("rev-parse", "HEAD")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("BASE_SHA", base)
+        monkeypatch.setenv("HEAD_SHA", head)
+        monkeypatch.setenv("EVENT_NAME", "pull_request")
+        monkeypatch.setenv("PR_CHANGES_JSON", json.dumps(["uv-lock", "saf-cli"]))
+
+        changes = get_pr_changes()
+        packages = get_changed_packages(changes)
+        get_tests_matrix_entries(changes, packages)
+        outputs = parse_outputs(github_env[0])
+        assert changes == ["uv-lock", "saf-cli", "glow-engine"]
+        assert json.loads(outputs["packages_matrix"])["include"] == [
+            {"library-name": "saf-cli"}, {"library-name": "glow-engine"},
+        ]
+        assert {entry["library-name"] for entry in json.loads(outputs["tests_matrix"])["include"]} == {
+            "saf-cli", "glow-engine",
+        }
+
+    def test_pr_changes_adds_lockfile_packages(self, github_env, monkeypatch):
+        monkeypatch.setenv("PR_CHANGES_JSON", json.dumps(["uv-lock", "saf-cli"]))
+        monkeypatch.setattr("ci_cd_job_matrices.get_lockfile_affected_packages", lambda: ["glow-engine", "saf-cli"])
+        changes = get_pr_changes()
+        assert changes == ["uv-lock", "saf-cli", "glow-engine"]
+        assert json.loads(parse_outputs(github_env[0])["pr_changes"]) == changes
 
 
 class TestGetChangedPackages:

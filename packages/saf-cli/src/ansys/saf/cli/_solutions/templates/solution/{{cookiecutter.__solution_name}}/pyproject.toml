@@ -25,7 +25,7 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 dependencies = [
-    "ansys-saf-sdk>=0.4.0,<1.0.0",
+    "ansys-saf-sdk>=0.8.0,<1.0.0",
 ]
 
 {% set namespace_parent = cookiecutter.__solution_namespace.split(".")[0] %}
@@ -35,7 +35,7 @@ saf-cli-version = "{{cookiecutter.__saf_cli_version}}"
 
 [dependency-groups]
 desktop = [
-    "ansys-saf-sdk[desktop]>=0.4.0,<1.0.0",
+    "ansys-saf-sdk[desktop]>=0.8.0,<1.0.0",
 ]
 
 {% if cookiecutter.__ui_framework == "dash" %}
@@ -87,7 +87,7 @@ tests = [
 ]
 
 build = [
-    "ansys-saf-sdk[build]>=0.4.0,<1.0.0",
+    "ansys-saf-sdk[build]>=0.8.0,<1.0.0",
     "build>=0.8.0,<0.9.0",
     "pkginfo>=1.12.1.2,<2.0.0",
     "pyc-wheel>=1.2.7,<2.0.0",
@@ -120,7 +120,6 @@ namespaces = true
 package = true
 prerelease = "if-necessary"
 required-version = ">=0.12"
-override-dependencies = ["ansys-saf-desktop-installer==1.20.0"]
 
 
 [tool.black]

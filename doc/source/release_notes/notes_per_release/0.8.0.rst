@@ -139,7 +139,7 @@
         - `#632 <https://github.com/ansys/saf/pull/632>`_
       * - test(glow): add e2e test for retro-compatibility with DockerCompose deployment in
         - `#619 <https://github.com/ansys/saf/pull/619>`_
-      * - test: improve sucess rate of flaky test in
+      * - test: improve success rate of flaky test in
         - `#601 <https://github.com/ansys/saf/pull/601>`_
       * - test(glow-engine): enhance path validation for HTTP endpoints in
         - `#576 <https://github.com/ansys/saf/pull/576>`_

@@ -214,6 +214,22 @@ def test_saf_run_without_project_with_ui_fails(
 
 @pytest.mark.use_session_solution
 @pytest.mark.parametrize("session_solution_ui_framework", ["dash"], indirect=True)
+def test_saf_run_with_project_and_no_project_fails(
+    session_solution: SolutionRegistry,
+    run_solution: RunSolution,
+):
+    """Report the orchestrator error when both project options are used."""
+    p = run_solution(
+        [session_solution.name, "--no-ui", "--project", "my_project", "--no-project"],
+        wait_for_healthy=False,
+    )
+
+    assert p.return_code == 1
+    assert p.find_msg_in_output("A project display name cannot be specified when no project is requested.")
+
+
+@pytest.mark.use_session_solution
+@pytest.mark.parametrize("session_solution_ui_framework", ["dash"], indirect=True)
 def test_saf_run_with_portal_opens_projects_dashboard(
     session_solution: SolutionRegistry,
     run_solution: RunSolution,

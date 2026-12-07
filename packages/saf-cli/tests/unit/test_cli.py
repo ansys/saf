@@ -684,13 +684,29 @@ def test_saf_run_with_project(
 
 def test_saf_run_with_project_and_no_project(
     mocked_subprocess: MagicMock,
+    mocked_python_exec: Path,
+    mocked_solution_module: str,
     mocked_stored_solution: SolutionRegistry,
+    mocked_solution_env: dict[str, str],
 ):
     runner = CliRunner()
     result = runner.invoke(saf, ["run", "--project", "my_project", "--no-project"])
-    assert result.exit_code == 1
-    assert "Cannot use both --project and --no-project flags together." in result.output
-    mocked_subprocess.assert_not_called()
+    assert result.exit_code == 0
+    mocked_subprocess.assert_called_once_with(
+        [
+            mocked_python_exec.as_posix(),
+            "-m",
+            "ansys.saf.desktop.orchestrator",
+            "--solution-main-module-name",
+            mocked_solution_module,
+            "--project-display-name",
+            "my_project",
+            "--no-project",
+        ],
+        env=mocked_solution_env,
+        cwd=mocked_stored_solution.root_dir,
+        check=True,
+    )
 
 
 def test_saf_run_with_env_file_absolute_path(

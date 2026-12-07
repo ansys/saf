@@ -521,8 +521,6 @@ def run(
     if the resolved directory is a valid solution directory, the solution is registered in the database.
     """
     try:
-        if project and no_project:
-            raise click.UsageError("Cannot use both --project and --no-project flags together.")
         stored_solution, main_module = _resolve_input_solution(solution)
         env_file = _resolve_effective_env_file(stored_solution.root_dir, env_file)
 

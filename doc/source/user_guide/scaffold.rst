@@ -171,6 +171,7 @@ is not retained in the generated solution.
   │   ├── labeler.yml             # Automatic PR labeling rules
   │   ├── labels.yml              # Repository label definitions
   │   └── workflows/              # CI/CD pipeline definitions
+  │       ├── build-image.yml     # Build container images from deployments/Dockerfile
   │       ├── build-release.yml   # Build installer and publish releases
   │       └── label.yml           # Label automation workflow
   │
@@ -244,6 +245,8 @@ is not retained in the generated solution.
   ├── README.md                   # Project overview and quick start
   ├── tox.ini                     # Tox environments for testing, linting, and doc builds
   └── uv.lock                     # Resolved dependencies for the UV-based solution
+
+To add Docker Compose deployment files, see :ref:`ug-add-deployment`.
 
 
 

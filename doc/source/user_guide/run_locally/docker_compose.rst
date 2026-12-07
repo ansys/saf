@@ -6,25 +6,88 @@ Run a solution with Docker Compose
 SAF solutions can run as containerized services using Docker Compose. Run ``saf add-deployment`` in a solution to
 create the Compose files in the ``deployments/`` directory.
 
-Use ``--type single-container``, which is the default, to run the API and the UI in one ``<name>-app`` container. Use
-``--type multi-container`` to run them in separate ``<name>-api`` and ``<name>-ui`` containers.
-Both types use the same ``deployments/Dockerfile``. Each run creates the Compose file for each of these templates:
+.. _ug-add-deployment:
+
+The ``saf add-deployment`` command
+==================================
+
+Run the command from the solution root directory:
+
+.. code-block:: bash
+
+   saf add-deployment
+
+To run it from another directory, add the solution name or the path to the solution root directory after the command.
+
+The command prompts for the deployment type and the UI framework. Press :kbd:`Enter` to select the default of each.
+
+.. list-table:: ``saf add-deployment`` options
+   :header-rows: 1
+   :stub-columns: 1
+   :widths: 25 75
+
+   * - Option
+     - Description
+
+   * - ``--type [single-container|multi-container]``
+     - ``single-container`` (default) runs the API and the UI in one container.
+       ``multi-container`` runs them in separate containers.
+
+   * - ``--ui-framework [dash|none]``
+     - Type of solution UI. The default is ``dash``. Use the UI framework of the solution.
+
+.. note::
+
+   Setting these options disables their command prompt.
+
+.. note::
+
+   The single-container Compose files set :envvar:`GLOW_DEPLOYMENT` to ``SingleContainer``. This value needs
+   ``ansys-saf-glow-engine`` 2.6.0 or newer in ``uv.lock``. If ``uv.lock`` has an older version, or the solution has
+   no ``uv.lock``, the command writes no file. For an older version, it shows this command:
+
+   .. code-block:: bash
+
+      uv lock --upgrade-package ansys-saf-sdk
+
+   Run it from the solution root directory, then run ``saf add-deployment`` again.
+
+The command creates these files:
 
 .. code-block:: text
 
    deployments/
+   ├── Dockerfile
+   ├── README.md
+   ├── app/
+   │   └── supervisord.conf       # Runs the API and the UI in the single-container image
    ├── standalone/
+   │   ├── .env
    │   └── compose.yaml           # Solution only
    ├── standalone-with-hps/
+   │   ├── .env
    │   └── compose.yaml           # Solution + HPS
    ├── external/
+   │   ├── .env
    │   └── compose.yaml           # Solution using pre-built images
    └── distributed-deployment-template/
+       ├── .env
        └── compose.yaml           # Solution + HPS + Web Portal
+
+Both types use the same ``deployments/Dockerfile``. The ``compose.yaml`` files are the type that you select.
 
 The standalone, standalone-with-HPS, and distributed deployments build solution images locally from
 ``deployments/Dockerfile``. The external deployment uses pre-built solution images instead, so the
 deployment machine does not need access to the Python package sources used to build those images.
+
+Run the command again to update the files. It shows one status for each file:
+
+- ``created``
+- ``unchanged``: the file already has this content.
+- ``replaced``: the previous file is moved to a ``.bck`` file next to it.
+
+If a ``.bck`` file already exists for a file that the command would replace, the command changes no file. Move or
+delete the ``.bck`` files, then run the command again.
 
 
 Container deployment prerequisites
@@ -178,7 +241,7 @@ Shut down the solution
 External deployment with pre-built images
 =========================================
 
-Use the external deployment to run a solution without building its API and UI images on the deployment
+Use the external deployment to run a solution without building its solution images on the deployment
 machine. It provides the same core services as the standalone deployment: PostgreSQL, the solution API,
 the optional solution UI, and an OpenTelemetry dashboard.
 
@@ -186,7 +249,8 @@ Build and download the images
 -----------------------------
 
 The generated solution includes a ``build solution images`` GitHub Actions workflow in
-``.github/workflows/build-image.yml``. It builds the ``solution_api`` Dockerfile target, the ``solution_app``
+``.github/workflows/build-image.yml``. It builds from ``deployments/Dockerfile``, which ``saf add-deployment``
+creates. It builds the ``solution_api`` Dockerfile target, the ``solution_app``
 target, and, when a UI is configured, the ``solution_ui`` target. It saves the images into a single tar
 file and uploads that file as a workflow artifact.
 
@@ -206,6 +270,9 @@ reusable workflow call, using the default image tag ``main``. To build images ma
 
 The tar file contains ``<APP_NAME>-app:<tag>``, ``<APP_NAME>-api:<tag>``, and, when applicable, ``<APP_NAME>-ui:<tag>``.
 ``APP_NAME`` is the Docker name generated for the solution.
+
+The single-container external deployment runs ``<APP_NAME>-app``. The multi-container one runs
+``<APP_NAME>-api`` and, when applicable, ``<APP_NAME>-ui``.
 
 .. note::
 
@@ -250,7 +317,7 @@ Load and run the solution
    ``http://localhost:8001/projects/<project-id>``. Create a project through the API first, as described
    in :ref:`user-guide-docker-compose-run`. These URLs use the default ports from ``.env``.
 
-The solution services use ``pull_policy: never`` and have no build configuration. If a solution
+The ``app`` service, or the ``api`` and ``ui`` services, use ``pull_policy: never`` and have no build configuration. If a solution
 image is missing or its name or tag does not match ``.env``, startup fails instead of pulling or
 building a replacement.
 
@@ -264,25 +331,15 @@ To stop the services, run the following command from ``deployments/external/``:
 Platform-specific dependencies configuration
 ==============================================
 
-The generated ``deployments/Dockerfile`` installs the runtime dependencies for the API
-image and also installs the ``ui`` dependency group for the UI or app image. By default
-it does not install SDK extras.
+The ``deployments/Dockerfile`` has an ``EXTRAS`` build argument. It is empty by default. Set it to
+comma-separated names, such as ``hps`` or ``hps,pim``. Each name adds the matching ``ansys-saf-sdk`` extra:
+``core-hps`` or ``core-pim``. The build adds the extras to the copies of ``pyproject.toml`` and ``uv.lock`` inside the
+image.
 
-The ``EXTRAS`` build argument selects platform dependencies during the image build. Pass
-comma-separated names (for example: ``hps`` or ``hps,pim``). The Dockerfile maps
-``hps`` and ``pim`` to the matching ``ansys-saf-sdk`` extras (``core-hps``, ``core-pim``).
-The HPS deployment templates pass ``EXTRAS: "hps"``.
+The ``standalone-with-hps`` and ``distributed-deployment-template`` Compose files set ``EXTRAS: "hps"``.
 
-You can also declare the same dependencies in ``pyproject.toml`` instead of using
-``EXTRAS``.
-
-When ``EXTRAS`` is set, the Dockerfile runs ``uv lock`` during the build. Refresh
-``uv.lock`` from the solution root before you commit dependency changes. Rebuilds use
-``uv sync --frozen``:
-
-.. code-block:: bash
-
-   uv lock
+To add an extra in ``pyproject.toml`` instead, run ``uv lock`` from the solution root directory before you build. The
+image installs from ``uv.lock`` with ``uv sync --frozen``.
 
 .. tab-set::
 
@@ -290,18 +347,23 @@ When ``EXTRAS`` is set, the Dockerfile runs ``uv lock`` during the build. Refres
 
       .. code-block:: bash
 
-         docker compose build --build-arg EXTRAS="hps,pim"
+         docker compose -f deployments/standalone/compose.yaml build --build-arg EXTRAS="hps,pim"
 
    .. tab-item:: Compose file
 
+      Single-container:
+
       .. code-block:: yaml
 
-         api:
+         app:
            build:
              context: ../../
              dockerfile: deployments/Dockerfile
+             target: solution_app
              args:
                EXTRAS: "hps,pim"
+
+      Multi-container sets ``args`` in both the ``api`` and the ``ui`` service.
 
 
 Development workflow
@@ -388,7 +450,7 @@ Compose files themselves are required.
    .. note::
 
       The :envvar:`APP_NAME` environment variable is used to name all Docker resources (networks, volumes, and images such as
-      ``${APP_NAME}-api`` and ``${APP_NAME}-ui``). Embedding the version in :envvar:`APP_NAME` ensures
+      ``${APP_NAME}-app``, ``${APP_NAME}-api``, and ``${APP_NAME}-ui``). Embedding the version in :envvar:`APP_NAME` ensures
       that each release produces uniquely tagged artefacts and avoids conflicts with previously
       deployed containers.
 

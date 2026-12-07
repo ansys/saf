@@ -11,6 +11,23 @@ Ansys Dynamic Reporting (ADR)
 
   Source code for this example is in the `example solution <https://github.com/ansys/saf/tree/main/examples>`_.
 
+.. warning::
+
+  This example requires an **Ansys Dynamic Reporting installation**. To install ADR, see the
+  `ADR installation documentation`_. Then, point the solution to the installation as described in
+  the :ref:`Prerequisites <saf-ex-adr-report-prerequisites>` section.
+
+.. TODO: Replace the targets of the following links with the ADR documentation pages.
+
+.. _ADR installation documentation: https://dynamicreporting.docs.pyansys.com/
+.. _ADR documentation: https://dynamicreporting.docs.pyansys.com/
+.. _ADR item types documentation: https://dynamicreporting.docs.pyansys.com/
+.. _ADR templates documentation: https://dynamicreporting.docs.pyansys.com/
+.. _ADR filters documentation: https://dynamicreporting.docs.pyansys.com/
+.. _ADR exports documentation: https://dynamicreporting.docs.pyansys.com/
+.. _ADR PowerPoint export documentation: https://dynamicreporting.docs.pyansys.com/
+.. _ADR caveats documentation: https://dynamicreporting.docs.pyansys.com/
+
 
 .. _saf-ex-adr-report-feature-highlight:
 
@@ -26,7 +43,7 @@ available through the ``ansys.dynamicreporting.core.serverless`` module of the
 `PyDynamicReporting <https://dynamicreporting.docs.pyansys.com/>`_ package.
 
 This example generates a reference report with one section per common ADR item type
-(String, HTML, Table, Tree, Image, Scene, and File), each filled with placeholder content.
+(String, HTML, Table, Tree, Image, Scene, and File), each filled with example content.
 
 In this example, you learn how to:
 
@@ -36,6 +53,8 @@ In this example, you learn how to:
   them so that each project only sees its own items.
 - :material-outlined:`account_tree;1.25em;saf-objective-icon` Arrange the items in a report
   with ADR **templates** and **filters**.
+- :material-outlined:`tune;1.25em;saf-objective-icon` Adapt the report content to each
+  **export format**, since not every item is supported by every export.
 - :material-outlined:`picture_as_pdf;1.25em;saf-objective-icon` Render the report as HTML and
   export it as **PDF**, **PowerPoint**, and **HTML** (ZIP archive), stored with BDM.
 - :material-outlined:`web;1.25em;saf-objective-icon` Display the rendered report in an
@@ -52,15 +71,6 @@ When you complete this example, you can expect the following output in the solut
    .. image:: /_static/images/usage_adr_report_output.png
      :width: 100%
 
-.. TODO: Replace the targets of the following links with the ADR documentation pages.
-
-.. _ADR documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR item types documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR templates documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR filters documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR PowerPoint export documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR caveats documentation: https://dynamicreporting.docs.pyansys.com/
-
 
 .. _saf-ex-adr-report-prerequisites:
 
@@ -70,20 +80,14 @@ When you complete this example, you can expect the following output in the solut
 .. note::
     To work with serverless ADR, you need:
 
-    * An **Ansys Dynamic Reporting installation**. The PDF export uses the headless browser shipped
+    * An **Ansys Dynamic Reporting installation**. For more information, see the
+      `ADR installation documentation`_. The PDF export uses the headless browser shipped
       with ADR, which requires ADR 2027 R1 (``v271``) or later.
     * The ``ansys-dynamicreporting-core`` package. Add it to the dependencies of your ``pyproject.toml``:
 
       .. code-block:: toml
 
-          ansys-dynamicreporting-core = { version = "1.0.0rc4", allow-prereleases = true }
-
-    * A Python version supported by ``ansys-dynamicreporting-core``. At the time of writing, it
-      supports Python 3.10 to 3.12, so the example solution restricts its Python version:
-
-      .. code-block:: toml
-
-          python = ">=3.11,<3.13"
+          ansys-dynamicreporting-core = "^1.0.0rc4"
 
 .. dropdown:: Point the solution to the ADR installation
   :open:
@@ -172,7 +176,7 @@ Write the business logic. All the ADR code of the example is grouped in the
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/adr_settings.py
     :language: python
     :caption: solution/logic/adr_report/adr_settings.py
-    :lines: 42-46
+    :lines: 41-45
 
 .. dropdown:: Create and set up the ADR instance
   :open:
@@ -193,7 +197,7 @@ Write the business logic. All the ADR code of the example is grouped in the
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/adr_instance.py
     :language: python
     :caption: solution/logic/adr_report/adr_instance.py
-    :lines: 34-39
+    :lines: 32-37
 
 .. key-concept:: Items, tags, and filters
 
@@ -238,7 +242,7 @@ Write the business logic. All the ADR code of the example is grouped in the
   :open:
 
   Items are created with ``adr.create_item(<ItemType>, name=..., content=..., tags=...)``. The
-  example creates one item per section, with placeholder content that you replace with your own
+  example creates one item per section, with example content that you replace with your own
   data. For instance, a String item only needs a text, while a Table item takes a NumPy array and
   can then be customized with row and column labels and a number format:
 
@@ -257,9 +261,10 @@ Write the business logic. All the ADR code of the example is grouped in the
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
     :language: python
     :caption: solution/logic/adr_report/report_items.py
-    :pyobject: create_image_item
+    :pyobject: create_scene_item
 
-  ``create_report_items`` creates all the items of a project, and ``delete_report_items`` deletes
+  ``create_report_items`` creates all the items of a project, including the export-specific
+  items described in :ref:`Export formats <saf-ex-adr-report-export-formats>`. ``delete_report_items`` deletes
   them, together with their media files, before a new generation:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
@@ -271,10 +276,6 @@ Write the business logic. All the ADR code of the example is grouped in the
     :language: python
     :caption: solution/logic/adr_report/report_items.py
     :pyobject: delete_report_items
-
-  .. note::
-    The Scene item displays 3D scenes in the AVZ format. Other formats, such as STL or OBJ, are
-    converted with a tool of the ADR installation, whose ``bin`` directory must then be on the ``PATH``.
 
   For the complete list of item types and their options, see the `ADR item types documentation`_.
 
@@ -288,9 +289,14 @@ Write the business logic. All the ADR code of the example is grouped in the
 .. dropdown:: Create the report templates
   :open:
 
-  ``create_report_template`` creates the root ``BasicLayout`` template with the report title,
+  ``create_report_template`` creates a root ``BasicLayout`` template with the report title,
   a table of contents, and one section template per item type. If a step fails, the partially
   created template is deleted.
+
+  By default, each section displays the example item of its item type. The optional
+  ``html_item_name``, ``scene_item_name``, and ``file_item_name`` parameters replace the item
+  displayed in the HTML, Scene, and File sections. This lets the same function build a version of
+  the report for each export format, as described in :ref:`Export formats <saf-ex-adr-report-export-formats>`.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
     :language: python
@@ -298,8 +304,8 @@ Write the business logic. All the ADR code of the example is grouped in the
     :pyobject: create_report_template
 
   Each section is a ``PanelLayout`` template. Its HTML header shows the section title and the
-  description of the item type. Its filter selects the example item by name, and its ``TOCItem``
-  property adds it to the table of contents.
+  description of the item type. Its filter selects the item to display by name, and its
+  ``TOCItem`` property adds it to the table of contents.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
     :language: python
@@ -307,12 +313,141 @@ Write the business logic. All the ADR code of the example is grouped in the
     :pyobject: create_section_template
 
   The templates are shared by all projects. ``recreate_report_templates`` deletes and recreates
-  them at every generation, so that they always match the code:
+  them at every generation, so that they always match the code. It creates four root templates:
+
+  * ``adr-reference-report``: the report displayed in the solution UI.
+  * ``adr-reference-report-html-archive``: the report exported as HTML (ZIP archive).
+  * ``adr-reference-report-pdf``: the report exported as PDF.
+  * ``adr-reference-pptx-report``: the report exported as PowerPoint.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
     :language: python
     :caption: solution/logic/adr_report/report_templates.py
     :pyobject: recreate_report_templates
+
+
+.. _saf-ex-adr-report-export-formats:
+
+.. key-concept:: Export formats
+
+    ADR renders the same items differently depending on the output format. Interactive content,
+    such as 3D scenes and file downloads, can't be represented in a PDF document or a PowerPoint
+    presentation, and each format supports a different subset of HTML. To export a clean report in
+    every format, the example creates **alternative items** and selects them with a **dedicated
+    template per format**. For more information, see the `ADR exports documentation`_.
+
+.. dropdown:: Adapt the report to each export format
+  :open:
+
+  The following table shows what each section of the report displays in each format:
+
+  .. list-table:: Report content by export format
+    :header-rows: 1
+    :widths: 14 22 22 21 21
+
+    * - Section
+      - Page (HTML)
+      - HTML (ZIP archive)
+      - PDF
+      - PowerPoint
+    * - String
+      - ✅
+      - ✅
+      - ✅
+      - ✅
+    * - HTML
+      - ✅ MathML equations
+      - ✅ MathML equations
+      - ⚠️ Static equations
+      - ⚠️ Compact slide text
+    * - Table
+      - ✅
+      - ✅
+      - ✅
+      - ✅
+    * - Tree
+      - ✅
+      - ✅
+      - ✅
+      - ✅
+    * - Image
+      - ✅
+      - ✅
+      - ✅
+      - ✅
+    * - Scene
+      - ✅ Interactive 3D
+      - ✅ Interactive 3D
+      - ❌ "Not available" message
+      - ❌ "Not available" message
+    * - File
+      - ✅ Download link
+      - ⚠️ HTML download link
+      - ❌ "Not available" message
+      - ❌ "Not available" message
+
+  The names of the alternative items are defined next to the template names:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_definition.py
+    :language: python
+    :caption: solution/logic/adr_report/report_definition.py
+    :lines: 45-64
+
+.. dropdown:: Split the HTML item by export format
+  :open:
+
+  The HTML section shows rich text with equations. A single HTML item can't render well in every
+  format, so the example creates three HTML items with the same text:
+
+  * ``create_html_item``: the item displayed in the page and in the HTML archive. It uses
+    headings, lists, emphasized text, and **MathML** equations.
+  * ``create_pdf_html_item``: the item displayed in the PDF export. It writes the equations with
+    static ``<var>`` and ``<sup>`` markup, because MathML makes the PDF rendering time out
+    while ADR waits for the equations to be typeset.
+  * ``create_pptx_html_item``: the item displayed in the PowerPoint export. ADR only supports a
+    restricted set of HTML tags in PowerPoint (``<h1>`` to ``<h6>``, ``<a>``, and ``<br>``, not
+    nested), so the item uses compact text with line breaks and plain-text equations.
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: create_pptx_html_item
+
+  The PDF template selects ``create_pdf_html_item`` through the ``html_item_name`` parameter of
+  ``create_report_template``, and the PowerPoint input deck selects ``create_pptx_html_item``
+  in its placeholder query.
+
+.. dropdown:: Replace the items not available in an export
+  :open:
+
+  The Scene item is an interactive 3D viewer, and the File item is a download link. Neither can
+  be displayed in a PDF document or a PowerPoint presentation. Instead of leaving the section
+  empty, the example creates a short HTML message for each unavailable item and format:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: create_export_unavailable_item
+
+  The PDF template displays these messages in the Scene and File sections through the
+  ``scene_item_name`` and ``file_item_name`` parameters of ``create_report_template``. The
+  PowerPoint input deck displays them in text placeholders.
+
+.. dropdown:: Add a file download to the HTML export
+  :open:
+
+  ADR omits File items from the HTML export, so the File section of the archive would be empty.
+  The example replaces the File item with an HTML item containing a download link to the payload
+  of the File item. The link uses the ADR media URL of the payload, like the other media of the
+  report, and its ``download`` attribute keeps the original file name.
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: create_html_file_download_item
+
+  The HTML archive template displays this link in the File section through the
+  ``file_item_name`` parameter of ``create_report_template``.
 
 .. dropdown:: Prepare the PowerPoint export
   :open:
@@ -320,18 +455,31 @@ Write the business logic. All the ADR code of the example is grouped in the
   ADR builds PowerPoint reports from an **input deck**. Every placeholder of the deck whose name
   starts with ``Nexus:query=`` is filled with the items selected by the query that follows. The
   type of the placeholder must match the item type: text placeholders for String and HTML
-  items, table placeholders for Table and Tree items, and picture placeholders for Image,
-  Scene, and File items.
+  items, table placeholders for Table and Tree items, and picture placeholders for Image items.
+  The Scene and File sections use text placeholders to display their "not available" messages.
 
-  The example generates the deck with ``python-pptx``, with one slide per section:
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_pptx.py
+    :language: python
+    :caption: solution/logic/adr_report/report_pptx.py
+    :lines: 59-75
+
+  The example generates the deck with ``python-pptx``, with one slide per section.
+  ``_fill_section_slide`` sets the type of the content placeholder and names it with the query
+  selecting the item of the section.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_pptx.py
     :language: python
     :caption: solution/logic/adr_report/report_pptx.py
     :pyobject: _fill_section_slide
 
+  Placeholder parameters can follow the query, separated by ``&``. For the HTML section, the
+  ``lines`` parameter sets the **maximum number of lines per slide**. When the item is longer, ADR
+  continues it on additional slides. Change ``_HTML_LINES_PER_SLIDE`` to fit more or less text on
+  each slide. Table items accept similar ``rows`` and ``cols`` parameters.
+
   The deck is stored in the ADR database as a File item, and referenced by a ``PPTXLayout``
-  template:
+  template. The ``html_font_scale`` property scales down the font of the HTML items so that their
+  text fits the slides:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
     :language: python
@@ -346,9 +494,9 @@ Write the business logic. All the ADR code of the example is grouped in the
 .. dropdown:: Render and export the report
   :open:
 
-  ``render_report_html`` renders the report as an HTML string, which is displayed in the
-  solution UI. The other functions export the report and return the content of the exported
-  file as bytes, ready to be stored with BDM.
+  ``render_report_html`` renders the page template as an HTML string, which is displayed in the
+  solution UI. The other functions export the report with their dedicated template and return the
+  content of the exported file as bytes, ready to be stored with BDM.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
     :language: python
@@ -368,14 +516,18 @@ Write the business logic. All the ADR code of the example is grouped in the
     :caption: solution/logic/adr_report/report_exports.py
     :pyobject: export_report_pptx
 
-  The PDF export uses ``render_report_as_browser_pdf``, which renders the report with the
-  headless browser shipped with ADR. On Windows, the function switches the event loop of the
-  rendering thread so that the browser can be launched from the GLOW API process.
+  The PDF export uses ``render_report_as_browser_pdf``, which renders the PDF template with the
+  headless browser shipped with ADR.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
     :language: python
     :caption: solution/logic/adr_report/report_exports.py
     :pyobject: export_report_pdf
+
+  .. warning::
+    On Windows, the headless browser can't be started when the solution runs in debug mode.
+    In that case, the export raises an explicit error asking you to run the solution without
+    ``saf run --debug``.
 
 
 .. _saf-ex-adr-report-backend:
@@ -450,22 +602,37 @@ Create the solution definition.
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
     :language: python
     :caption: solution/steps/adr_step.py
+    :pyobject: AdrStep._export_pptx
+
+  The PDF export depends on the headless browser of the ADR installation. If it fails,
+  ``_export_pdf`` logs a warning and leaves ``report_pdf`` empty instead of failing the whole
+  transaction, so that the report remains available in the other formats.
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
+    :language: python
+    :caption: solution/steps/adr_step.py
     :pyobject: AdrStep._export_pdf
 
 .. dropdown:: Add the report files as method assets
   :open:
 
   The files used by the Image, Scene, and File items are stored as method assets in the
-  solution's ``method_assets`` directory:
+  solution's ``method_assets`` directory. The image is shared with the Beam Bending example, and
+  the scene is a ``.scdocx`` geometry produced by the Geometry product instance manager:
 
   .. code-block:: text
 
       examples/src/saf/solutions/examples/solution/
       └── method_assets/
+          ├── beam_model.png
           └── adr_report/
-              ├── placeholder_cube.avz
-              ├── placeholder_file.txt
-              └── placeholder_image.png
+              ├── adr_example_file.txt
+              └── geometry_service_slot.scdocx
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
+    :language: python
+    :caption: solution/steps/adr_step.py
+    :lines: 53-55
 
   A transaction method gets an **asset handle** using the path relative to ``method_assets``,
   and resolves it to a **local path** that ADR can read:
@@ -519,7 +686,7 @@ Expose the solution definition in the UI.
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/app.py
     :language: python
     :caption: ui/app.py
-    :lines: 81-83
+    :lines: 74-76
 
 .. dropdown:: Register the page
   :open:
@@ -536,6 +703,7 @@ Expose the solution definition in the UI.
 
   The layout contains:
 
+  * A warning reminding that an ADR installation is required.
   * An alert showing whether ADR is starting or not available.
   * A **Generate Report** button, disabled until ADR is set up.
   * **Export PDF**, **Export PowerPoint**, and **Export HTML (ZIP)** buttons, disabled until the
@@ -582,8 +750,9 @@ Expose the solution definition in the UI.
   :open:
 
   ``generate_report`` calls the ``generate_report`` transaction. On success, it displays the
-  report in the iframe and enables the exports. On failure, it displays the error message of the
-  transaction.
+  report in the iframe and enables the exports that were produced. If the PDF export failed, the
+  **Export PDF** button stays disabled and an orange notification explains that the report was
+  generated with limited exports. On failure, it displays the error message of the transaction.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python

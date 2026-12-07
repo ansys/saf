@@ -80,11 +80,13 @@ The standalone, standalone-with-HPS, and distributed deployments build solution 
 ``deployments/Dockerfile``. The external deployment uses pre-built solution images instead, so the
 deployment machine does not need access to the Python package sources used to build those images.
 
-Run the command again to update the files. It shows one status for each file:
+Run the command again to update the files. For each file under ``deployments/``, it prints one of these statuses:
 
-- ``created``
-- ``unchanged``: the file already has this content.
-- ``replaced``: the previous file is moved to a ``.bck`` file next to it.
+- ``created``: the file did not exist.
+- ``unchanged``: the file already matches the template.
+- ``replaced``: the file differed from the template. Your version is moved to a ``.bck`` file next to it, and the
+  template version is written in its place. Copy any changes you need from the ``.bck`` file into the new file, and
+  keep the ``.bck`` file until you have done so.
 
 If a ``.bck`` file already exists for a file that the command would replace, the command changes no file. Move or
 delete the ``.bck`` files, then run the command again.

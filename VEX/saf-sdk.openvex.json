@@ -4,8 +4,8 @@
   "author": "ANSYS, Inc.",
   "role": "Product supplier",
   "timestamp": "2026-11-14T09:46:00Z",
-  "version": 2,
-  "last_updated": "2026-12-01T07:58:57Z",
+  "version": 3,
+  "last_updated": "2026-12-07T10:01:29.999583Z",
   "statements": [
     {
       "vulnerability": {
@@ -18,7 +18,7 @@
       "products": [
         {
           "identifiers": {
-            "purl": "pkg:pypi/ansys-saf-sdk@0.7.0"
+            "purl": "pkg:pypi/ansys-saf-sdk@0.8.0"
           },
           "subcomponents": [
             {
@@ -43,7 +43,7 @@
       "products": [
         {
           "identifiers": {
-            "purl": "pkg:pypi/ansys-saf-sdk@0.7.0"
+            "purl": "pkg:pypi/ansys-saf-sdk@0.8.0"
           },
           "subcomponents": [
             {
@@ -68,7 +68,7 @@
       "products": [
         {
           "identifiers": {
-            "purl": "pkg:pypi/ansys-saf-sdk@0.7.0"
+            "purl": "pkg:pypi/ansys-saf-sdk@0.8.0"
           },
           "subcomponents": [
             {
@@ -99,7 +99,7 @@
       "products": [
         {
           "identifiers": {
-            "purl": "pkg:pypi/ansys-saf-sdk@0.7.0"
+            "purl": "pkg:pypi/ansys-saf-sdk@0.8.0"
           },
           "subcomponents": [
             {

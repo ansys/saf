@@ -6,7 +6,7 @@
         "runner-name": "public-ubuntu-latest-16-cores",
         "prepare-runner": "true",
         "upgrade-docker": "true",
-        "docker-version": "5:28.0.4-1~ubuntu.24.04~noble",
+        "docker-version": "5:29.10.1-1~ubuntu.26.04~resolute",
         "install-pim-light-server": "true",
         "install-visor": "true"
     },
@@ -18,7 +18,7 @@
         "prepare-runner": "true",
         "install-hps": "true",
         "upgrade-docker": "true",
-        "docker-version": "5:28.0.4-1~ubuntu.24.04~noble",
+        "docker-version": "5:29.10.1-1~ubuntu.26.04~resolute",
         "install-visor": "true"
     },
     {

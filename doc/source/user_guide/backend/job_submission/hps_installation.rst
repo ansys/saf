@@ -69,6 +69,20 @@ Install Docker
                newgrp docker
 
 
+Debug HPS test startup failures
+------------------------------
+
+When SAF tests start a local HPS deployment, startup failures print container status and
+Docker Compose logs to the test output. The same diagnostics are appended to
+``hps_deployment_logs.txt`` in the test working directory before containers are removed.
+The file includes stopped containers, service logs, and diagnostic command exit codes.
+
+In CI, download the ``hps_test_reports_<test-group>_<python-version>_<os>_hps_deployment_diagnostics``
+artifact. For Moon package tests, the local file is under ``packages/<package>/``.
+If the JMS worker never reports ready, inspect its logs and the logs of its dependent
+services before changing the startup timeout.
+
+
 Set the :envvar:`MACHINE_IP` environment variable
 -----------------------------------------------------
 

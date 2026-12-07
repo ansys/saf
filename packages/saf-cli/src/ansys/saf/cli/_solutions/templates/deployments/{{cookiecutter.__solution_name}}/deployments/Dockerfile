@@ -58,8 +58,12 @@ ENTRYPOINT uv run --no-sync python -m waitress --host $GLOW_UI_HOST --port $GLOW
 
 FROM {{ "solution_ui" if cookiecutter.__ui_framework != "none" else "solution_api" }} AS solution_app
 
-RUN apt update && apt install supervisor -y && rm -rf /var/lib/apt/lists/*
+RUN apt update && apt install supervisor tini -y && rm -rf /var/lib/apt/lists/*
 
-COPY deployments/app/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+ENV PATH="/app/.venv/bin:$PATH"
 
-ENTRYPOINT ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+COPY deployments/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+COPY deployments/healthcheck.sh /app/healthcheck.sh
+RUN chmod +x /app/healthcheck.sh
+
+ENTRYPOINT ["tini", "--", "/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]

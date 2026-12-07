@@ -20,7 +20,6 @@ services:
           - ${APP_NAME}-app
     env_file:
       - .env
-    init: true # to ensure reaping of killed child processes left by long-running transactions
     environment:
       - GLOW_DEPLOYMENT=SingleContainer
       - GLOW_API_HOST=0.0.0.0
@@ -41,7 +40,7 @@ services:
       - GLOW_PORTAL_URL=https://portal.${DOMAIN_NAME}:${TRAEFIK_PORT}
 {%- endif %}
     healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:50000/health{% if cookiecutter.__ui_framework != 'none' %} && curl -f http://localhost:50001/health{% endif %}" ]
+      test: [ "CMD", "/app/healthcheck.sh" ]
       interval: 5s
       retries: 20
       start_period: 30s

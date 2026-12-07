@@ -23,6 +23,7 @@ import pytest
 from ansys.saf.cli._cli.main import saf
 from ansys.saf.cli._solutions.deployment import (
     DEPLOYMENT_TEMPLATES,
+    DeploymentType,
     FileAction,
     PlannedFile,
     add_deployment_to_solution,
@@ -58,14 +59,15 @@ def _set_glow_version(root: Path, version: str) -> None:
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
 @pytest.mark.parametrize("deployment_type", ["single-container", "multi-container"])
-def test_add_deployment_creates_all_files(tmp_path: Path, deployment_type: str):
+def test_add_deployment_creates_all_files(tmp_path: Path, deployment_type: DeploymentType):
     root = _scaffold(tmp_path)
 
     results = add_deployment_to_solution(SOLUTION_NAME, root, deployment_type, "dash")
 
     assert {file.action for file in results} == {"created"}
     assert (_deployments(root) / "Dockerfile").is_file()
-    assert (_deployments(root) / "app" / "supervisord.conf").is_file()
+    assert (_deployments(root) / "supervisord.conf").is_file()
+    assert (_deployments(root) / "healthcheck.sh").is_file()
     for template in DEPLOYMENT_TEMPLATES:
         assert (_deployments(root) / template / ".env").is_file()
         assert (_deployments(root) / template / "compose.yaml").is_file()
@@ -223,8 +225,10 @@ def test_no_ui_solution_omits_ui_from_dockerfile_and_compose(tmp_path: Path):
 
     dockerfile = (_deployments(root) / "Dockerfile").read_text(encoding="utf-8")
     assert "FROM solution_api AS solution_app" in dockerfile
-    supervisord = (_deployments(root) / "app" / "supervisord.conf").read_text(encoding="utf-8")
+    supervisord = (_deployments(root) / "supervisord.conf").read_text(encoding="utf-8")
     assert "[program:ui]" not in supervisord
+    healthcheck = (_deployments(root) / "healthcheck.sh").read_text(encoding="utf-8")
+    assert "UI_PORT" not in healthcheck
     assert "50001" not in compose_path.read_text(encoding="utf-8")
 
     add_deployment_to_solution(SOLUTION_NAME, root, "multi-container", "none")
@@ -237,7 +241,7 @@ def test_unknown_deployment_type_is_rejected(tmp_path: Path):
     root = _scaffold(tmp_path)
 
     with pytest.raises(ValueError, match="Unknown deployment type"):
-        add_deployment_to_solution(SOLUTION_NAME, root, "triple-container", "dash")
+        add_deployment_to_solution(SOLUTION_NAME, root, "triple-container", "dash")  # pyright: ignore[reportArgumentType]
 
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")

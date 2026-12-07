@@ -59,8 +59,8 @@ The command creates these files:
    deployments/
    ├── Dockerfile
    ├── README.md
-   ├── app/
-   │   └── supervisord.conf       # Runs the API and the UI in the single-container image
+   ├── healthcheck.sh
+   ├── supervisord.conf
    ├── standalone/
    │   ├── .env
    │   └── compose.yaml           # Solution only
@@ -252,7 +252,8 @@ The generated solution includes a ``build solution images`` GitHub Actions workf
 ``.github/workflows/build-image.yml``. It builds from ``deployments/Dockerfile``, which ``saf add-deployment``
 creates. It builds the ``solution_api`` Dockerfile target, the ``solution_app``
 target, and, when a UI is configured, the ``solution_ui`` target. It saves the images into a single tar
-file and uploads that file as a workflow artifact.
+file and uploads that file as a workflow artifact. If ``deployments/Dockerfile`` does not exist, the
+workflow builds nothing and shows a notice.
 
 The workflow also runs as part of the generated solution's ``build and release`` workflow through a
 reusable workflow call, using the default image tag ``main``. To build images manually with another tag:

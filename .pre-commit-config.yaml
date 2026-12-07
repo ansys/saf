@@ -60,7 +60,7 @@ repos:
     rev: b5ca1890231d5e1e5181fef75a1be609d1e25029 # frozen: v0.21.0
     hooks:
       - id: yamlfmt
-        exclude: '^packages/saf-cli/src/ansys/saf/cli/_solutions/templates/solution/\{\{cookiecutter\.'
+        exclude: '^packages/saf-cli/src/ansys/saf/cli/_solutions/templates/(solution|deployments)/\{\{cookiecutter\.'
         args:
           - "-formatter"
           - "max_line_length=80,retain_line_breaks=true,retain_line_breaks_single=true"

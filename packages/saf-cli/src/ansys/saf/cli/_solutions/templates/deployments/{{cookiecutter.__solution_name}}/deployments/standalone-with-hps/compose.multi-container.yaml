@@ -20,7 +20,7 @@ services:
       - POSTGRES_USER=glow
       - POSTGRES_PASSWORD=glow
     healthcheck:
-      test: [ "CMD", "pg_isready", "-U", "glow" ]
+      test: ["CMD", "pg_isready", "-U", "glow"]
       interval: 5s
       retries: 20
     volumes:
@@ -63,7 +63,7 @@ services:
     ports:
       - ${GLOW_API_CONTAINER_PORT}:50000
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:50000/health" ]
+      test: ["CMD", "curl", "-f", "http://localhost:50000/health"]
       interval: 5s
       retries: 20
     volumes:
@@ -118,7 +118,7 @@ services:
     ports:
       - ${GLOW_UI_CONTAINER_PORT}:50001
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:50001/health" ]
+      test: ["CMD", "curl", "-f", "http://localhost:50001/health"]
       interval: 5s
       retries: 20
     volumes:

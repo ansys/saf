@@ -1,0 +1,458 @@
+`0.8.0 <https://github.com/ansys/saf/releases/tag/v0.8.0-saf-sdk>`_ — December 7, 2026
+======================================================================================
+
+.. dropdown::
+  :class-container: dropdown
+  :open:
+  :chevron: down-up
+
+  .. note::
+     Installing ``ansys-saf-sdk`` requires pip 26.2.2 or higher.
+
+     We recommend using Python 3.11.5 or later. This allows the
+     solution to use SoupSieve 4.x, which avoids the vulnerable 2.x fallback on
+     older Python versions. The advisories cover a descendant-combinator DoS
+     (`GHSA-mmhr-3c5m-f64f <https://github.com/advisories/GHSA-mmhr-3c5m-f64f>`_)
+     and an exponential ReDoS in selector compilation
+     (`GHSA-6655-6qjp-jx7x <https://github.com/advisories/GHSA-6655-6qjp-jx7x>`_).
+
+  .. rubric:: Dependency versions
+
+  The public package versions below were resolved for this version of ``ansys-saf-sdk``.
+
+
+  .. dropdown:: ansys-bdm-api 0.5.0
+
+    No changes
+
+
+  .. dropdown:: ansys-bdm-shared-volume 0.4.0
+
+    No changes
+
+
+  .. dropdown:: ansys-saf-glow-engine 2.6.0
+    :open:
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🛡️ Security fixes
+        - Pull Request
+      * - 🔴 **Critical** - Upgraded **authlib** Authlib: empty signatures validation in JWS JSON deserialization _Closure reason:_ Fixed (
+        - `#532 <https://github.com/ansys/saf/security/dependabot/532>`_
+      * - 🟠 **High** - Upgraded **graphql-core** GraphQL-core: Denial of service via quadratic complexity in the OverlappingFieldsCanBeMerged validation rule _Closure reason:_ Fixed (
+        - `#457 <https://github.com/ansys/saf/security/dependabot/457>`_
+      * - 🟠 **High** - Upgraded **graphql-core** GraphQL-core: Denial of service via comment tokens bypassing the parser's max\_tokens limit _Closure reason:_ Fixed (
+        - `#458 <https://github.com/ansys/saf/security/dependabot/458>`_
+      * - 🟠 **High** - Upgraded **filelock** filelock ReadWriteLock: SQLite reopens the lock database by name, so a planted symlink or journal file makes the lock user's process overwrite or unlink its own files _Closure reason:_ Fixed (
+        - `#517 <https://github.com/ansys/saf/security/dependabot/517>`_
+      * - 🟠 **High** - Upgraded **dnspython** dnspython dns.name.from\_wire\_parser() excessive CPU use _Closure reason:_ Fixed (
+        - `#544 <https://github.com/ansys/saf/security/dependabot/544>`_
+      * - 🟠 **High** - Upgraded **authlib** Authlib incomplete algorithm-confusion fix permits HMAC forgery with prefixed public keys _Closure reason:_ Fixed (
+        - `#545 <https://github.com/ansys/saf/security/dependabot/545>`_
+      * - 🟠 **High** - Upgraded **Authlib** Authlib accepts an empty HMAC key, allowing JWS/JWT signature forgery (HS256/HS384/HS512) _Closure reason:_ Fixed (
+        - `#558 <https://github.com/ansys/saf/security/dependabot/558>`_
+      * - 🟠 **High** - Upgraded **oauthlib** OAuthLib: Bearer token can be retrieved as long as client knows a valid client ID for device workflow _Closure reason:_ Fixed (
+        - `#591 <https://github.com/ansys/saf/security/dependabot/591>`_
+      * - 🟠 **High** - Upgraded **dnspython** dnspython has excessive memory and CPU use _Closure reason:_ Fixed (
+        - `#634 <https://github.com/ansys/saf/security/dependabot/634>`_
+      * - 🟡 **Moderate** - Upgraded **opentelemetry-api** OpenTelemetry Python: Unbounded tracestate parsing in opentelemetry-api _Closure reason:_ Fixed (
+        - `#455 <https://github.com/ansys/saf/security/dependabot/455>`_
+      * - 🟡 **Moderate** - Upgraded **mcp** MCP Python SDK: Unbounded Session Accumulation in StreamableHTTP Transport Enables Resource Exhaustion _Closure reason:_ Fixed (
+        - `#290 <https://github.com/ansys/saf/security/dependabot/290>`_
+      * - 🟡 **Moderate** - Upgraded **fastmcp** FastMCP: Post-transform component authorization is skipped on direct calls _Closure reason:_ Fixed (
+        - `#514 <https://github.com/ansys/saf/security/dependabot/514>`_
+      * - 🟡 **Moderate** - Upgraded **fastmcp-slim** FastMCP: Post-transform component authorization is skipped on direct calls _Closure reason:_ Fixed (
+        - `#515 <https://github.com/ansys/saf/security/dependabot/515>`_
+      * - 🟡 **Moderate** - Upgraded **authlib** Authlib: OpenID implicit grant checks raw scope instead of allowed scope before issuing ID tokens _Closure reason:_ Fixed (
+        - `#546 <https://github.com/ansys/saf/security/dependabot/546>`_
+      * - 🟡 **Moderate** - Upgraded **authlib** Authlib: Default JWT bearer grant accepts assertions for the wrong audience _Closure reason:_ Fixed (
+        - `#547 <https://github.com/ansys/saf/security/dependabot/547>`_
+      * - 🟡 **Moderate** - Upgraded **authlib** Authlib: ID token can disable its own nonce validation via the nonce\_supported claim _Closure reason:_ Fixed (
+        - `#548 <https://github.com/ansys/saf/security/dependabot/548>`_
+      * - 🟡 **Moderate** - Upgraded **authlib** Authlib: Unvalidated request\_uri fetch in JWT-secured authorization request (JAR) leading to SSRF _Closure reason:_ Fixed (
+        - `#549 <https://github.com/ansys/saf/security/dependabot/549>`_
+      * - 🟡 **Moderate** - Upgraded **mcp** Model Context Protocol Python SDK: Client fetched server-chosen $ref URLs while validating tool results against output schemas _Closure reason:_ Fixed (
+        - `#559 <https://github.com/ansys/saf/security/dependabot/559>`_
+      * - 🟡 **Moderate** - Upgraded **mcp** Model Context Protocol Python SDK: HTTP client transports followed cross-origin redirects carrying custom headers and bodies _Closure reason:_ Fixed (
+        - `#560 <https://github.com/ansys/saf/security/dependabot/560>`_
+      * - 🟡 **Moderate** - Upgraded **mcp** Model Context Protocol Python SDK: Server bearer-token authentication accepts tokens issued for a different resource server _Closure reason:_ Fixed (
+        - `#561 <https://github.com/ansys/saf/security/dependabot/561>`_
+      * - 🟡 **Moderate** - Upgraded **joserfc** joserfc: Compact JWS size guard allocates attacker-controlled segments before rejection _Closure reason:_ Fixed (
+        - `#589 <https://github.com/ansys/saf/security/dependabot/589>`_
+      * - ⚪ **Low** - Upgraded **setuptools** setuptools: Windows path escape via namespace\_packages.txt during legacy wheel installation Description _Closure reason:_ Fixed (
+        - `#516 <https://github.com/ansys/saf/security/dependabot/516>`_
+      * - ⚪ **Low** - Upgraded **filelock** filelock: On Windows an oplock on a soft lock's marker holds SoftFileLock.acquire() past its timeout and blocks the stale break _Closure reason:_ Fixed (
+        - `#525 <https://github.com/ansys/saf/security/dependabot/525>`_
+      * - ⚪ **Low** - Upgraded **filelock** filelock: ReadWriteLock on Windows acts on SQLite side files another local user places beside its database _Closure reason:_ Fixed (
+        - `#526 <https://github.com/ansys/saf/security/dependabot/526>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🚨 Breaking changes
+        - Pull Request
+      * - refactor(saf-testing)!: remove TestDeployment in
+        - `#589 <https://github.com/ansys/saf/pull/589>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - ✨ Features
+        - Pull Request
+      * - feat: enhance filter parsing to support escaped quotes and backslashes in project filters in
+        - `#631 <https://github.com/ansys/saf/pull/631>`_
+      * - feat: add MultiContainer and SingleContainer GLOW_DEPLOYMENT values in
+        - `#575 <https://github.com/ansys/saf/pull/575>`_
+      * - feat(glow-engine): Make ``GLOW_AUTH_DISABLED`` case-insensitive in
+        - `#574 <https://github.com/ansys/saf/pull/574>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 📚 Documentation
+        - Pull Request
+      * - docs: align branding of the glow engine api page with standards in
+        - `#251 <https://github.com/ansys/saf/pull/251>`_
+      * - docs: Update contributor section in
+        - `#238 <https://github.com/ansys/saf/pull/238>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🧪 Tests
+        - Pull Request
+      * - test(glow): add SingleContainer e2e tests in
+        - `#633 <https://github.com/ansys/saf/pull/633>`_
+      * - test(saf-testing): add support for SingleContainer e2e testing in
+        - `#632 <https://github.com/ansys/saf/pull/632>`_
+      * - test(glow): add e2e test for retro-compatibility with DockerCompose deployment in
+        - `#619 <https://github.com/ansys/saf/pull/619>`_
+      * - test: improve sucess rate of flaky test in
+        - `#601 <https://github.com/ansys/saf/pull/601>`_
+      * - test(glow-engine): enhance path validation for HTTP endpoints in
+        - `#576 <https://github.com/ansys/saf/pull/576>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - ♾️ CI
+        - Pull Request
+      * - ci(feat): vex and soupsieve vulnerability analysis in
+        - `#522 <https://github.com/ansys/saf/pull/522>`_
+      * - ci(feat): enable Codecov Test Analytics in
+        - `#454 <https://github.com/ansys/saf/pull/454>`_
+      * - ci(fix): fix glow engine certification in
+        - `#268 <https://github.com/ansys/saf/pull/268>`_
+      * - ci(refactor): improve ci for documentation in
+        - `#255 <https://github.com/ansys/saf/pull/255>`_
+      * - ci(feat): convert saf-cli to moon in
+        - `#234 <https://github.com/ansys/saf/pull/234>`_
+      * - ci(feat): convert glow-engine to moon in
+        - `#214 <https://github.com/ansys/saf/pull/214>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🧹 Chores
+        - Pull Request
+      * - chore: bind to an interface in
+        - `#598 <https://github.com/ansys/saf/pull/598>`_
+      * - chore: update joserfc in
+        - `#411 <https://github.com/ansys/saf/pull/411>`_
+      * - chore: update authlib msgpack dnspython fastmcp mcp in
+        - `#386 <https://github.com/ansys/saf/pull/386>`_
+      * - chore(bump): v2.6.dev0/glow-engine in
+        - `#221 <https://github.com/ansys/saf/pull/221>`_
+
+
+
+  .. dropdown:: ansys-saf-desktop-installer 1.20.1
+
+    No release notes available
+
+
+  .. dropdown:: ansys-saf-desktop-orchestrator 1.15.0
+    :open:
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🛡️ Security fixes
+        - Pull Request
+      * - 🟠 **High** - Upgraded **graphql-core** GraphQL-core: Denial of service via quadratic complexity in the OverlappingFieldsCanBeMerged validation rule _Closure reason:_ Fixed (
+        - `#457 <https://github.com/ansys/saf/security/dependabot/457>`_
+      * - 🟠 **High** - Upgraded **graphql-core** GraphQL-core: Denial of service via comment tokens bypassing the parser's max\_tokens limit _Closure reason:_ Fixed (
+        - `#458 <https://github.com/ansys/saf/security/dependabot/458>`_
+      * - 🟠 **High** - Upgraded **oauthlib** OAuthLib: Bearer token can be retrieved as long as client knows a valid client ID for device workflow _Closure reason:_ Fixed (
+        - `#591 <https://github.com/ansys/saf/security/dependabot/591>`_
+      * - 🟡 **Moderate** - Upgraded **opentelemetry-api** OpenTelemetry Python: Unbounded tracestate parsing in opentelemetry-api _Closure reason:_ Fixed (
+        - `#455 <https://github.com/ansys/saf/security/dependabot/455>`_
+      * - 🟡 **Moderate** - Upgraded **joserfc** joserfc: Compact JWS size guard allocates attacker-controlled segments before rejection _Closure reason:_ Fixed (
+        - `#589 <https://github.com/ansys/saf/security/dependabot/589>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - ✨ Features
+        - Pull Request
+      * - feat(saf-desktop-orchestrator): add --no-project flag to run without creating a project in
+        - `#643 <https://github.com/ansys/saf/pull/643>`_
+      * - feat: add saf-projects-dashboard to the minimal solution template in
+        - `#204 <https://github.com/ansys/saf/pull/204>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 📚 Documentation
+        - Pull Request
+      * - docs: Update contributor section in
+        - `#238 <https://github.com/ansys/saf/pull/238>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🧪 Tests
+        - Pull Request
+      * - test: enhance path validation and environment configuration for mock products in
+        - `#587 <https://github.com/ansys/saf/pull/587>`_
+      * - test(saf-desktop-orchestrator): Extend projects-dashboard integration tests in
+        - `#235 <https://github.com/ansys/saf/pull/235>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🏗️ Build
+        - Pull Request
+      * - build(deps): Upgrade anyio >= 4.15 in
+        - `#76 <https://github.com/ansys/saf/pull/76>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - ♾️ CI
+        - Pull Request
+      * - ci(feat): enable Codecov Test Analytics in
+        - `#454 <https://github.com/ansys/saf/pull/454>`_
+      * - ci(refactor): improve ci for documentation in
+        - `#255 <https://github.com/ansys/saf/pull/255>`_
+      * - ci(feat): convert saf-cli to moon in
+        - `#234 <https://github.com/ansys/saf/pull/234>`_
+      * - ci(feat): convert glow-engine to moon in
+        - `#214 <https://github.com/ansys/saf/pull/214>`_
+      * - ci(feat): convert saf product manager in
+        - `#179 <https://github.com/ansys/saf/pull/179>`_
+      * - ci(feat): convert saf-templates to moon in
+        - `#169 <https://github.com/ansys/saf/pull/169>`_
+      * - ci(feat): convert saf desktop orchestrator to moon in
+        - `#166 <https://github.com/ansys/saf/pull/166>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🧹 Chores
+        - Pull Request
+      * - chore: bind to an interface in
+        - `#598 <https://github.com/ansys/saf/pull/598>`_
+      * - chore: update joserfc in
+        - `#411 <https://github.com/ansys/saf/pull/411>`_
+      * - chore: update authlib msgpack dnspython fastmcp mcp in
+        - `#386 <https://github.com/ansys/saf/pull/386>`_
+      * - chore(bump): v1.15.dev0/saf-desktop-orchestrator in
+        - `#30 <https://github.com/ansys/saf/pull/30>`_
+
+
+
+  .. dropdown:: ansys-iam-oidc 0.9.0
+
+    No changes
+
+
+  .. dropdown:: ansys-saf-product-configuration 0.26.0
+
+    No changes
+
+
+  .. dropdown:: ansys-saf-product-manager 0.6.0
+
+    No changes
+
+
+  .. dropdown:: ansys-saf-projects-dashboard 0.3.0
+    :open:
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🛡️ Security fixes
+        - Pull Request
+      * - ⚪ **Low** - Upgraded **setuptools** setuptools: Windows path escape via namespace\_packages.txt during legacy wheel installation Description _Closure reason:_ Fixed (
+        - `#516 <https://github.com/ansys/saf/security/dependabot/516>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - ✨ Features
+        - Pull Request
+      * - feat: enhance filter parsing to support escaped quotes and backslashes in project filters in
+        - `#631 <https://github.com/ansys/saf/pull/631>`_
+      * - feat: Projects dashboard for the Examples solution in
+        - `#541 <https://github.com/ansys/saf/pull/541>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 📚 Documentation
+        - Pull Request
+      * - docs: Update contributor section in
+        - `#238 <https://github.com/ansys/saf/pull/238>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - ♾️ CI
+        - Pull Request
+      * - ci(dependabot-npm): bump @types/react from 19.3.1 to 19.3.3 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#629 <https://github.com/ansys/saf/pull/629>`_
+      * - ci(dependabot-npm): bump terser from 5.51.2 to 5.51.4 in /packages/saf-projects-dashboard in the npm-security group across 1 directory by @dependabot[bot] in
+        - `#616 <https://github.com/ansys/saf/pull/616>`_
+      * - ci(dependabot-npm): bump @types/react from 19.3.0 to 19.3.1 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#614 <https://github.com/ansys/saf/pull/614>`_
+      * - ci(dependabot-npm): bump webpack from 5.112.2 to 5.113.0 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#580 <https://github.com/ansys/saf/pull/580>`_
+      * - ci(dependabot-npm): bump @testing-library/user-event from 14.6.12 to 14.6.13 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#569 <https://github.com/ansys/saf/pull/569>`_
+      * - ci(dependabot-npm): bump webpack-bundle-analyzer from 5.4.2 to 5.4.3 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#543 <https://github.com/ansys/saf/pull/543>`_
+      * - ci(dependabot-npm): bump @testing-library/user-event from 14.6.9 to 14.6.12 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#533 <https://github.com/ansys/saf/pull/533>`_
+      * - ci(dependabot-npm): bump prettier from 3.10.0 to 3.10.1 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#528 <https://github.com/ansys/saf/pull/528>`_
+      * - ci(dependabot-npm): bump prettier from 3.9.10 to 3.10.0 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#524 <https://github.com/ansys/saf/pull/524>`_
+      * - ci(dependabot-npm): bump @testing-library/user-event from 14.6.8 to 14.6.9 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#508 <https://github.com/ansys/saf/pull/508>`_
+      * - ci(dependabot-npm): bump webpack-bundle-analyzer from 5.4.1 to 5.4.2 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#491 <https://github.com/ansys/saf/pull/491>`_
+      * - ci(dependabot-npm): bump webpack-bundle-analyzer from 5.4.0 to 5.4.1 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#468 <https://github.com/ansys/saf/pull/468>`_
+      * - ci(dependabot-npm): bump webpack-cli from 7.2.3 to 7.3.1 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#462 <https://github.com/ansys/saf/pull/462>`_
+      * - ci(dependabot-npm): bump webpack from 5.112.1 to 5.112.2 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#407 <https://github.com/ansys/saf/pull/407>`_
+      * - ci(dependabot-npm): bump webpack from 5.112.0 to 5.112.1 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#402 <https://github.com/ansys/saf/pull/402>`_
+      * - ci(dependabot-npm): bump webpack from 5.110.3 to 5.112.0 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#391 <https://github.com/ansys/saf/pull/391>`_
+      * - ci(dependabot-npm): bump jest from 30.5.1 to 30.5.2 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#382 <https://github.com/ansys/saf/pull/382>`_
+      * - ci(dependabot-npm): bump fast-uri from 3.1.7 to 3.1.9 in /packages/saf-projects-dashboard in the npm-security group across 1 directory by @dependabot[bot] in
+        - `#377 <https://github.com/ansys/saf/pull/377>`_
+      * - ci(dependabot-npm): bump @testing-library/user-event from 14.6.7 to 14.6.8 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#366 <https://github.com/ansys/saf/pull/366>`_
+      * - ci(dependabot-npm): bump webpack-bundle-analyzer from 5.3.2 to 5.4.0 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#355 <https://github.com/ansys/saf/pull/355>`_
+      * - ci(dependabot-npm): bump jest-environment-jsdom from 30.5.1 to 30.5.2 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#342 <https://github.com/ansys/saf/pull/342>`_
+      * - ci(dependabot): bump prettier from 3.9.6 to 3.9.10 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#339 <https://github.com/ansys/saf/pull/339>`_
+      * - ci(dependabot): bump @types/react-dom from 19.2.5 to 19.3.0 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#338 <https://github.com/ansys/saf/pull/338>`_
+      * - ci(dependabot): bump ts-jest from 29.4.12 to 29.4.15 in /packages/saf-projects-dashboard by @dependabot[bot] in
+        - `#333 <https://github.com/ansys/saf/pull/333>`_
+      * - ci(refactor): improve ci for documentation in
+        - `#255 <https://github.com/ansys/saf/pull/255>`_
+      * - ci(feat): convert saf-projects-dashboard in
+        - `#240 <https://github.com/ansys/saf/pull/240>`_
+
+    .. list-table::
+      :header-rows: 1
+      :stub-columns: 1
+      :widths: 80 20
+
+      * - 🧹 Chores
+        - Pull Request
+      * - chore: update glob in
+        - `#607 <https://github.com/ansys/saf/pull/607>`_
+      * - chore: update cross-spawn in
+        - `#603 <https://github.com/ansys/saf/pull/603>`_
+      * - chore: update minimatch in
+        - `#594 <https://github.com/ansys/saf/pull/594>`_
+      * - chore: update joserfc in
+        - `#411 <https://github.com/ansys/saf/pull/411>`_
+      * - chore: update npm deps with vulnerabilities in
+        - `#331 <https://github.com/ansys/saf/pull/331>`_
+      * - chore: update shell-quote in
+        - `#299 <https://github.com/ansys/saf/pull/299>`_
+      * - chore: update handlebars in
+        - `#293 <https://github.com/ansys/saf/pull/293>`_
+      * - chore(bump): v0.3.dev0/saf-projects-dashboard in
+        - `#230 <https://github.com/ansys/saf/pull/230>`_
+
+
+  The private-package versions were fetched separately as the latest available versions
+
+    .. list-table::
+        :header-rows: 1
+        :stub-columns: 1
+        :widths: 80 20
+
+        * - Private package
+          - Version
+        * - ``ansys-saf-pim-light-server``
+          - ``0.3.13``
+        * - ``ansys-translation-utilities``
+          - ``0.4.1``
+        * - ``ansys-saf-desktop-portal``
+          - ``0.3.1``
+        * - ``ansys-saf-web-portal``
+          - ``0.1.0``
+        * - ``ansys-minerva-python-client``
+          - ``0.5.0``
+        * - ``ansys-datarepository-python-client``
+          - ``0.1.dev13``
+        * - ``ansys-saf-hermes``
+          - ``0.1.dev14``
+        * - ``ansys-saf-aspire``
+          - ``9.1.6``
+
+  .. note::
+     The compatibility of this release has been tested with PyAnsys for the commit `f738fe8 <https://github.com/ansys/pyansys/commit/f738fe81c0f5ee7fba2801602ac543c1a251c049>`_, from Python 3.12 to 3.14.
+     Please be aware that on Windows with Python 3.14, it is required to set the ``GRPC_PYTHON_CFLAGS`` environment variable to ``/std:c++17 /MT`` before installing the packages.

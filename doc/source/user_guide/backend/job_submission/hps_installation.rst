@@ -82,6 +82,12 @@ artifact. For Moon package tests, the local file is under ``packages/<package>/`
 If the JMS worker never reports ready, inspect its logs and the logs of its dependent
 services before changing the startup timeout.
 
+With Docker Engine 29 or later, the Traefik version bundled with HPS can log
+``client version 1.24 is too old``. Traefik then cannot route HPS services, so JMS fails to
+load the Keycloak configuration. Add ``"min-api-version": "1.24"`` to the Docker daemon
+configuration (``/etc/docker/daemon.json`` on Linux) and restart Docker. CI applies this
+setting automatically.
+
 
 Set the :envvar:`MACHINE_IP` environment variable
 -----------------------------------------------------

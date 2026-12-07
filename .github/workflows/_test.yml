@@ -382,6 +382,30 @@ jobs:
                 }
             ]
 
+      - name: Allow legacy Docker API clients for HPS
+        # HPS bundles Traefik v3.3, whose Docker provider uses API 1.24. Docker 29+ rejects
+        # it by default, so Traefik cannot route HPS services (for example, Keycloak).
+        if: ${{ matrix.install-hps == 'true' && runner.os == 'Linux' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          min_api_version=$(docker version --format '{{.Server.MinAPIVersion}}')
+          if [ "$(printf '%s\n' "$min_api_version" 1.24 | sort -V | tail -n 1)" = "1.24" ]; then
+            echo "Docker already accepts API 1.24 (minimum: $min_api_version)."
+            exit 0
+          fi
+          daemon_config=/etc/docker/daemon.json
+          if sudo test -s "$daemon_config"; then
+            sudo cat "$daemon_config" > /tmp/daemon.json
+          else
+            echo '{}' > /tmp/daemon.json
+          fi
+          jq '. + {"min-api-version": "1.24"}' /tmp/daemon.json | sudo tee "$daemon_config" > /dev/null
+          rm /tmp/daemon.json
+          sudo systemctl restart docker
+          timeout 60 bash -c 'until docker info > /dev/null 2>&1; do sleep 1; done'
+          docker version --format 'Server API {{.Server.APIVersion}} (min {{.Server.MinAPIVersion}})'
+
       - name: Install HPS (Moon)
         if: ${{ env.USE_MOON == 'true' && matrix.install-hps == 'true' }}
         uses: $/.github/actions/install-hps

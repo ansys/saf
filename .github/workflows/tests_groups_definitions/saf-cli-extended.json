@@ -87,7 +87,7 @@
         "install-hps": "true",
         "runner-name": "public-ubuntu-latest-16-cores",
         "upgrade-docker": "true",
-        "docker-version": "5:28.0.4-1~ubuntu.24.04~noble",
+        "docker-version": "5:29.10.1-1~ubuntu.26.04~resolute",
         "_comments": "HPS tests are executed separately, with 1 worker and in a github-hosted runner to avoid concurrency issues, garbage collection, etc."
     },
     {
@@ -99,7 +99,7 @@
         "install-hps": "true",
         "runner-name": "public-ubuntu-latest-16-cores",
         "upgrade-docker": "true",
-        "docker-version": "5:28.0.4-1~ubuntu.24.04~noble",
+        "docker-version": "5:29.10.1-1~ubuntu.26.04~resolute",
         "_comments": "HPS tests are executed separately, with 1 worker and in a github-hosted runner to avoid concurrency issues, garbage collection, etc."
     },
     {
@@ -110,7 +110,7 @@
         "install-hps": "true",
         "runner-name": "public-ubuntu-latest-16-cores",
         "upgrade-docker": "true",
-        "docker-version": "5:28.0.4-1~ubuntu.24.04~noble",
+        "docker-version": "5:29.10.1-1~ubuntu.26.04~resolute",
         "_comments": "HPS tests are executed separately, with 1 worker and in a github-hosted runner to avoid concurrency issues, garbage collection, etc."
     },
     {

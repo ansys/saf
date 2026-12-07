@@ -4,7 +4,7 @@ requires = [ "uv-build>=0.12.18,<1" ]
 
 [project]
 name = "ansys-saf-glow-engine"
-version = "2.6.dev0"
+version = "2.7.dev0"
 description = "Solution Application Framework / Guided Low-Code Workflow (SAF GLOW) engine"
 readme = "README.rst"
 keywords = [

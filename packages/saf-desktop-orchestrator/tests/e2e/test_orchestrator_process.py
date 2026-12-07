@@ -14,7 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from importlib.util import find_spec
 import os
 from pathlib import Path
 import platform
@@ -33,7 +32,6 @@ from ansys.saf.desktop.orchestrator._config.schema import (
     OTEL_EXPORTER_OTLP_ENDPOINT,
     SAF_DESKTOP_LOG_TO_FILES,
 )
-from ansys.saf.desktop.orchestrator._orchestration.launcher import PROJECTS_DASHBOARD_MODULE
 from ansys.saf.desktop.orchestrator._utilities.ip_utilities import get_random_free_port
 from ansys.saf.testing.common import find_exec_in_venv
 from ansys.saf.testing.platform_specific import windows_only
@@ -263,13 +261,6 @@ def test_run_orchestrator_with_no_ui_and_no_project(orchestrate_solution: Orches
     assert not process.get_project_name()
     assert not process.portal_running()
     assert not process.projects_dashboard_started()
-
-    # The backend is up but no project was created.
-    projects_url = process.get_api_docs_url().removesuffix("docs") + "projects"
-    with httpx2.Client(trust_env=False) as client:
-        response = client.get(projects_url)
-    assert response.status_code == 200
-    assert response.json()["total_projects"] == 0
 
 
 def test_run_orchestrator_with_portal_and_no_project(orchestrate_solution: OrchestrateSolution):

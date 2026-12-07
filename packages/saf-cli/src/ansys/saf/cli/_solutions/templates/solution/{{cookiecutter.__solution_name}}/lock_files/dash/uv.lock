@@ -272,6 +272,18 @@ wheels = [
 ]
 
 [[package]]
+name = "ansys-saf-projects-dashboard"
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "dash" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/20/cc/ed3b5254565a3a7e3f708e274cc1f7d3bed32b0a23bb4a7be8f693ed05ab/ansys_saf_projects_dashboard-0.3.0.tar.gz", hash = "sha256:edfc8173f27a883639b4147d35218db19d7e54ebe313e535bc1ec8d1a2bd6157", size = 402390, upload-time = "2026-12-04T10:55:37.217Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/03/bd/5ed3704d555f1ec32221aa6f5238fc276bc96e38c799493907b10d6ca02b/ansys_saf_projects_dashboard-0.3.0-py3-none-any.whl", hash = "sha256:5005de14718c0a5bd66df50596b10b518ace3f93f73593a27b3a05f9d6a59d30", size = 416994, upload-time = "2026-12-04T10:55:35.541Z" },
+]
+
+[[package]]
 name = "ansys-saf-sdk"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -294,6 +306,9 @@ build = [
 ]
 desktop = [
     { name = "ansys-saf-desktop-orchestrator" },
+]
+ui = [
+    { name = "ansys-saf-projects-dashboard" },
 ]
 
 [[package]]
@@ -2209,6 +2224,7 @@ tests = [
     { name = "tox" },
 ]
 ui = [
+    { name = "ansys-saf-sdk", extra = ["ui"] },
     { name = "ansys-solutions-dash-super-components" },
     { name = "dash" },
     { name = "dash-bootstrap-components" },
@@ -2272,6 +2288,7 @@ tests = [
     { name = "tox", specifier = ">=4.4.0,<5.0.0" },
 ]
 ui = [
+    { name = "ansys-saf-sdk", extras = ["ui"], specifier = ">=0.8.0,<1.0.0" },
     { name = "ansys-solutions-dash-super-components", specifier = ">=1.0.0,<2.0.0" },
     { name = "dash", specifier = ">=3.0.0,<4.0.0" },
     { name = "dash-bootstrap-components", specifier = ">=1.2,<2.0" },

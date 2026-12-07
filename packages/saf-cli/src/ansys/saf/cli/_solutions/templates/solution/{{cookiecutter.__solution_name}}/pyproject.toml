@@ -40,6 +40,7 @@ desktop = [
 
 {% if cookiecutter.__ui_framework == "dash" %}
 ui = [
+    "ansys-saf-sdk[ui]>=0.8.0,<1.0.0",
     "ansys-solutions-dash-super-components>=1.0.0,<2.0.0",
     "dash>=3.0.0,<4.0.0",
     "dash-bootstrap-components>=1.2,<2.0",

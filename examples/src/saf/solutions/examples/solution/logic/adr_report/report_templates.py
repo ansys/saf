@@ -38,11 +38,12 @@ they always match this code. Deleting a template also deletes its child template
 import logging
 
 from ansys.dynamicreporting.core.serverless import ADR, BasicLayout, PanelLayout, PPTXLayout, Template, TOCLayout
+
 from saf.solutions.examples.solution.logic.adr_report.report_definition import (
     HTML_ARCHIVE_FILE_LINK_ITEM_NAME,
     HTML_ARCHIVE_TEMPLATE_NAME,
-    PDF_HTML_ITEM_NAME,
     PDF_FILE_UNAVAILABLE_ITEM_NAME,
+    PDF_HTML_ITEM_NAME,
     PDF_REPORT_TEMPLATE_NAME,
     PDF_SCENE_UNAVAILABLE_ITEM_NAME,
     PPTX_INPUT_ITEM_NAME,
@@ -122,9 +123,7 @@ def create_report_template(
     return template_report
 
 
-def _create_table_of_contents_template(
-    adr: ADR, parent_template: Template, *, template_name: str
-) -> Template:
+def _create_table_of_contents_template(adr: ADR, parent_template: Template, *, template_name: str) -> Template:
     """Create the table of contents listing the sections flagged as TOC items."""
     template_toc = adr.create_template(TOCLayout, name=template_name, parent=parent_template)
     template_toc.set_html("<h2>Table of contents</h2>")

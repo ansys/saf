@@ -32,14 +32,15 @@ from textwrap import dedent
 
 from ansys.dynamicreporting.core.serverless import ADR, HTML, File, Image, Item, Scene, String, Table, Tree
 import numpy as np
+
 from saf.solutions.examples.solution.logic.adr_report.adr_settings import MEDIA_URL
 from saf.solutions.examples.solution.logic.adr_report.report_definition import (
     FILE_SECTION,
     HTML_ARCHIVE_FILE_LINK_ITEM_NAME,
     HTML_SECTION,
     IMAGE_SECTION,
-    PDF_HTML_ITEM_NAME,
     PDF_FILE_UNAVAILABLE_ITEM_NAME,
+    PDF_HTML_ITEM_NAME,
     PDF_SCENE_UNAVAILABLE_ITEM_NAME,
     PPTX_FILE_UNAVAILABLE_ITEM_NAME,
     PPTX_HTML_ITEM_NAME,
@@ -69,9 +70,9 @@ def create_string_item(adr: ADR, tags: str) -> Item:
     return adr.create_item(
         String,
         name=STRING_SECTION.item_name,
-        content= (
+        content=(
             "ADR is a powerful tool. In this example report, you can see how to build a simple report and use"
-            " it in your SAF solution. You can also share it with the \"Export\" buttons."
+            ' it in your SAF solution. You can also share it with the "Export" buttons.'
         ),
         tags=tags,
     )

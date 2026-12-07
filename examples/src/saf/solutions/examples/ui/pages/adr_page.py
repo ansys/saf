@@ -96,7 +96,8 @@ def layout() -> html.Div:
             dmc.Blockquote(
                 "This example demonstrates how to build an engineering report with serverless Ansys Dynamic "
                 "Reporting (ADR). Click the Generate Report button to generate a simple report showing common ADR "
-                "items. Once the report is generated, export it as PDF, PowerPoint, or HTML (ZIP archive including the static assets).",
+                "items. Once the report is generated, export it as PDF, PowerPoint, or HTML (ZIP archive including "
+                "the static assets).",
                 icon=DashIconify(icon="material-symbols:info", width=30),
                 style={"font-size": "18px", "fontStyle": "italic"},
             ),

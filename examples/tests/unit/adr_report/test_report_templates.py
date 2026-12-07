@@ -17,12 +17,12 @@
 
 from unittest.mock import Mock
 
-import saf.solutions.examples.solution.logic.adr_report.report_templates as report_templates
 from saf.solutions.examples.solution.logic.adr_report.report_definition import (
     PDF_FILE_UNAVAILABLE_ITEM_NAME,
     PDF_REPORT_TEMPLATE_NAME,
     PDF_SCENE_UNAVAILABLE_ITEM_NAME,
 )
+import saf.solutions.examples.solution.logic.adr_report.report_templates as report_templates
 
 
 def test_pdf_template_routes_scene_and_file_sections_to_unavailable_messages(monkeypatch):

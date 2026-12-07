@@ -15,14 +15,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import inspect
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from ansys.saf.glow.solution import MethodStatus, NO_ENTITY
+from ansys.saf.glow.solution import NO_ENTITY, MethodStatus
 from dash.testing import ignore_register_page
 
 with ignore_register_page():
     from saf.solutions.examples.ui.pages import adr_page
+
+
+def _undecorated(callback):
+    free_variables = callback.__code__.co_freevars
+    if "decorated" in free_variables:
+        callback = callback.__closure__[free_variables.index("decorated")].cell_contents
+    return inspect.unwrap(callback)
 
 
 def test_generate_report_enables_exports_when_generation_succeeds():
@@ -36,7 +44,8 @@ def test_generate_report_enables_exports_when_generation_succeeds():
     )
     project = SimpleNamespace(steps=SimpleNamespace(adr_step=step))
 
-    report, pdf_disabled, pptx_disabled, html_disabled, notifications = adr_page.generate_report.__wrapped__(1, project)
+    generate_report = _undecorated(adr_page.generate_report)
+    report, pdf_disabled, pptx_disabled, html_disabled, notifications = generate_report(1, project)
 
     step.generate_report.assert_called_once_with()
     assert report.srcDoc.startswith("<html><body>report")
@@ -58,7 +67,8 @@ def test_generate_report_warns_when_only_pdf_export_is_unavailable():
     )
     project = SimpleNamespace(steps=SimpleNamespace(adr_step=step))
 
-    report, pdf_disabled, pptx_disabled, html_disabled, notifications = adr_page.generate_report.__wrapped__(1, project)
+    generate_report = _undecorated(adr_page.generate_report)
+    report, pdf_disabled, pptx_disabled, html_disabled, notifications = generate_report(1, project)
 
     assert report.srcDoc.startswith("<html>report</html>")
     assert (pdf_disabled, pptx_disabled, html_disabled) == (True, False, False)

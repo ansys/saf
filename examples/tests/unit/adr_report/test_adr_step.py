@@ -16,10 +16,10 @@
 # limitations under the License.
 
 import logging
-from uuid import uuid4
 from unittest.mock import Mock
+from uuid import uuid4
 
-from ansys.saf.glow.solution import EntityHandle, NO_ENTITY
+from ansys.saf.glow.solution import NO_ENTITY, EntityHandle
 
 import saf.solutions.examples.solution.steps.adr_step as adr_step_module
 from saf.solutions.examples.solution.steps.adr_step import AdrStep

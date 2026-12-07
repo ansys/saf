@@ -27,6 +27,7 @@ import tempfile
 import zipfile
 
 from ansys.dynamicreporting.core.serverless import ADR
+
 from saf.solutions.examples.solution.logic.adr_report.report_definition import (
     HTML_ARCHIVE_TEMPLATE_NAME,
     PDF_REPORT_TEMPLATE_NAME,

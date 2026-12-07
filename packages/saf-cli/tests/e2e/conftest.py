@@ -175,6 +175,11 @@ def install_solution() -> InstallSolution:
     return _install_solution
 
 
+def add_deployment(solution_name: str, deployment_type: str = "multi-container") -> SAFProcess:
+    """Scaffold the deployment files that ``saf new`` no longer creates."""
+    return SAFProcess.run(["add-deployment", solution_name, "--type", deployment_type, "--ui-framework", "dash"])
+
+
 def _stage_extra_packages_in_solution_dir(solution_dir: Path) -> list[Path]:
     """Copy extra wheel files into the solution directory and return the staged wheel paths."""
     extra_packages_dir = os.getenv("SAF_EXTRA_PACKAGES_DIR", None)

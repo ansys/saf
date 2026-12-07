@@ -32,6 +32,8 @@ services:
       context: ../../
       dockerfile: deployments/Dockerfile
       target: solution_api
+      args:
+        EXTRAS: "hps"
     depends_on:
       postgresql:
         condition: service_healthy
@@ -91,6 +93,8 @@ services:
       context: ../../
       dockerfile: deployments/Dockerfile
       target: solution_ui
+      args:
+        EXTRAS: "hps"
     depends_on:
       api:
         condition: service_healthy

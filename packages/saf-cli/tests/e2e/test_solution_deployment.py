@@ -34,6 +34,7 @@ from ansys.saf.testing.selenium import (
 from tests.e2e.conftest import (
     InstallSolution,
     NewSolution,
+    add_deployment,
     add_hps_extra_to_solution,
     check_solution_launched_correctly,
     check_ui_is_functional,
@@ -114,6 +115,7 @@ def setup_deployment(
         cwd=tmp_path,
     )
     solution_dir = tmp_path / solution_name
+    add_deployment(solution_name)
     configure_docker_extra_packages(solution_dir)
     compose_file = Path(solution_dir / "deployments" / deployment_type / "compose.yaml")
     env_path = solution_dir / "deployments" / deployment_type / ".env"
@@ -196,6 +198,7 @@ def test_uv_solution_compose_variants_build_and_start(
         cwd=tmp_path,
     )
     solution_root = tmp_path / solution_name
+    add_deployment(solution_name)
     configure_docker_extra_packages(solution_root)
 
     standalone_dir = solution_root / "deployments" / "standalone"

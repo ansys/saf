@@ -3,8 +3,12 @@
 Run a solution with Docker Compose
 ####################################
 
-SAF solutions can run as containerized services using Docker Compose. Every SAF solution generated via
-``saf new`` includes pre-configured Compose files in the ``deployments/`` directory:
+SAF solutions can run as containerized services using Docker Compose. Run ``saf add-deployment`` in a solution to
+create the Compose files in the ``deployments/`` directory.
+
+Use ``--type single-container``, which is the default, to run the API and the UI in one ``<name>-app`` container. Use
+``--type multi-container`` to run them in separate ``<name>-api`` and ``<name>-ui`` containers.
+Both types use the same ``deployments/Dockerfile``. Each run creates the Compose file for each of these templates:
 
 .. code-block:: text
 
@@ -182,9 +186,9 @@ Build and download the images
 -----------------------------
 
 The generated solution includes a ``build solution images`` GitHub Actions workflow in
-``.github/workflows/build-image.yml``. It builds the ``solution_api`` Dockerfile target and, when a UI
-is configured, the ``solution_ui`` target. It saves the images into a single tar file and uploads that
-file as a workflow artifact.
+``.github/workflows/build-image.yml``. It builds the ``solution_api`` Dockerfile target, the ``solution_app``
+target, and, when a UI is configured, the ``solution_ui`` target. It saves the images into a single tar
+file and uploads that file as a workflow artifact.
 
 The workflow also runs as part of the generated solution's ``build and release`` workflow through a
 reusable workflow call, using the default image tag ``main``. To build images manually with another tag:
@@ -200,7 +204,7 @@ reusable workflow call, using the default image tag ``main``. To build images ma
    run summary and extract its ZIP archive. It contains ``<APP_NAME>-images-<tag>.tar``.
    Artifacts are retained for 30 days.
 
-The tar file contains ``<APP_NAME>-api:<tag>`` and, when applicable, ``<APP_NAME>-ui:<tag>``.
+The tar file contains ``<APP_NAME>-app:<tag>``, ``<APP_NAME>-api:<tag>``, and, when applicable, ``<APP_NAME>-ui:<tag>``.
 ``APP_NAME`` is the Docker name generated for the solution.
 
 .. note::
@@ -246,7 +250,7 @@ Load and run the solution
    ``http://localhost:8001/projects/<project-id>``. Create a project through the API first, as described
    in :ref:`user-guide-docker-compose-run`. These URLs use the default ports from ``.env``.
 
-The API and UI services use ``pull_policy: never`` and have no build configuration. If a solution
+The solution services use ``pull_policy: never`` and have no build configuration. If a solution
 image is missing or its name or tag does not match ``.env``, startup fails instead of pulling or
 building a replacement.
 
@@ -260,31 +264,25 @@ To stop the services, run the following command from ``deployments/external/``:
 Platform-specific dependencies configuration
 ==============================================
 
-.. rubric:: UV-based solutions
-
 The generated ``deployments/Dockerfile`` installs the runtime dependencies for the API
-image and also installs the ``ui`` dependency group for the UI image. If the API needs
-an SDK extra, add it to the existing SDK requirement in the ``dependencies`` array
-under ``[project]`` in ``pyproject.toml``. The generated UV Dockerfile does not use
-the Poetry ``EXTRAS`` build argument.
+image and also installs the ``ui`` dependency group for the UI or app image. By default
+it does not install SDK extras.
 
-Refresh ``uv.lock`` from the solution root before rebuilding. The Dockerfile uses
-``uv sync --frozen``, which does not update the lock file during the build:
+The ``EXTRAS`` build argument selects platform dependencies during the image build. Pass
+comma-separated names (for example: ``hps`` or ``hps,pim``). The Dockerfile maps
+``hps`` and ``pim`` to the matching ``ansys-saf-sdk`` extras (``core-hps``, ``core-pim``).
+The HPS deployment templates pass ``EXTRAS: "hps"``.
+
+You can also declare the same dependencies in ``pyproject.toml`` instead of using
+``EXTRAS``.
+
+When ``EXTRAS`` is set, the Dockerfile runs ``uv lock`` during the build. Refresh
+``uv.lock`` from the solution root before you commit dependency changes. Rebuilds use
+``uv sync --frozen``:
 
 .. code-block:: bash
 
    uv lock
-
-.. rubric:: Poetry-based solutions
-
-The ``deployments/Dockerfile`` supports platform-specific dependencies using Poetry extras and build arguments.
-
-.. rubric:: How to use:
-
-- By default, the Dockerfile installs only the base dependencies.
-- To install platform-specific dependencies (for example: HPS, Minerva, Dash), pass the ``EXTRAS`` build argument when building the container, separated by commas.
-
-.. rubric:: Examples:
 
 .. tab-set::
 
@@ -292,18 +290,18 @@ The ``deployments/Dockerfile`` supports platform-specific dependencies using Poe
 
       .. code-block:: bash
 
-         docker compose build --build-arg EXTRAS="hps,pim,minerva"
+         docker compose build --build-arg EXTRAS="hps,pim"
 
    .. tab-item:: Compose file
 
       .. code-block:: yaml
 
-         solution-api:
+         api:
            build:
              context: ../../
-             dockerfile: deployments/Docker/Dockerfile
+             dockerfile: deployments/Dockerfile
              args:
-               EXTRAS: "hps,pim,minerva"
+               EXTRAS: "hps,pim"
 
 
 Development workflow
@@ -346,17 +344,7 @@ Compose files themselves are required.
 
 #. Update ``pyproject.toml``:
 
-   Bump the ``version`` field in your solution's ``pyproject.toml`` to the new release version:
-
-   For Poetry-based solutions:
-
-   .. code-block:: toml
-
-      [tool.poetry]
-      name    = "my-solution"
-      version = "1.1.0"   # <-- update this
-
-   For UV-based solutions, update the version under ``[project]``:
+   Bump the ``version`` field under ``[project]``:
 
    .. code-block:: toml
 
@@ -386,7 +374,7 @@ Compose files themselves are required.
         - ``deployments/external/.env``
 
    .. note::
-      The :envvar:`APP_NAME` should follow the same pattern as the value generated by ``saf new``:
+      The :envvar:`APP_NAME` should follow the same pattern as the value generated by ``saf add-deployment``:
        ``<solution-package-name>_<version-with-dashes>``. The version is taken from ``pyproject.toml``, with dots replaced by dashes (for example, ``1.1.0`` becomes ``1-1-0``).
 
 

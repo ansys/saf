@@ -36,7 +36,7 @@ virtual environment manually or invoke Python/UV directly — prefer running tas
 - `tests/`: pytest tests.
 - `doc/`: Sphinx documentation sources.
 - `examples/`: Example scripts and usage snippets.
-- `deployments/`: Deployment recipes (Docker Compose files for standalone, HPS, Minerva, and distributed setups).
+- `deployments/`: Dockerfile and Docker Compose files for standalone, HPS, distributed, and external setups.
 - `pyproject.toml`, `uv.lock`: Dependency and build configuration (UV). Never edit `uv.lock` by hand;
   regenerate it via `saf execute {{ cookiecutter.__solution_name }} "uv lock"`.
 - `.pre-commit-config.yaml`, `tox.ini`, `.flake8`: Code quality configuration.

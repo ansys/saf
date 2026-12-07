@@ -70,14 +70,28 @@ jobs:
           cache-to: type=gha,scope=solution-ui,mode=max
 {% endif %}
 
+      - name: Build app image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deployments/Dockerfile
+          target: solution_app
+          tags: {{ "${{ env.APP_NAME }}-app:${{ env.IMAGE_TAG }}" }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=solution-app
+          cache-to: type=gha,scope=solution-app,mode=max
+
       - name: Save images to a single tar file
         run: |
           docker save \
             -o "${TAR_FILE}" \
 {%- if cookiecutter.__ui_framework != "none" %}
+            "${APP_NAME}-app:${IMAGE_TAG}" \
             "${APP_NAME}-api:${IMAGE_TAG}" \
             "${APP_NAME}-ui:${IMAGE_TAG}"
 {%- else %}
+            "${APP_NAME}-app:${IMAGE_TAG}" \
             "${APP_NAME}-api:${IMAGE_TAG}"
 {%- endif %}
           ls -lh "${TAR_FILE}"

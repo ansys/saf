@@ -178,17 +178,6 @@ is not retained in the generated solution.
   │   ├── extensions.json         # Recommended extensions for contributors
   │   └── launch.json             # Debug configurations for backend and frontend
   │
-  ├── deployments/                # Deployment configurations for on-premise and containerized environments
-  │   ├── Dockerfile              # Container image definition for the solution
-  │   ├── distributed-deployment-template/
-  │   │   └── compose.yaml        # Docker Compose for distributed (multi-container) deployment
-  │   ├── standalone/
-  │   │   └── compose.yaml        # Docker Compose for standalone deployment
-  │   ├── standalone-with-hps/
-  │   │   └── compose.yaml        # Docker Compose with HPS job submission support
-  │   └── standalone-with-minerva/
-  │       └── compose.yaml        # Docker Compose with Minerva data management integration
-  │
   ├── doc/                        # Sphinx documentation for the solution
   │   ├── .vale.ini               # Vale linter configuration for documentation style
   │   ├── make.bat                # Windows documentation build script

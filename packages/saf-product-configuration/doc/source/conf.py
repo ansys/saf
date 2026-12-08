@@ -24,7 +24,8 @@ import subprocess
 import sys
 
 from ansys_sphinx_theme import ansys_favicon, get_version_match  # pyright: ignore[reportMissingTypeStubs]
-from sphinx.builders.latex import LaTeXBuilder # pyright: ignore  # pyright: ignore
+from sphinx import addnodes
+from sphinx.builders.latex import LaTeXBuilder  # pyright: ignore  # pyright: ignore
 
 # Add source to path to import package version
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.absolute() / "src"))
@@ -194,6 +195,35 @@ def _rename_api_title(app, docname, source):
         source[0] = source[0].replace(f"{old_title}\n{old_underline}", f"{new_title}\n{new_underline}", 1)
 
 
+HOME_NAV_LABEL = "SAF Product Configuration home"
+
+
+def _rename_home_navigation(app, doctree, _docname):
+    """Replace the theme-generated Home entry with a single labeled root entry."""
+    index_page = app.config.root_doc or app.config.master_doc or "index"
+    root_toc = app.env.tocs[index_page]
+    for toc in root_toc.findall(addnodes.toctree):
+        entries = toc.attributes.get("entries", [])
+        if not entries:
+            continue
+        # The theme re-inserts "Home" for every resolved page, so drop all root entries and add one back.
+        other_entries = [
+            (title, page)
+            for title, page in entries
+            if not (title in ("Home", HOME_NAV_LABEL) and page in ("self", index_page))
+        ]
+        toc.attributes["entries"] = [(HOME_NAV_LABEL, "self"), *other_entries]
+
+
+def _hide_header_navigation_on_landing_page(app, pagename, templatename, context, doctree):
+    """Remove all header tabs from the landing page only."""
+    index_page = app.config.root_doc or app.config.master_doc or "index"
+    if pagename == index_page and "generate_header_nav_html" in context:
+        context["generate_header_nav_html"] = lambda *args, **kwargs: ""
+
+
 def setup(app):
     """Connect Sphinx events."""
     app.connect("source-read", _rename_api_title)
+    app.connect("doctree-resolved", _rename_home_navigation, priority=600)
+    app.connect("html-page-context", _hide_header_navigation_on_landing_page, priority=600)

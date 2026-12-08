@@ -1,12 +1,42 @@
-API reference
-=============
+.. title:: Ansys BDM Python
+.. meta::
+.. meta::
+    :description: Ansys BDM Python API
+    :keywords: Ansys, BDM, Python, API
 
-This section describes ansys-bdm-api endpoints, their capabilities, and how
-to interact with them programmatically.
+
+###############################
+Ansys BDM Python API reference
+###############################
+
+Explore Ansys BDM interfaces for entity handles, storage scopes, and entity writers, along with storage exceptions.
 
 .. toctree::
-   :titlesonly:
    :maxdepth: 3
+   :hidden:
 
-   <span class="nf nf-md-package"></span> ansys.bdm.api</ansys/bdm/api/index>
-   <span class="nf nf-md-package"></span> ansys.bdm.base</ansys/bdm/base/index>
+   ansys/bdm/api/index
+   ansys/bdm/base/index
+
+
+
+.. grid:: 3
+    :gutter: 4
+    :class-container: onboarding-cards
+
+    .. grid-item-card:: :material-outlined:`api;2em` BDM Python API
+        :class-card: highlight-card
+        :link-type: doc
+        :link: ansys/bdm/api/index
+        :shadow: lg
+
+        Explore the Ansys BDM Python API endpoints, their capabilities, and how to interact with them programmatically.
+
+
+    .. grid-item-card:: :material-outlined:`api;2em` BDM Base library
+        :class-card: highlight-card
+        :link-type: doc
+        :link: ansys/bdm/base/index
+        :shadow: lg
+
+        Explore base classes for synchronous and asynchronous storage scopes and the encoder module.

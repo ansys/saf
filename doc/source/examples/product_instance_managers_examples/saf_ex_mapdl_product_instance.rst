@@ -100,7 +100,7 @@ Create the solution definition.
 
   ``instance_created`` tracks whether a MAPDL instance is currently running.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mapdl_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
     :caption: solution/instance_management/mapdl_step.py
     :lines: 32-35
@@ -113,22 +113,22 @@ Create the solution definition.
   * The ``solve_model`` and ``postprocessing`` transactions are decorated with ``@instance`` to indicate they operate on the existing product instance, and call the MAPDL API to solve the model and postprocess the results, respectively.
   * All four long-running transactions pass ``enable_termination_event=True`` so the frontend can track their completion status.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mapdl_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
     :caption: solution/instance_management/mapdl_step.py
     :pyobject: MapdlStep.launch_mapdl
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mapdl_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
     :caption: solution/instance_management/mapdl_step.py
     :pyobject: MapdlStep.solve_model
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mapdl_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
     :caption: solution/instance_management/mapdl_step.py
     :pyobject: MapdlStep.postprocessing
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mapdl_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
     :caption: solution/instance_management/mapdl_step.py
     :pyobject: MapdlStep.shutdown_mapdl

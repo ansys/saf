@@ -71,7 +71,7 @@ Create the solution definition.
 
   The ``log_file`` field on the step model persists the accumulated log content.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :start-at: log_file: EntityHandle = NO_ENTITY
@@ -100,12 +100,12 @@ Create the solution definition.
   The ``generate_process_logs`` transaction method writes the log file and streams each new line as
   it is produced. The ``clear_logs`` transaction method discards the persisted content.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :pyobject: BasicStep.generate_process_logs
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :pyobject: BasicStep.clear_logs

@@ -81,7 +81,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/file_handling_step.py
     :language: python
-    :caption: solution/file_handling_step.py
+    :caption: solution/steps/file_handling_step.py
     :lines: 29-34
     :emphasize-lines: 4-6
 
@@ -101,7 +101,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/file_handling_step.py
     :language: python
-    :caption: solution/file_handling_step.py
+    :caption: solution/steps/file_handling_step.py
     :pyobject: FileHandlingStep.store_my_file_handle
     :dedent:
 
@@ -113,7 +113,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/file_handling_step.py
     :language: python
-    :caption: solution/file_handling_step.py
+    :caption: solution/steps/file_handling_step.py
     :pyobject: FileHandlingStep.store_my_directory_handle
     :dedent:
 
@@ -131,7 +131,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/file_handling_step.py
     :language: python
-    :caption: solution/file_handling_step.py
+    :caption: solution/steps/file_handling_step.py
     :pyobject: FileHandlingStep.access_and_use_method_asset_file
     :dedent:
 

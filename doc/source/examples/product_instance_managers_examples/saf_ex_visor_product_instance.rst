@@ -114,7 +114,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
-    :caption: solution/instance_management/visor_step.py
+    :caption: solution/steps/instance_management/visor_step.py
     :lines: 28-31
     :dedent:
 
@@ -138,27 +138,26 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
-    :caption: solution/instance_management/visor_step.py
+    :caption: solution/steps/instance_management/visor_step.py
     :pyobject: VisorStep.start_visor
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
-    :caption: solution/instance_management/visor_step.py
+    :caption: solution/steps/instance_management/visor_step.py
     :pyobject: VisorStep.show_piston
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
-    :caption: solution/instance_management/visor_step.py
+    :caption: solution/steps/instance_management/visor_step.py
     :pyobject: VisorStep.show_spheres
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
-    :caption: solution/instance_management/visor_step.py
+    :caption: solution/steps/instance_management/visor_step.py
     :pyobject: VisorStep.show_elbow
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
-    :language: python
-    :caption: solution/instance_management/visor_step.py
+    :caption: solution/steps/instance_management/visor_step.py
     :pyobject: VisorStep.shutdown_visor
 
 .. dropdown:: Add VISOR geometry as method assets
@@ -192,7 +191,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
-    :caption: solution/instance_management/visor_step.py
+    :caption: solution/steps/instance_management/visor_step.py
     :lines: 63-65
     :dedent:
 

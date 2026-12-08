@@ -89,7 +89,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :lines: 74
     :dedent:
 
@@ -113,13 +113,13 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :pyobject: BasicStep.generate_process_logs
     :dedent:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :pyobject: BasicStep.clear_logs
     :dedent:
 

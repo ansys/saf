@@ -102,7 +102,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
-    :caption: solution/instance_management/mapdl_step.py
+    :caption: solution/steps/instance_management/mapdl_step.py
     :lines: 32-35
     :dedent:
 
@@ -115,22 +115,22 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
-    :caption: solution/instance_management/mapdl_step.py
+    :caption: solution/steps/instance_management/mapdl_step.py
     :pyobject: MapdlStep.launch_mapdl
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
-    :caption: solution/instance_management/mapdl_step.py
+    :caption: solution/steps/instance_management/mapdl_step.py
     :pyobject: MapdlStep.solve_model
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
-    :caption: solution/instance_management/mapdl_step.py
+    :caption: solution/steps/instance_management/mapdl_step.py
     :pyobject: MapdlStep.postprocessing
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mapdl_step.py
     :language: python
-    :caption: solution/instance_management/mapdl_step.py
+    :caption: solution/steps/instance_management/mapdl_step.py
     :pyobject: MapdlStep.shutdown_mapdl
 
 

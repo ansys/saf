@@ -105,7 +105,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
-    :caption: solution/instance_management/geometry_step.py
+    :caption: solution/steps/instance_management/geometry_step.py
     :lines: 33-37
     :dedent:
 
@@ -118,22 +118,22 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
-    :caption: solution/instance_management/geometry_step.py
+    :caption: solution/steps/instance_management/geometry_step.py
     :pyobject: GeometryStep.launch_geometry
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
-    :caption: solution/instance_management/geometry_step.py
+    :caption: solution/steps/instance_management/geometry_step.py
     :pyobject: GeometryStep.extrude_slot
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
-    :caption: solution/instance_management/geometry_step.py
+    :caption: solution/steps/instance_management/geometry_step.py
     :pyobject: GeometryStep.get_active_design
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
-    :caption: solution/instance_management/geometry_step.py
+    :caption: solution/steps/instance_management/geometry_step.py
     :pyobject: GeometryStep.shutdown_geometry
 
 

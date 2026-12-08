@@ -105,7 +105,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :lines: 33-35
     :dedent:
 
@@ -120,32 +120,32 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.launch_mechanical
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.upload_example_file_to_mechanical
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.initialize_variable_workflow
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.run_script
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.download_output_file
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.shutdown_mechanical
 
 

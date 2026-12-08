@@ -105,7 +105,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
-    :caption: solution/instance_management/fluent_step.py
+    :caption: solution/steps/instance_management/fluent_step.py
     :lines: 30-35
     :dedent:
 
@@ -118,22 +118,22 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
-    :caption: solution/instance_management/fluent_step.py
+    :caption: solution/steps/instance_management/fluent_step.py
     :pyobject: FluentStep.launch_fluent
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
-    :caption: solution/instance_management/fluent_step.py
+    :caption: solution/steps/instance_management/fluent_step.py
     :pyobject: FluentStep.import_mesh
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
-    :caption: solution/instance_management/fluent_step.py
+    :caption: solution/steps/instance_management/fluent_step.py
     :pyobject: FluentStep.run_simulation
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
-    :caption: solution/instance_management/fluent_step.py
+    :caption: solution/steps/instance_management/fluent_step.py
     :pyobject: FluentStep.shutdown_fluent
 
 

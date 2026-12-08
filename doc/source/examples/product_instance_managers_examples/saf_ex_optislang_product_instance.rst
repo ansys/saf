@@ -105,7 +105,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :lines: 37-41
     :dedent:
 
@@ -119,27 +119,27 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.download_example_file
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.launch_optislang
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.evaluate_design
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.refine_design
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.shutdown_optislang
 
 

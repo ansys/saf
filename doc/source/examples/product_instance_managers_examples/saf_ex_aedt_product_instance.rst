@@ -96,7 +96,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :lines: 29-32
     :dedent:
 
@@ -109,22 +109,22 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :pyobject: Maxwell2DSetupVerificationStep.launch_aedt
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :pyobject: Maxwell2DSetupVerificationStep.add_rectangle
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :pyobject: Maxwell2DSetupVerificationStep.analyze_design
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :pyobject: Maxwell2DSetupVerificationStep.shutdown_aedt
 
 

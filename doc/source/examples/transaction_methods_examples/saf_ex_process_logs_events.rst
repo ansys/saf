@@ -73,7 +73,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :start-at: log_file: EntityHandle = NO_ENTITY
     :end-at: log_file: EntityHandle = NO_ENTITY
 
@@ -102,12 +102,12 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :pyobject: BasicStep.generate_process_logs
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :pyobject: BasicStep.clear_logs
 
   The ``generate_process_logs`` method is marked ``@long_running`` so it executes asynchronously, allowing the UI to remain

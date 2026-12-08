@@ -87,7 +87,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :lines: 73
     :dedent:
 
@@ -107,7 +107,7 @@ Create the solution definition.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :pyobject: BasicStep.create_images
     :dedent:
 

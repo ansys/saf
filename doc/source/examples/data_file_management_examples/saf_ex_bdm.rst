@@ -79,7 +79,7 @@ Create the solution definition.
   Declare one ``EntityHandle`` field per blob the step has to reference. The ``NO_ENTITY``
   default value means that the field does not reference any blob yet.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/file_handling_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/file_handling_step.py
     :language: python
     :caption: solution/file_handling_step.py
     :lines: 29-34
@@ -99,7 +99,7 @@ Create the solution definition.
   and assigns the resulting handle to the ``my_file_handle`` field. The content of the file is passed
   from the frontend as a method argument.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/file_handling_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/file_handling_step.py
     :language: python
     :caption: solution/file_handling_step.py
     :pyobject: FileHandlingStep.store_my_file_handle
@@ -111,7 +111,7 @@ Create the solution definition.
   The ``store_my_directory_handle`` transaction method creates a nested directory structure under
   the storage root, writes a file in it, and stores the **whole directory** as a single handle.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/file_handling_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/file_handling_step.py
     :language: python
     :caption: solution/file_handling_step.py
     :pyobject: FileHandlingStep.store_my_directory_handle
@@ -129,7 +129,7 @@ Create the solution definition.
   The ``access_and_use_method_asset_file`` transaction method reads the ``my_asset.txt`` asset and
   sends its content to the frontend as an event.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/file_handling_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/file_handling_step.py
     :language: python
     :caption: solution/file_handling_step.py
     :pyobject: FileHandlingStep.access_and_use_method_asset_file

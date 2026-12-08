@@ -85,7 +85,7 @@ Create the solution definition.
 
   Declare a ``result_files`` field to hold the handle of each generated image.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :lines: 73
@@ -105,7 +105,7 @@ Create the solution definition.
   through ``self.storage_scope.store()``, and collects the returned handles in the
   ``result_files`` field.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :pyobject: BasicStep.create_images

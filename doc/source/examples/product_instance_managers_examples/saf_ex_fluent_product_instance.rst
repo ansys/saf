@@ -103,7 +103,7 @@ Create the solution definition.
   ``instance_created`` tracks whether a Fluent instance is currently running, and the other
   fields store the solver output files produced by the transactions below.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/fluent_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
     :caption: solution/instance_management/fluent_step.py
     :lines: 30-35
@@ -116,22 +116,22 @@ Create the solution definition.
   * The ``import_mesh`` and ``run_simulation`` transactions are decorated with ``@instance`` to indicate they operate on the existing product instance, and call the Fluent API to import a mesh and to run a transient simulation, respectively.
   * All four long-running transactions pass ``enable_termination_event=True`` so the frontend can track their completion status.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/fluent_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
     :caption: solution/instance_management/fluent_step.py
     :pyobject: FluentStep.launch_fluent
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/fluent_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
     :caption: solution/instance_management/fluent_step.py
     :pyobject: FluentStep.import_mesh
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/fluent_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
     :caption: solution/instance_management/fluent_step.py
     :pyobject: FluentStep.run_simulation
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/fluent_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/fluent_step.py
     :language: python
     :caption: solution/instance_management/fluent_step.py
     :pyobject: FluentStep.shutdown_fluent

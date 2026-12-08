@@ -87,7 +87,7 @@ Create the solution definition.
   Declare a ``log_file`` field to hold the handle of the file that accumulates the log
   content. It defaults to ``NO_ENTITY`` until the first line is written.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :lines: 74
@@ -111,13 +111,13 @@ Create the solution definition.
   The ``clear_logs`` transaction method resets ``log_file`` to ``NO_ENTITY`` so that the page
   starts again from an empty file.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :pyobject: BasicStep.generate_process_logs
     :dedent:
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :pyobject: BasicStep.clear_logs

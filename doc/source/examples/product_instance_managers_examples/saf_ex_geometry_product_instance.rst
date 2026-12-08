@@ -103,7 +103,7 @@ Create the solution definition.
   ``body_faces``, ``body_edges``, and ``active_design_name`` store the results of the Geometry
   API calls.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/geometry_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
     :caption: solution/instance_management/geometry_step.py
     :lines: 33-37
@@ -116,22 +116,22 @@ Create the solution definition.
   * The ``extrude_slot`` and ``get_active_design`` transactions are decorated with ``@instance`` to indicate they operate on the existing product instance, and call the Geometry API to extrude a slot and to read the active design, respectively.
   * ``launch_geometry``, ``extrude_slot``, and ``get_active_design`` pass ``enable_termination_event=True`` so the frontend can track their completion status.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/geometry_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
     :caption: solution/instance_management/geometry_step.py
     :pyobject: GeometryStep.launch_geometry
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/geometry_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
     :caption: solution/instance_management/geometry_step.py
     :pyobject: GeometryStep.extrude_slot
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/geometry_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
     :caption: solution/instance_management/geometry_step.py
     :pyobject: GeometryStep.get_active_design
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/geometry_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/geometry_step.py
     :language: python
     :caption: solution/instance_management/geometry_step.py
     :pyobject: GeometryStep.shutdown_geometry

@@ -20,7 +20,7 @@ Explore Ansys BDM interfaces for entity handles, storage scopes, and entity writ
 
 
 
-.. grid:: 3
+.. grid:: 2
     :gutter: 4
     :class-container: onboarding-cards
 

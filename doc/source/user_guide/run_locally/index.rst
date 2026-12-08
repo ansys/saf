@@ -31,3 +31,4 @@ SAF provides two methods to run a solution application on your local machine dur
 
    run_desktop
    docker_compose
+   deployment_migration

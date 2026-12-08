@@ -148,6 +148,9 @@ The solution template creates a ready-to-develop solution that includes:
 * Setup scripts for environment configuration
 * UI components (if selected)
 
+It does not include Docker Compose deployment files. Add them later with :ref:`ug-add-deployment`. The generated
+``.github/workflows/build-image.yml`` workflow builds from ``deployments/Dockerfile`` when that file exists.
+
 
 .. _ug-scaffold-solution-structure:
 
@@ -171,7 +174,7 @@ is not retained in the generated solution.
   │   ├── labeler.yml             # Automatic PR labeling rules
   │   ├── labels.yml              # Repository label definitions
   │   └── workflows/              # CI/CD pipeline definitions
-  │       ├── build-image.yml     # Build container images from deployments/Dockerfile
+  │       ├── build-image.yml     # Build container images when deployments/Dockerfile exists
   │       ├── build-release.yml   # Build installer and publish releases
   │       └── label.yml           # Label automation workflow
   │

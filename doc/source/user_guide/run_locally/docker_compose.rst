@@ -3,8 +3,8 @@
 Run a solution with Docker Compose
 ####################################
 
-SAF solutions can run as containerized services using Docker Compose. Run ``saf add-deployment`` in a solution to
-create the Compose files in the ``deployments/`` directory.
+SAF solutions can run as containerized services using Docker Compose. ``saf new`` does not create deployment
+files. Run ``saf add-deployment`` in a solution to create the Compose files in the ``deployments/`` directory.
 
 .. _ug-add-deployment:
 
@@ -91,6 +91,21 @@ Run the command again to update the files. For each file under ``deployments/``,
 If a ``.bck`` file already exists for a file that the command would replace, the command changes no file. Move or
 delete the ``.bck`` files, then run the command again.
 
+.. _ug-deployment-topology-choice:
+
+Choose single-container or multi-container
+============================================
+
+For new container work, ``saf add-deployment`` defaults to **single-container**. One container runs the API and the
+UI together. The generated Compose files set :envvar:`GLOW_DEPLOYMENT` to ``SingleContainer``.
+
+Use **multi-container** when the API and the UI should run in separate containers. For example, keep the UI in its own
+container when visualization or UI workload should not share resources with the API. Multi-container is a supported
+topology. Its Compose files set :envvar:`GLOW_DEPLOYMENT` to ``DockerCompose``, the deprecated name for
+``MultiContainer``. GLOW still accepts it (see :ref:`environment_variables`).
+
+To switch topology on an existing solution, run ``saf add-deployment`` again with ``--type single-container`` or
+``--type multi-container``, then merge changes from any ``.bck`` files. See :ref:`ug-deployment-migration`.
 
 Container deployment prerequisites
 ===================================

@@ -99,7 +99,7 @@ Create the solution definition.
   Declare a ``data_dict`` field that holds the generated dataset and a ``table_flag`` field
   that tells the frontend whether the dataset is available.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :lines: 73-78
@@ -118,7 +118,7 @@ Create the solution definition.
   Create a ``generate_data`` transaction method that invokes the ``generate_table_data``
   business logic function and stores the result in the step fields.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
     :caption: solution/basic_step.py
     :lines: 190-195

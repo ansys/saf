@@ -112,7 +112,7 @@ Create the solution definition.
   The step stores the VISOR version. ``visor_started`` tracks whether an instance is running.
   Finally, it stores the ``host`` and ``port`` reported by the product manager for the running instance.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/visor_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
     :caption: solution/instance_management/visor_step.py
     :lines: 28-31
@@ -136,27 +136,27 @@ Create the solution definition.
   * ``shutdown_visor`` is decorated with ``@instance`` to reuse and shut down
     the running instance. It also sets ``visor_started`` to ``False``.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/visor_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
     :caption: solution/instance_management/visor_step.py
     :pyobject: VisorStep.start_visor
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/visor_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
     :caption: solution/instance_management/visor_step.py
     :pyobject: VisorStep.show_piston
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/visor_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
     :caption: solution/instance_management/visor_step.py
     :pyobject: VisorStep.show_spheres
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/visor_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
     :caption: solution/instance_management/visor_step.py
     :pyobject: VisorStep.show_elbow
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/visor_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
     :caption: solution/instance_management/visor_step.py
     :pyobject: VisorStep.shutdown_visor
@@ -190,7 +190,7 @@ Create the solution definition.
   A transaction method gets an **asset handle** using the path relative to
   ``method_assets`` and resolves it to a **local path** for the product instance:
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/visor_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/visor_step.py
     :language: python
     :caption: solution/instance_management/visor_step.py
     :lines: 63-65

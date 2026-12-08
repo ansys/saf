@@ -25,6 +25,7 @@ from sphinx.builders.latex import LaTeXBuilder # pyright: ignore
 from ansys.iam.oidc import __version__
 
 THIS_PATH = Path(__file__).parent.resolve()
+SAF_CUSTOM_CSS = Path(__file__).resolve().parents[4] / "doc" / "source" / "_static" / "css" / "custom.css"
 
 # ============================================================================
 # Project information
@@ -158,7 +159,8 @@ linkcheck_ignore = [
 html_theme = "ansys_sphinx_theme"
 html_short_title = html_title = "IAM OIDC"
 html_favicon = ansys_favicon
-html_static_path = ["_static"]
+html_static_path = ["_static", str(SAF_CUSTOM_CSS)]
+html_css_files = ["custom.css"]
 templates_path = ["_templates"]
 html_show_sourcelink = False
 html_compact_lists = False

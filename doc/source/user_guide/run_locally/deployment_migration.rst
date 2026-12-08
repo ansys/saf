@@ -17,11 +17,11 @@ The current SAF CLI layout keeps one shared ``deployments/Dockerfile`` for both 
 (``standalone/``, ``standalone-with-hps/``, ``external/``, and ``distributed-deployment-template/``) contains a
 ``compose.yaml`` file for the topology you selected with ``saf add-deployment``.
 
-.. list-table:: Topology and Compose layout
+.. list-table:: Deployment type and Compose layout
    :header-rows: 1
    :widths: 35 35 30
 
-   * - Topology
+   * - Deployment type
      - Typical Compose services
      - :envvar:`GLOW_DEPLOYMENT` in generated Compose
    * - Single-container
@@ -94,7 +94,7 @@ Compose service names
    :header-rows: 1
    :widths: 30 70
 
-   * - Topology
+   * - Deployment type
      - Service names and images
    * - Single-container
      - One service (for example ``app``) running the ``solution_app`` image target. External deployments use

@@ -72,7 +72,7 @@ The command creates these files:
    │   └── compose.yaml           # Solution using pre-built images
    └── distributed-deployment-template/
        ├── .env
-       └── compose.yaml           # Solution + HPS + Web Portal
+       └── compose.yaml           # Solution on platform network; use via Web Portal
 
 Both types use the same ``deployments/Dockerfile``. The ``compose.yaml`` files are the type that you select.
 

@@ -91,6 +91,7 @@ saf execute {{ cookiecutter.__solution_name }} "uv lock"
 saf run {{ cookiecutter.__solution_name }}           # default run
 saf run {{ cookiecutter.__solution_name }} --debug   # debug mode
 saf run {{ cookiecutter.__solution_name }} --no-ui   # backend only (useful for API-level checks)
+saf run {{ cookiecutter.__solution_name }} --no-ui --no-project   # backend only, no project created
 ```
 
 Additional flags (`--portal`, `--browser`, `--project`, `--env-file`) exist for interactive use; see

@@ -69,12 +69,12 @@ Manual updates
 
 Update these areas when you edit Compose files by hand or when you merge template changes from ``.bck`` files.
 
-Dockerfile
-----------
+``deployments/Dockerfile``
+--------------------------
 
 Use one ``deployments/Dockerfile`` for both topologies. The SAF CLI template builds ``solution_app``,
 ``solution_api``, and ``solution_ui`` targets from that file. External deployments and the generated
-``build-image.yml`` workflow expect images built from this Dockerfile.
+``build-image.yml`` workflow expect images built from that file.
 
 Build workflow
 --------------

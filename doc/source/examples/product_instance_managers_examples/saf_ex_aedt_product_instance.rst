@@ -94,7 +94,7 @@ Create the solution definition.
 
   ``instance_created`` tracks whether an AEDT instance is currently running.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/aedt_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
     :caption: solution/instance_management/aedt_step.py
     :lines: 29-32

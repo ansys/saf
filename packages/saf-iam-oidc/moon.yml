@@ -32,7 +32,6 @@ tasks:
       DISABLE_INTERSPHINX: 'true'
     inputs:
       - "doc/**/*"
-      - "/doc/source/_static/css/custom.css"
       - "pyproject.toml"
       - "/uv.lock"
     options:

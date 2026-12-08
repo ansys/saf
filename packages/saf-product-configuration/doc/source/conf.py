@@ -31,7 +31,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.absolute() / "src"))
 from ansys.saf.product_configuration import __version__
 
 THIS_PATH = Path(__file__).parent.resolve()
-SAF_CUSTOM_CSS = Path(__file__).resolve().parents[4] / "doc" / "source" / "_static" / "css" / "custom.css"
 
 # ============================================================================
 # Project information
@@ -99,8 +98,6 @@ html_favicon = ansys_favicon
 html_theme = "ansys_sphinx_theme"
 html_short_title = html_title = "SAF Product Configuration for Python"
 html_static_path = ["_static"] if (THIS_PATH / "_static").is_dir() else []
-html_static_path.append(str(SAF_CUSTOM_CSS))
-html_css_files = ["custom.css"]
 templates_path = ["_templates"]
 html_show_sourcelink = False
 html_compact_lists = False

@@ -34,8 +34,6 @@ import toml
 # Add local Sphinx extensions directory to the Python path.
 sys.path.insert(0, str(Path(__file__).parent / "_ext"))
 
-SAF_CUSTOM_CSS = Path(__file__).resolve().parents[4] / "doc" / "source" / "_static" / "css" / "custom.css"
-
 # Get version from pyproject.toml
 package_configuration = toml.load(Path(__file__).parent.parent.parent.absolute() / "pyproject.toml")
 version = package_configuration["project"]["version"]
@@ -168,11 +166,10 @@ numpydoc_validation_checks = {
 }
 
 # static path
-html_static_path = ["_static", str(SAF_CUSTOM_CSS)]
+html_static_path = ["_static"]
 
 # css files
 html_css_files = [
-    "custom.css",
     "svg_icons.css",
 ]
 # Add any paths that contain templates here, relative to this directory.

@@ -6,7 +6,7 @@ Migrate container deployments
 Use this page when a solution already has container files from an earlier SAF CLI layout, or when you are moving
 between single-container and multi-container Compose setups.
 
-``saf new`` does not create a ``deployments/`` directory. New container work starts with
+``saf new`` no longer creates a ``deployments/`` directory. New container work starts with
 :ref:`ug-add-deployment`, which defaults to **single-container**. Multi-container remains supported when the API and
 the UI should run in separate containers. See :ref:`ug-deployment-topology-choice`.
 

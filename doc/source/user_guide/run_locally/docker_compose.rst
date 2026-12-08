@@ -3,7 +3,7 @@
 Run a solution with Docker Compose
 ####################################
 
-SAF solutions can run as containerized services using Docker Compose. ``saf new`` does not create deployment
+SAF solutions can run as containerized services using Docker Compose. ``saf new`` no longer creates deployment
 files. Run ``saf add-deployment`` in a solution to create the Compose files in the ``deployments/`` directory.
 
 .. _ug-add-deployment:

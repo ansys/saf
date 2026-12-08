@@ -36,6 +36,7 @@ def _undecorated(callback):
 def test_generate_report_enables_exports_when_generation_succeeds():
     step = SimpleNamespace(
         report_pdf=object(),
+        report_pdf_error="",
         report_pptx=object(),
         report_html_archive=object(),
         report_html_content="<html><body>report</body></html>",
@@ -59,6 +60,7 @@ def test_generate_report_enables_exports_when_generation_succeeds():
 def test_generate_report_warns_when_only_pdf_export_is_unavailable():
     step = SimpleNamespace(
         report_pdf=NO_ENTITY,
+        report_pdf_error="ADR's browser PDF renderer cannot start its subprocess. Retry without `saf run --debug`.",
         report_pptx=object(),
         report_html_archive=object(),
         report_html_content="<html>report</html>",
@@ -75,3 +77,4 @@ def test_generate_report_warns_when_only_pdf_export_is_unavailable():
     notification = notifications[0]
     assert notification["color"] == "orange"
     assert "PDF export is unavailable" in notification["message"]
+    assert "Retry without `saf run --debug`" in notification["message"]

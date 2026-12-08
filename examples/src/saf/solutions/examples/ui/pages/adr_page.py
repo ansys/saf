@@ -102,21 +102,6 @@ def layout() -> html.Div:
                 style={"font-size": "18px", "fontStyle": "italic"},
             ),
             dmc.Space(h=20),
-            dmc.Alert(
-                dmc.Text(
-                    [
-                        "⚠️ This example requires an Ansys Dynamic Reporting installation. Set the "
-                        "ADR_INSTALLATION_DIRECTORY environment variable in the .env file of this solution, "
-                        "or in the system environment. For example, set "
-                        "ADR_INSTALLATION_DIRECTORY=C:\\Program Files\\ANSYS Inc\\v271\\ADR.\n",
-                    ],
-                    style={"whiteSpace": "pre-line"},
-                    size="md",
-                ),
-                title="Warning",
-                color="yellow",
-            ),
-            dmc.Space(h=20),
             html.Div(id="adr-page-availability-alert", children=_adr_starting_alert()),
             dmc.Group(
                 [
@@ -220,7 +205,16 @@ def _adr_not_available_alert(message: str, error_details: str | None = None) -> 
     children = [dmc.Text(message)]
     if error_details:
         children.append(dmc.Text(f"Details: {error_details}", size="sm", c="dimmed"))
-    children.append(dmc.Text("Report generation is disabled. See the logs for more details.", size="sm", c="dimmed"))
+    children.append(
+        dmc.Text(
+            "⚠️ This example requires an Ansys Dynamic Reporting installation. Set the "
+            "ADR_INSTALLATION_DIRECTORY environment variable in the .env file of this solution, "
+            "or in the system environment. For example, set "
+            "ADR_INSTALLATION_DIRECTORY=C:\\Program Files\\ANSYS Inc\\v271\\ADR.",
+            size="sm",
+            c="dimmed",
+        )
+    )
     return dmc.Alert(children, title="Ansys Dynamic Reporting is not available", color="red", mb="md")
 
 
@@ -371,10 +365,13 @@ def generate_report(n_clicks: int, project: ExamplesSolution) -> tuple[Any, bool
 
     pdf_disabled, pptx_disabled, html_disabled = _get_export_buttons_disabled(step)
     if pdf_disabled:
+        pdf_error = step.report_pdf_error
+        message = "The report was generated successfully, but the PDF export is unavailable."
+        message += f" Details: {pdf_error}" if pdf_error else " See the logs for details."
         notification = _notification(
             "adr-page-generate-notification",
             "Report generated with limited exports",
-            "The report was generated successfully, but the PDF export is unavailable. See the logs for details.",
+            message,
             "orange",
         )
     else:

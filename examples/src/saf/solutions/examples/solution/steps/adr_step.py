@@ -66,6 +66,7 @@ class AdrStep(StepModel):
 
     # Exported report files
     report_pdf: EntityHandle = NO_ENTITY
+    report_pdf_error: str = ""
     report_pptx: EntityHandle = NO_ENTITY
     report_html_archive: EntityHandle = NO_ENTITY
 
@@ -86,7 +87,7 @@ class AdrStep(StepModel):
     @transaction(
         self=StepSpec(
             download=["project_tag"],
-            upload=["report_html_content", "report_pdf", "report_pptx", "report_html_archive"],
+            upload=["report_html_content", "report_pdf", "report_pdf_error", "report_pptx", "report_html_archive"],
         ),
     )
     def generate_report(self) -> None:
@@ -165,13 +166,17 @@ class AdrStep(StepModel):
     def _export_pdf(self, adr: ADR, item_filter: str) -> None:
         """Export the report as PDF without failing the other report formats."""
         self.report_pdf = NO_ENTITY
+        self.report_pdf_error = ""
         try:
             pdf_content = export_report_pdf(adr, item_filter)
             self.report_pdf = self.storage_scope.store_stream(
                 pdf_content, relative_location=Path("adr_reference_report.pdf")
             )
-        except Exception:
+        except Exception as error:
+            self.report_pdf_error = str(error)
             logger.warning(
-                "Failed to export the ADR reference report as PDF. The report remains available in the other formats.",
+                "Failed to export the ADR reference report as PDF: %s. "
+                "The report remains available in the other formats.",
+                error,
                 exc_info=True,
             )

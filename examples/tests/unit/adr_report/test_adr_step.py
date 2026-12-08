@@ -35,5 +35,7 @@ def test_pdf_export_failure_does_not_raise_or_keep_a_stale_pdf(monkeypatch, capl
         step._export_pdf(Mock(), "item-filter")
 
     assert step.report_pdf == NO_ENTITY
+    assert step.report_pdf_error == "browser subprocess unavailable"
     assert pdf_export.call_count == 1
     assert "report remains available in the other formats" in caplog.text
+    assert "browser subprocess unavailable" in caplog.text

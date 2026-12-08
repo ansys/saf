@@ -123,7 +123,7 @@ def _is_windows_debug_subprocess_error(error: Exception) -> bool:
 
     current_error: BaseException | None = error
     while current_error is not None:
-        if isinstance(current_error, NotImplementedError) and "subprocess" in str(current_error).casefold():
+        if isinstance(current_error, NotImplementedError):
             return True
         current_error = current_error.__cause__ or current_error.__context__
     return False

@@ -29,7 +29,7 @@ def test_export_report_pdf_identifies_windows_debug_subprocess_failure(monkeypat
 
     def render_pdf(**kwargs):
         try:
-            raise NotImplementedError("subprocesses are not supported")
+            raise NotImplementedError()
         except NotImplementedError as cause:
             raise RuntimeError("Browser PDF rendering failed") from cause
 

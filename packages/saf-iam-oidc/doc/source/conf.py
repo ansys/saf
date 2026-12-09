@@ -141,7 +141,6 @@ copybutton_prompt_is_regexp = True
 # LaTeX configuration
 # ============================================================================
 
-LaTeXBuilder.supported_image_types = ["image/png", "image/pdf", "image/svg+xml"]
 
 # ============================================================================
 # Link check

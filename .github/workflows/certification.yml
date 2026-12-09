@@ -251,7 +251,7 @@ jobs:
         shell: bash
         run: cat "dist/packages/${PACKAGE}-vuln.md" >> $GITHUB_STEP_SUMMARY
 
-      - uses: ansys/saf-devops/check-deps-vulnerabilities@vgelbgra/fix-policy-file-location # v1.5.0
+      - uses: ansys/saf-devops/check-deps-vulnerabilities@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           python-version: ${{ vars.PYTHON_VERSION }}
           working-directory: packages/${{ needs.pre-certification.outputs.library-name

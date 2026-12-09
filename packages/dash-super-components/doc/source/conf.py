@@ -73,7 +73,7 @@ html_theme_options = {
         "image_dark": "_static/logos/endorsed-ansys-logos-gold-white-rgb.svg",
     },
     # "logo_link": "https://docs.pyansys.com",
-    "github_url": "https://github.com/ansys/super-components-for-dash",
+    "github_url": "https://github.com/ansys/saf/tree/main/packages/dash-super-components",
     "show_prev_next": False,
     "show_breadcrumbs": True,
     "collapse_navigation": True,

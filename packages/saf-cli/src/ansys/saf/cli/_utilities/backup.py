@@ -32,7 +32,8 @@ class BackupManager:
     When used as a context manager, ``__enter__`` snapshots the solution module directory
     and backs up all provided files upfront (non-existent files are silently skipped).
     On exception, ``__exit__`` removes newly created files and restores all backed-up files;
-    the backup directory is always removed on exit.
+    it also removes the parent directories of ``files_to_backup`` that it created, if they are empty.
+    The backup directory is always removed on exit.
 
     Attributes:
         solution_root_dir: The root directory of the solution.
@@ -77,6 +78,7 @@ class BackupManager:
         self._preexisting_paths: set[str] = set()
         self._backup_mapping: dict[Path, Path] = {}
         self._missing_files_to_remove_on_restore: set[Path] = set()
+        self._missing_parent_dirs: set[Path] = set()
         self._snapshot_taken = False
 
     def _snapshot_directory_paths(self) -> set[str]:
@@ -116,6 +118,18 @@ class BackupManager:
             except OSError as e:
                 click.secho(
                     f"Warning: Failed cleanup: {target} ({e})",
+                    fg="yellow",
+                )
+
+    def _remove_new_empty_parent_dirs(self) -> None:
+        """Remove the parent directories of ``files_to_backup`` created since the snapshot, if they are empty."""
+        for directory in sorted(self._missing_parent_dirs, key=lambda path: len(path.parts), reverse=True):
+            try:
+                if directory.is_dir() and not any(directory.iterdir()):
+                    directory.rmdir()
+            except OSError as e:
+                click.secho(
+                    f"Warning: Failed cleanup: {directory} ({e})",
                     fg="yellow",
                 )
 
@@ -163,6 +177,9 @@ class BackupManager:
         self._missing_files_to_remove_on_restore = {
             file_path for file_path, _ in self._files_to_backup if not file_path.exists()
         }
+        self._missing_parent_dirs = {
+            parent for file_path, _ in self._files_to_backup for parent in file_path.parents if not parent.exists()
+        }
         self._snapshot_taken = True
 
         # Back up specified files
@@ -177,6 +194,8 @@ class BackupManager:
                 self._rollback_newly_created_files_and_empty_dirs()
                 # Restore all backed-up files
                 self._restore_files()
+                # Remove the directories created for the new files
+                self._remove_new_empty_parent_dirs()
         finally:
             # Always cleanup backup directory
             shutil.rmtree(self._backup_dir, ignore_errors=True)

@@ -219,6 +219,31 @@ def test_existing_backup_blocks_every_write(tmp_path: Path):
     assert existing_backup.read_text(encoding="utf-8") == "keep me\n"
 
 
+def _fail_on_nth_write(monkeypatch: pytest.MonkeyPatch, n: int) -> None:
+    """Make the ``n``-th ``Path.write_bytes`` call raise, as a disk or permission error would."""
+    original = Path.write_bytes
+    calls = {"count": 0}
+
+    def write_bytes(self: Path, data: bytes) -> int:
+        calls["count"] += 1
+        if calls["count"] == n:
+            raise OSError("disk full")
+        return original(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", write_bytes)
+
+
+@pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
+def test_failed_write_on_new_solution_leaves_no_deployments_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    root = _scaffold(tmp_path)
+    _fail_on_nth_write(monkeypatch, 6)
+
+    with pytest.raises(OSError, match="disk full"):
+        add_deployment_to_solution(SOLUTION_NAME, root, "single-container", "dash")
+
+    assert not _deployments(root).exists()
+
+
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
 def test_no_ui_solution_omits_ui_from_dockerfile_and_compose(tmp_path: Path):
     root = _scaffold(tmp_path, ui_framework="none")

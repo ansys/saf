@@ -1,12 +1,12 @@
 .. title:: SAF BDM Python
 .. meta::
 .. meta::
-    :description: Ansys BDM Python API
-    :keywords: Ansys, BDM, Python, API
+    :description: SAF BDM Python API
+    :keywords: Ansys, SAF, BDM, Python, API
 
 
 ###############################
-Ansys BDM Python API reference
+SAF BDM Python API reference
 ###############################
 
 Explore SAF BDM (Blob Data Management) interfaces for entity handles, storage scopes, and entity writers, along with storage exceptions.

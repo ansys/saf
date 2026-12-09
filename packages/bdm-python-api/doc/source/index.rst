@@ -1,6 +1,5 @@
 .. title:: SAF BDM Python
 .. meta::
-.. meta::
     :description: SAF BDM Python API
     :keywords: Ansys, SAF, BDM, Python, API
 

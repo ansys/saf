@@ -42,6 +42,14 @@ Verify that you have fulfilled all the knowledge, software, and design prerequis
     :shadow: lg
 
     Install the SAF CLI tool to create, build, and manage SAF-based solutions.
+  
+  .. grid-item-card:: :material-outlined:`inventory_2;1.75em` :ref:`prerequisites_uv`
+    :class-card: highlight-card
+    :link-type: doc
+    :link: uv
+    :shadow: lg
+
+    Install UV to manage dependencies for UV-based SAF solutions.
 
   .. grid-item-card:: :material-outlined:`extension;1.75em` :ref:`prerequisites_solutions_manager`
     :class-card: highlight-card
@@ -91,6 +99,7 @@ Verify that you have fulfilled all the knowledge, software, and design prerequis
   python_interpreter
   vscode
   saf_cli
+  uv
   solutions_manager
   ms_build_tools
   windows_long_paths

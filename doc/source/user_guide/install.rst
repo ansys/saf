@@ -80,8 +80,8 @@ the solution and its dependencies into ``.venv`` within the application root dir
 Existing Poetry solutions retain their installation behavior and display a deprecation
 notice. Installing a solution does not convert it to another backend.
 
-For UV solutions, install UV and make its executable available on ``PATH`` before
-running ``saf install``. SAF uses its current Python interpreter, which must satisfy
+For UV solutions, :ref:`install UV <prerequisites_uv>` and make its executable available on
+``PATH`` before running ``saf install``. SAF uses its current Python interpreter, which must satisfy
 the solution's ``[project].requires-python`` requirement. UV creates or updates
 ``uv.lock`` as necessary; an up-to-date lock retains its resolved versions.
 

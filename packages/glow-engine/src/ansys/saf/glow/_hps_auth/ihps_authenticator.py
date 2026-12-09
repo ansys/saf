@@ -26,6 +26,7 @@ class IHpsAuthenticator(Protocol):
     _refresh_token: str = ""
     _hps_user: str = ""
     _hps_pwd: str = ""
+    _hps_api_key: str = ""
 
     @contextmanager
     def get_hps_client(  # pyright: ignore[reportUnknownParameterType]
@@ -41,5 +42,8 @@ class IHpsAuthenticator(Protocol):
 
         if self._hps_user and self._hps_pwd:
             return HpsAuthenticationType.USER_PASSWORD
+
+        if self._hps_api_key:
+            return HpsAuthenticationType.API_KEY
 
         return HpsAuthenticationType.KEYCLOAK_INTERACTIVE

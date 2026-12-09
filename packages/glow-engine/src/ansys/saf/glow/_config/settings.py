@@ -79,6 +79,12 @@ def auth_disabled_from_environment() -> bool:
         raise ValueError(f"{GLOW_AUTH_DISABLED} must be a valid boolean value.") from exc
 
 
+def _hps_url(host: str, port: int) -> str:
+    if not host.startswith(("http://", "https://")):
+        host = f"https://{host}"
+    return f"{host}:{port}/hps"
+
+
 class Settings(BaseSettings):
     """Configuration variables read from the environment from within
     GLOW containers. Currently this is only used for parsing
@@ -167,6 +173,11 @@ class Settings(BaseSettings):
     glow_hps_port: int | None = Field(
         default=None,
         description="The port where the HPS where the application to submit jobs to HPS will be running.",
+    )
+    glow_hps_api_key: str = Field(
+        default="",
+        repr=False,
+        description="HPS API key for desktop authentication.",
     )
     glow_hps_username: str = Field(
         default="",
@@ -498,7 +509,9 @@ class Settings(BaseSettings):
     def computed_glow_product_instance_system_uri(self) -> str | None:
         if self.glow_product_instance_system == ProductInstanceSystemType.HPS:
             if self.computed_glow_product_instance_system_host and self.computed_glow_product_instance_system_port:
-                return f"https://{self.computed_glow_product_instance_system_host}:{self.computed_glow_product_instance_system_port}/hps"
+                return _hps_url(
+                    self.computed_glow_product_instance_system_host, self.computed_glow_product_instance_system_port
+                )
             else:
                 return None
         elif self.glow_product_instance_system == ProductInstanceSystemType.PIM:
@@ -543,7 +556,7 @@ class Settings(BaseSettings):
     @property
     def computed_glow_hps_url(self) -> str | None:
         if self.computed_glow_hps_host and self.computed_glow_hps_port:
-            return f"https://{self.computed_glow_hps_host}:{self.computed_glow_hps_port}/hps"
+            return _hps_url(self.computed_glow_hps_host, self.computed_glow_hps_port)
         return None
 
     @property

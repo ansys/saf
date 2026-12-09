@@ -133,6 +133,7 @@ def test_default_settings(monkeypatch: pytest.MonkeyPatch):
         "glow_auth_service_account_client_id": None,
         "glow_auth_service_account_client_secret": None,
         "glow_hps_host": "127.0.0.1",
+        "glow_hps_api_key": "",
         "glow_hps_password": "",
         "glow_hps_port": None,
         "glow_hps_username": "",
@@ -503,6 +504,24 @@ def test_computed_hps_configuration_with_pim(monkeypatch: pytest.MonkeyPatch):
     assert settings.glow_hps_port == 8443
     assert settings.computed_glow_hps_host == "localhost"
     assert settings.computed_glow_hps_port == 8443
+
+
+@pytest.mark.parametrize(
+    ("host", "expected_url"),
+    [
+        ("localhost", "https://localhost:60551/hps"),
+        ("http://127.0.0.1", "http://127.0.0.1:60551/hps"),
+        ("https://localhost", "https://localhost:60551/hps"),
+    ],
+)
+def test_hps_host_scheme_is_used_for_jobs_and_instances(monkeypatch: pytest.MonkeyPatch, host: str, expected_url: str):
+    monkeypatch.setenv(GLOW_PRODUCT_INSTANCE_SYSTEM, "HPS")
+    monkeypatch.setenv(GLOW_HPS_HOST, host)
+    monkeypatch.setenv(GLOW_HPS_PORT, "60551")
+    settings = Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+
+    assert settings.computed_glow_hps_url == expected_url
+    assert settings.computed_glow_product_instance_system_uri == expected_url
 
 
 def test_computed_hps_configuration_with_hps(monkeypatch: pytest.MonkeyPatch):

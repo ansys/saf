@@ -1,4 +1,4 @@
-.. title:: Ansys BDM Python
+.. title:: SAF BDM Python
 .. meta::
 .. meta::
     :description: Ansys BDM Python API
@@ -9,7 +9,7 @@
 Ansys BDM Python API reference
 ###############################
 
-Explore Ansys BDM interfaces for entity handles, storage scopes, and entity writers, along with storage exceptions.
+Explore SAF BDM (Blob Data Management) interfaces for entity handles, storage scopes, and entity writers, along with storage exceptions.
 
 .. toctree::
    :maxdepth: 3
@@ -30,7 +30,7 @@ Explore Ansys BDM interfaces for entity handles, storage scopes, and entity writ
         :link: ansys/bdm/api/index
         :shadow: lg
 
-        Explore the Ansys BDM Python API endpoints, their capabilities, and how to interact with them programmatically.
+        Explore the SAF BDM Python API endpoints, their capabilities, and how to interact with them programmatically.
 
 
     .. grid-item-card:: :material-outlined:`api;2em` BDM Base library
@@ -39,4 +39,4 @@ Explore Ansys BDM interfaces for entity handles, storage scopes, and entity writ
         :link: ansys/bdm/base/index
         :shadow: lg
 
-        Explore base classes for synchronous and asynchronous storage scopes and the encoder module.
+        Explore SAF BDM base classes for synchronous and asynchronous storage scopes and the encoder module.

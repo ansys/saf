@@ -59,7 +59,7 @@ a snippet below feels out of context.
 .. dropdown:: Complete ``game_of_life_step.py``
     :icon: code
 
-    .. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/game_of_life_step.py
+    .. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/steps/game_of_life_step.py
         :language: python
         :caption: solution/game_of_life_step.py
         :lines: 20-
@@ -240,7 +240,7 @@ Typed fields
 
 For the Game of Life, three inputs and two outputs are enough:
 
-.. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/game_of_life_step.py
+.. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/steps/game_of_life_step.py
     :language: python
     :caption: solution/game_of_life_step.py
     :start-at: class GameOfLifeStep
@@ -259,7 +259,7 @@ The first three fields are **inputs**: the user drives them from the UI. The las
 The imports the step needs are equally short — the SAF primitives on one side, your own
 business logic on the other:
 
-.. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/game_of_life_step.py
+.. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/steps/game_of_life_step.py
     :language: python
     :caption: solution/game_of_life_step.py
     :start-at: from ansys.saf.glow.solution
@@ -347,7 +347,7 @@ Writing a blocking transaction
 The user picks a pattern in the UI and immediately wants to see it drawn on the grid. That is
 a tiny, instantaneous computation, so a plain **blocking** transaction is the right tool:
 
-.. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/game_of_life_step.py
+.. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/steps/game_of_life_step.py
     :language: python
     :caption: solution/game_of_life_step.py
     :pyobject: GameOfLifeStep.display_initial_state
@@ -450,7 +450,7 @@ Two more SAF features cover exactly this:
 
 Here is the resulting transaction:
 
-.. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/game_of_life_step.py
+.. literalinclude:: ../../../../../examples/src/saf/solutions/examples/solution/steps/game_of_life_step.py
     :language: python
     :caption: solution/game_of_life_step.py
     :pyobject: GameOfLifeStep.simulate

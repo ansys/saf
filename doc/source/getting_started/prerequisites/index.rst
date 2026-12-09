@@ -42,7 +42,7 @@ Verify that you have fulfilled all the knowledge, software, and design prerequis
     :shadow: lg
 
     Install the SAF CLI tool to create, build, and manage SAF-based solutions.
-  
+
   .. grid-item-card:: :material-outlined:`inventory_2;1.75em` :ref:`prerequisites_uv`
     :class-card: highlight-card
     :link-type: doc

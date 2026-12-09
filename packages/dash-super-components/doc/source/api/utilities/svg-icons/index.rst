@@ -5,8 +5,9 @@ SVG icons
 
 Module: ``ansys.solutions.dash_super_components.utils.svg_icons``
 
-For an overview of icon options and usage guidance, see the :ref:`ref_icons`
-page in the User Guide.
+For an overview of icon options and usage guidance, see
+`Icons <https://saf.ansys.com/version/stable/user_guide/frontend/dash/dash_super_components/dash_super_components_usage/icons.html>`_
+in the user guide.
 
 .. currentmodule:: ansys.solutions.dash_super_components.utils.svg_icons
 

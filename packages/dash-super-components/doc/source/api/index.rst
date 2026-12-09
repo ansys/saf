@@ -1,3 +1,5 @@
+:orphan:
+
 .. _ref_api_index:
 
 API reference
@@ -14,11 +16,4 @@ into two sections:
   that utilize the library.
 
 For usage examples, screenshots, and configuration guides, see the
-:ref:`ref_user_guide` section.
-
-.. toctree::
-   :maxdepth: 1
-   :hidden:
-
-   components/index
-   utilities/index
+`Dash Super Components user guide <https://saf.ansys.com/version/stable/user_guide/frontend/dash/dash_super_components/index.html>`_.

@@ -55,7 +55,7 @@ dependencies = [
   "opentelemetry-instrumentation-flask>=0,<1.0",
   "opentelemetry-instrumentation-httpx>=0.65b0,<1.0",   # Minimum version compatible with httpx2
   "opentelemetry-instrumentation-logging>=0,<1.0",
-  "opentelemetry-sdk>=1.39,<2.0",
+  "opentelemetry-sdk>=1.46,<2.0",
   "psutil>=7.0,<8.0",
   "pydantic>=2.13.4,<3.0",
   "pydantic-settings>=2.0.2,!=2.6.0,<3.0",              # In 2.6.0, they changed how Settings.model_validate() works, breaking everything: https://github.com/pydantic/pydantic-settings/issues/445. It was fixed in 2.6.1.

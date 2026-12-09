@@ -93,8 +93,11 @@ When you complete this example, you can expect the following output in the solut
   :open:
 
   Set the ``ADR_INSTALLATION_DIRECTORY`` environment variable to the ADR installation directory,
-  either in the ``.env`` file of the solution or in the system environment. The ``.env`` file
-  takes precedence:
+  either in the solution's ``.env`` file or in the system environment. ADR first uses the value
+  from ``.env`` if it points to an existing directory. If that value is missing or invalid, ADR
+  checks the system environment variable. If neither value points to an existing directory, ADR
+  reports that the variable is not set when neither source defines it, or that the configured
+  installation directory does not exist when a value is present:
 
   .. code-block:: text
     :caption: .env
@@ -525,9 +528,10 @@ Write the business logic. All the ADR code of the example is grouped in the
     :pyobject: export_report_pdf
 
   .. warning::
-    On Windows, the headless browser can't be started when the solution runs in debug mode.
-    In that case, the export raises an explicit error asking you to run the solution without
-    ``saf run --debug``.
+    On Windows, a headless-browser subprocess failure in debug mode is reported with a targeted
+    error asking you to retry without ``saf run --debug``. Other PDF export errors are passed
+    through unchanged. The step handles either error as an unavailable PDF export, so a PDF
+    failure alone does not fail report generation.
 
 
 .. _saf-ex-adr-report-backend:
@@ -742,7 +746,9 @@ Expose the solution definition in the UI.
 
   ``initialize_adr_page`` runs when the page opens. It checks that ADR is available, sets the
   project tag, and calls the ``initialize_adr`` transaction. Once ADR is set up, it enables the
-  **Generate Report** button and restores the last generated report and the available exports.
+  **Generate Report** button and restores the last generated report and the available exports. If
+  ADR is unavailable or setup fails, a red alert displays the available error details and keeps
+  report generation and exports disabled.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python
@@ -755,8 +761,11 @@ Expose the solution definition in the UI.
   ``generate_report`` calls the ``generate_report`` transaction. On success, it displays the
   report in the iframe and enables the exports that were produced. If the PDF export failed, the
   **Export PDF** button stays disabled and an orange notification explains that the report was
-  generated with limited exports, including the PDF error details. On report-generation failure,
-  it displays the error message of the transaction.
+  generated with limited exports. It includes the PDF error message, or directs the user to the
+  logs if no message was saved. On Windows, the debug-mode subprocess error recommends retrying
+  without ``saf run --debug``. A failure during report creation, HTML export, or PowerPoint
+  export fails the transaction; a red alert shows the transaction error details and a red
+  notification reports the failure.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python
@@ -768,7 +777,9 @@ Expose the solution definition in the UI.
 
   Each export button has its own callback. They all use ``_download_export``, which gets the
   exported file from BDM with ``project.storage_scope.get_cached`` and sends it to the browser
-  with ``dcc.send_bytes``.
+  with ``dcc.send_bytes``. If an export is unavailable, the page shows an orange notification. If
+  reading or sending an available export fails, the error is logged and a red notification
+  includes the failure details.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python

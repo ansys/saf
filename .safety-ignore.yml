@@ -3,3 +3,6 @@ security:
     SFTY-20261104-67114:
       reason: "CVE-2026-126190 is documented in the product-specific VEX statements."
       expires: null
+    SFTY-20261104-33783:
+      reason: "CVE-2026-126191 (soupsieve 2.10, Python < 3.11.5 only) is documented in the product-specific VEX statements."
+      expires: null

@@ -21,14 +21,17 @@ from click.testing import CliRunner
 import pytest
 
 from ansys.saf.cli._cli.main import saf
+from ansys.saf.cli._config.const import UI_FRAMEWORKS
 from ansys.saf.cli._solutions.deployment import (
     DEPLOYMENT_TEMPLATES,
+    DEPLOYMENT_TYPES,
     DeploymentType,
     FileAction,
     PlannedFile,
     add_deployment_to_solution,
 )
 from ansys.saf.cli._solutions.scaffolding import create_solution
+from tests.outcome_checks import EXPECTED_DEPLOYMENT_STRUCTURE, check_deployment_structure
 
 SOLUTION_NAME = "deploy_solution"
 NAMESPACE = "saf.solutions"
@@ -58,19 +61,16 @@ def _set_glow_version(root: Path, version: str) -> None:
 
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
-@pytest.mark.parametrize("deployment_type", ["single-container", "multi-container"])
-def test_add_deployment_creates_all_files(tmp_path: Path, deployment_type: DeploymentType):
-    root = _scaffold(tmp_path)
+@pytest.mark.parametrize("ui_framework", UI_FRAMEWORKS)
+@pytest.mark.parametrize("deployment_type", DEPLOYMENT_TYPES)
+def test_add_deployment_creates_all_files(tmp_path: Path, deployment_type: DeploymentType, ui_framework: str):
+    root = _scaffold(tmp_path, ui_framework=ui_framework)
 
-    results = add_deployment_to_solution(SOLUTION_NAME, root, deployment_type, "dash")
+    results = add_deployment_to_solution(SOLUTION_NAME, root, deployment_type, ui_framework)
 
     assert {file.action for file in results} == {"created"}
-    assert (_deployments(root) / "Dockerfile").is_file()
-    assert (_deployments(root) / "supervisord.conf").is_file()
-    assert (_deployments(root) / "healthcheck.sh").is_file()
-    for template in DEPLOYMENT_TEMPLATES:
-        assert (_deployments(root) / template / ".env").is_file()
-        assert (_deployments(root) / template / "compose.yaml").is_file()
+    assert sorted(file.relative_path for file in results) == sorted(EXPECTED_DEPLOYMENT_STRUCTURE)
+    check_deployment_structure(root)
 
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
@@ -156,6 +156,7 @@ def test_identical_files_are_left_unchanged_without_backup(tmp_path: Path):
 
     assert {file.action for file in results} == {"unchanged"}
     assert not list(_deployments(root).rglob("*.bck"))
+    check_deployment_structure(root)
 
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
@@ -183,6 +184,7 @@ def test_differing_file_is_moved_to_bck_and_replaced(tmp_path: Path):
     assert _actions(results)["deployments/standalone/.env"] == "replaced"
     assert (_deployments(root) / "standalone" / ".env.bck").read_text(encoding="utf-8") == "MY_CUSTOM_SETTING=1\n"
     assert "APP_NAME=" in env_file.read_text(encoding="utf-8")
+    check_deployment_structure(root, expected_backups={"deployments/standalone/.env"})
 
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
@@ -192,9 +194,10 @@ def test_switching_type_replaces_compose_and_keeps_shared_files(tmp_path: Path):
 
     results = _actions(add_deployment_to_solution(SOLUTION_NAME, root, "single-container", "dash"))
 
+    compose_files = {f"deployments/{template}/compose.yaml" for template in DEPLOYMENT_TEMPLATES}
+    assert {path for path, action in results.items() if action == "replaced"} == compose_files
     assert results["deployments/Dockerfile"] == "unchanged"
-    assert results["deployments/standalone/compose.yaml"] == "replaced"
-    assert (_deployments(root) / "standalone" / "compose.yaml.bck").is_file()
+    check_deployment_structure(root, expected_backups=compose_files)
 
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")

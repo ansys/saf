@@ -70,7 +70,7 @@ Install Docker
 
 
 Debug HPS test startup failures
-------------------------------
+--------------------------------
 
 When SAF tests start a local HPS deployment, startup failures print container status and
 Docker Compose logs to the test output. The same diagnostics are appended to

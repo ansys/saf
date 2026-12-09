@@ -99,9 +99,9 @@ Create the solution definition.
   want to display in the solution UI. Declare these as step fields, alongside the
   parameters that control the shape of the curve.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :lines: 73-88
     :emphasize-lines: 8-16
     :dedent:
@@ -118,9 +118,9 @@ Create the solution definition.
   Create a ``compute_butterfly_curve`` transaction method that invokes the
   ``compute_butterfly_curve`` business logic function and stores the result in the step fields.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :lines: 197-224
     :dedent:
 

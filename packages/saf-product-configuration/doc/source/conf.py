@@ -113,7 +113,7 @@ html_context = {
 }
 
 html_theme_options = {
-    "github_url": "https://github.com/ansys/saf-product-configuration",
+    "github_url": "https://github.com/ansys/saf/tree/main/packages/saf-product-configuration",
     "contact_mail": "solution-applications.maintainers@ansys.com",
     "use_edit_page_button": False,
     "logo": {

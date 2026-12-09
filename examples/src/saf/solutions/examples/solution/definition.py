@@ -39,7 +39,6 @@ from saf.solutions.examples.solution.steps.long_transaction_step import LongTran
 from saf.solutions.examples.solution.steps.pump.pump_model_setup_step import PumpModelSetupStep
 from saf.solutions.examples.solution.steps.pump.pump_report_step import PumpReportStep
 from saf.solutions.examples.solution.steps.pump.pump_solve_step import PumpSolveStep
-from saf.solutions.examples.solution.adr_step import AdrStep
 
 
 class Steps(StepsModel):

@@ -550,13 +550,14 @@ Create the solution definition.
 
   * ``project_tag``: the tag selecting the items of the current project, set by the frontend.
   * ``report_html_content``: the rendered report, displayed in the solution UI.
+  * ``report_pdf_error``: the PDF export error, displayed when the report is generated with limited exports.
   * ``report_pdf``, ``report_pptx``, and ``report_html_archive``: the exported files, stored as
     ``EntityHandle`` fields with BDM.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
     :language: python
     :caption: solution/steps/adr_step.py
-    :lines: 61-70
+    :lines: 61-71
     :dedent:
 
 .. important::
@@ -605,8 +606,10 @@ Create the solution definition.
     :pyobject: AdrStep._export_pptx
 
   The PDF export depends on the headless browser of the ADR installation. If it fails,
-  ``_export_pdf`` logs a warning and leaves ``report_pdf`` empty instead of failing the whole
-  transaction, so that the report remains available in the other formats.
+  ``_export_pdf`` logs a warning with the exception and traceback, stores the error message in
+  ``report_pdf_error``, and leaves ``report_pdf`` empty instead of failing the whole transaction.
+  The report remains available in the other formats, and the frontend includes the error details
+  in its limited-exports notification.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
     :language: python
@@ -752,7 +755,8 @@ Expose the solution definition in the UI.
   ``generate_report`` calls the ``generate_report`` transaction. On success, it displays the
   report in the iframe and enables the exports that were produced. If the PDF export failed, the
   **Export PDF** button stays disabled and an orange notification explains that the report was
-  generated with limited exports. On failure, it displays the error message of the transaction.
+  generated with limited exports, including the PDF error details. On report-generation failure,
+  it displays the error message of the transaction.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python

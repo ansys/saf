@@ -21,6 +21,7 @@
 
 from ansys.saf.glow.solution import Solution, StepsModel
 
+from saf.solutions.examples.solution.steps.adr_step import AdrStep
 from saf.solutions.examples.solution.steps.basic_step import BasicStep
 from saf.solutions.examples.solution.steps.beam_bending_report_step import BeamBendingReportStep
 from saf.solutions.examples.solution.steps.beam_bending_step import BeamBendingStep

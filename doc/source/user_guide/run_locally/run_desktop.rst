@@ -294,6 +294,11 @@ UI and display options
    * - ``--no-ui``
      - Runs the solution without starting the UI server.
 
+   * - ``--no-project``
+     - Does not create or select a project at startup. Use it with ``--no-ui`` to run only the backend, for
+       example to expose the MCP server. It is also accepted with ``--portal``, which never creates a project.
+       It cannot be used with ``--project``, nor with a UI unless ``--portal`` is set.
+
    * - ``--browser``
      - Opens the UI in your default web browser instead of in a PyWebView window.
 
@@ -512,6 +517,11 @@ Optional
 
    *  - ``--no-ui``
       - Runs the solution without starting the UI server.
+      - Disabled
+
+   *  - ``--no-project``
+      - Does not create or select a project at startup. Requires ``--no-ui`` or ``--portal`` and cannot be
+        used with ``--project-display-name``.
       - Disabled
 
    *  - ``--browser``

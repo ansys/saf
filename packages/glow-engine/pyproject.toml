@@ -4,7 +4,7 @@ requires = [ "uv-build>=0.12.18,<1" ]
 
 [project]
 name = "ansys-saf-glow-engine"
-version = "2.6.dev0"
+version = "2.7.dev0"
 description = "Solution Application Framework / Guided Low-Code Workflow (SAF GLOW) engine"
 readme = "README.rst"
 keywords = [
@@ -169,14 +169,15 @@ filterwarnings = [
 ]
 log_cli = true
 markers = [
-  "use_ansys_python",  # run e2e flagship hps tests using Ansys Python
-  "use_batch_job",     # run e2e tests using HPS parametric studies API with BDM
-  "use_containerized", # run e2e tests with DockerCompose deployment
+  "use_ansys_python",    # run e2e flagship hps tests using Ansys Python
+  "use_batch_job",       # run e2e tests using HPS parametric studies API with BDM
+  "use_multicontainer",  # run e2e tests with a MultiContainer deployment
+  "use_singlecontainer", # run e2e tests with a SingleContainer deployment
   "use_hps",
-  "use_instances",     # run e2e tests using bdm product instance manager
-  "use_minerva",       # run e2e tests with Minerva
+  "use_instances",       # run e2e tests using bdm product instance manager
+  "use_minerva",         # run e2e tests with Minerva
   "use_pim",
-  "use_ui",            # run e2e tests with UI server
+  "use_ui",              # run e2e tests with UI server
 ]
 norecursedirs = [ ".moon", ".venv", "tmp*", ".git" ]
 pythonpath = [ "." ]

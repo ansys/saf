@@ -17,7 +17,10 @@
 name: Retrieve the job matrices for the CI/CD workflow
 
 description: |
-  Retrieve the job matrices for the CI/CD workflow
+  Retrieve the job matrices for the CI/CD workflow. When the root uv.lock changes
+  in a pull request, workspace packages whose dependencies are affected are added
+  to the packages and tests matrices, and packages affected only through test
+  dependencies are added to the tests matrix.
 
 outputs:
   pr-changes:
@@ -57,5 +60,7 @@ runs:
       id: script
       env:
         PR_CHANGES_JSON: ${{ steps.detect-packages.outputs.changes }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       shell: bash
       run: uv run "${GITHUB_ACTION_PATH}/ci_cd_job_matrices.py"

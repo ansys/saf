@@ -28,16 +28,20 @@ from dash_extensions.enrich import Input, Output, State, dcc, html, no_update
 from dash_iconify import DashIconify
 import dash_mantine_components as dmc
 
-from saf.solutions.examples.solution.adr_step import AdrStep
 from saf.solutions.examples.solution.definition import ExamplesSolution
-from saf.solutions.examples.solution.logic.adr_reference.adr_settings import MEDIA_URL, check_adr_availability
-from saf.solutions.examples.solution.logic.adr_reference.report_definition import build_project_tag
+from saf.solutions.examples.solution.logic.adr_report.adr_settings import MEDIA_URL, check_adr_availability
+from saf.solutions.examples.solution.logic.adr_report.report_definition import build_project_tag
+from saf.solutions.examples.solution.steps.adr_step import AdrStep
 
 logger = logging.getLogger(__name__)
 
+PAGE_NAME = "ADR"
+PAGE_TITLE = "Ansys Dynamic Reporting (ADR)"
+
 dash.register_page(
     __name__,
-    name="ADR Reference",
+    name=PAGE_NAME,
+    title=PAGE_TITLE,
     path_template="/projects/<project_id>/adr-reference",
     icon_asset_name="game-icons--crossed-air-flows.svg",
     icon_asset_path="icons",
@@ -85,34 +89,17 @@ def layout() -> html.Div:
     return html.Div(
         [
             html.H1(
-                "ADR Reference Report",
+                PAGE_TITLE,
                 className="display-3",
                 style={"font-size": "40px", "font-weight": "bold"},
             ),
             dmc.Blockquote(
                 "This example demonstrates how to build an engineering report with serverless Ansys Dynamic "
-                "Reporting (ADR). Click the Generate Report button to create a report with one section per common "
-                "ADR item type (string, HTML, table, tree, image, scene, and file), each rendered by its own "
-                "template with placeholder content. Once the report is generated, export it as PDF, PowerPoint, "
-                "or HTML (ZIP archive including the static assets).",
+                "Reporting (ADR). Click the Generate Report button to generate a simple report showing common ADR "
+                "items. Once the report is generated, export it as PDF, PowerPoint, or HTML (ZIP archive including "
+                "the static assets).",
                 icon=DashIconify(icon="material-symbols:info", width=30),
                 style={"font-size": "18px", "fontStyle": "italic"},
-            ),
-            dmc.Space(h=20),
-            dmc.Alert(
-                dmc.Text(
-                    [
-                        "⚠️ This example requires an Ansys Dynamic Reporting installation. Set the "
-                        "ADR_INSTALLATION_DIRECTORY variable in the .env file of the solution, for example "
-                        "C:\\Program Files\\ANSYS Inc\\v271\\ADR.\n",
-                        "⚠️ With ansys-dynamicreporting-core 0.10, the PDF export relies on WeasyPrint, which "
-                        "requires the GTK3 runtime. If it is not installed, the PDF export stays disabled.",
-                    ],
-                    style={"whiteSpace": "pre-line"},
-                    size="md",
-                ),
-                title="Warning",
-                color="yellow",
             ),
             dmc.Space(h=20),
             html.Div(id="adr-page-availability-alert", children=_adr_starting_alert()),
@@ -183,7 +170,7 @@ def _report_empty_state() -> dmc.Center:
             children=[
                 DashIconify(icon="mdi:file-document-outline", width=48, color="#adb5bd"),
                 dmc.Text("No report generated yet", fw=600),
-                dmc.Text("Click Generate Report to create the ADR reference report.", c="dimmed", size="sm"),
+                dmc.Text("Click Generate Report to create the ADR report.", c="dimmed", size="sm"),
             ],
         ),
     )
@@ -218,7 +205,16 @@ def _adr_not_available_alert(message: str, error_details: str | None = None) -> 
     children = [dmc.Text(message)]
     if error_details:
         children.append(dmc.Text(f"Details: {error_details}", size="sm", c="dimmed"))
-    children.append(dmc.Text("Report generation is disabled. See the logs for more details.", size="sm", c="dimmed"))
+    children.append(
+        dmc.Text(
+            "⚠️ This example requires an Ansys Dynamic Reporting installation. Set the "
+            "ADR_INSTALLATION_DIRECTORY environment variable in the .env file of this solution, "
+            "or in the system environment. For example, set "
+            "ADR_INSTALLATION_DIRECTORY=C:\\Program Files\\ANSYS Inc\\v271\\ADR.",
+            size="sm",
+            c="dimmed",
+        )
+    )
     return dmc.Alert(children, title="Ansys Dynamic Reporting is not available", color="red", mb="md")
 
 
@@ -369,10 +365,13 @@ def generate_report(n_clicks: int, project: ExamplesSolution) -> tuple[Any, bool
 
     pdf_disabled, pptx_disabled, html_disabled = _get_export_buttons_disabled(step)
     if pdf_disabled:
+        pdf_error = step.report_pdf_error
+        message = "The report was generated successfully, but the PDF export is unavailable."
+        message += f" Details: {pdf_error}" if pdf_error else " See the logs for details."
         notification = _notification(
             "adr-page-generate-notification",
-            "Report generated",
-            "The report was generated, but the PDF export is not available on this machine. See the logs.",
+            "Report generated with limited exports",
+            message,
             "orange",
         )
     else:

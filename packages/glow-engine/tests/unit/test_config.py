@@ -21,6 +21,7 @@ import platform
 import re
 from typing import Any
 from unittest import mock
+import warnings
 
 from pydantic import PostgresDsn, ValidationError
 from pydantic_core import MultiHostUrl
@@ -305,6 +306,58 @@ def test_settings_invalid_logging_level():
             glow_solution_definition="tests.mocks.solutions.minimal_solution",
             glow_logging_level="FAKE_LEVEL",  # pyright: ignore[reportArgumentType]
         )
+
+
+@pytest.mark.parametrize(
+    ("deployment", "expected_deployment"),
+    [
+        ("Desktop", Deployment.Desktop),
+        ("MultiContainer", Deployment.MultiContainer),
+        ("SingleContainer", Deployment.SingleContainer),
+        ("Unknown", Deployment.Unknown),
+        pytest.param(
+            "DockerCompose",
+            Deployment.MultiContainer,
+            marks=pytest.mark.filterwarnings("ignore:GLOW_DEPLOYMENT=DockerCompose is deprecated:DeprecationWarning"),
+        ),
+    ],
+)
+def test_settings_deployment_from_env_var(
+    deployment: str,
+    expected_deployment: Deployment,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("GLOW_DEPLOYMENT", deployment)
+    settings = Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+    assert settings.glow_deployment is expected_deployment
+
+
+def test_legacy_deployment_warns_once_with_default_filter(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("GLOW_DEPLOYMENT", "DockerCompose")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("default", DeprecationWarning)
+        Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+        Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+    assert len(caught) == 1
+    assert caught[0].category is DeprecationWarning
+    assert "GLOW_DEPLOYMENT=DockerCompose is deprecated" in str(caught[0].message)
+
+
+def test_legacy_deployment_warning_can_be_filtered(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("GLOW_DEPLOYMENT", "DockerCompose")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.filterwarnings(
+            "ignore", message="GLOW_DEPLOYMENT=DockerCompose is deprecated", category=DeprecationWarning
+        )
+        settings = Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+    assert settings.glow_deployment is Deployment.MultiContainer
+    assert not caught
+
+
+def test_legacy_deployment_is_an_alias_of_multi_container():
+    assert Deployment.DockerCompose is Deployment.MultiContainer
+    assert Deployment["DockerCompose"] is Deployment.MultiContainer
+    assert [d.name for d in Deployment] == ["Desktop", "MultiContainer", "SingleContainer", "Unknown"]
 
 
 def test_settings_invalid_database_type():

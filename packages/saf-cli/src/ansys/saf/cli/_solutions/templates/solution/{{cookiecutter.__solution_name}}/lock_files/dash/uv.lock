@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11, <3.15"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -7,9 +7,6 @@ resolution-markers = [
     "python_full_version >= '3.11.5' and python_full_version < '3.12'",
     "python_full_version < '3.11.5'",
 ]
-
-[manifest]
-overrides = [{ name = "ansys-saf-desktop-installer", specifier = "==1.20.0" }]
 
 [[package]]
 name = "accessible-pygments"
@@ -156,7 +153,7 @@ wheels = [
 
 [[package]]
 name = "ansys-saf-desktop-installer"
-version = "1.20.0"
+version = "1.20.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -166,14 +163,14 @@ dependencies = [
     { name = "requests" },
     { name = "tomlkit" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/e2/8172d36c03804e4b16fc62dde3ace74b47d236185b36a93b06964e154604/ansys_saf_desktop_installer-1.20.0.tar.gz", hash = "sha256:0c880198f6b9782ee1ce85f625c3e34f777e0b2d3915207c295882d9eeff5363", size = 146442, upload-time = "2026-11-23T15:47:41.192Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f6/ca/4ca405ae8e3805c161f2cbfe6f558335cbe5c795bac513994e340894d6b0/ansys_saf_desktop_installer-1.20.1.tar.gz", hash = "sha256:0b40253493811dc412c03f0800bfe2d029547124f6abf4ca53d479e96d606540", size = 147560, upload-time = "2026-12-07T08:40:55.655Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/84/53/a9485dc182ac75c2b1f0d9c0c94e11d49e12f80d386efc52e9ac36ab77b3/ansys_saf_desktop_installer-1.20.0-py3-none-any.whl", hash = "sha256:c57adae519bf3681e59f2517587ccc1966d3df75604522a380ffa30bcb6ce115", size = 157311, upload-time = "2026-11-23T15:47:39.914Z" },
+    { url = "https://files.pythonhosted.org/packages/58/76/2d47ef08f63d12b4207e56b6dfd0e769ea70209c1b1003710eae59ce1888/ansys_saf_desktop_installer-1.20.1-py3-none-any.whl", hash = "sha256:37d418f433abef766433235c717fee3eaaf3dc4f5f3970526fb90a79481bd432", size = 158595, upload-time = "2026-12-07T08:40:53.983Z" },
 ]
 
 [[package]]
 name = "ansys-saf-desktop-orchestrator"
-version = "1.14.0"
+version = "1.15.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ansys-saf-glow-engine", extra = ["pim"] },
@@ -190,14 +187,14 @@ dependencies = [
     { name = "pyyaml" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c7/cf/e9d61f09cdbc813f788c5ce9869b55f728c3b48d2c08ff0ae655d8599f95/ansys_saf_desktop_orchestrator-1.14.0.tar.gz", hash = "sha256:7881d9d20913c59e42a8d2d691a525df44443f67a5bac0ce6ff84325688a8b5c", size = 54016, upload-time = "2026-09-16T13:56:50.478Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/38/71/d6c2ec7cdf55a5d92793518117bce6d09e7aed53a99b57fad3a2e2f32d01/ansys_saf_desktop_orchestrator-1.15.0.tar.gz", hash = "sha256:899edbf5b6519ee72e4e644a10d01faddba97e93efdbd8a95bf87be65774e313", size = 53622, upload-time = "2026-12-04T15:47:27.103Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/81/fd/0c7fa804cd16c8f9773b7af6abeda54d7e0f0bfdc9f4fa7f7916a957087e/ansys_saf_desktop_orchestrator-1.14.0-py3-none-any.whl", hash = "sha256:c4517fe12d3efed8cea5f74384e25a83c7dbecebc357dce8d9d767c68cdb5780", size = 74451, upload-time = "2026-09-16T13:56:49.107Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/26/912f8232703a48cc0f218741ed39ac651ea5d8f883ac3738ba4ee1c998e2/ansys_saf_desktop_orchestrator-1.15.0-py3-none-any.whl", hash = "sha256:f3c54733ed45269ba8b9be5ba71b64242691ee7bb4b94cdb35b12448c989808e", size = 75981, upload-time = "2026-12-04T15:47:25.671Z" },
 ]
 
 [[package]]
 name = "ansys-saf-glow-engine"
-version = "2.5.0"
+version = "2.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -237,9 +234,9 @@ dependencies = [
     { name = "uvicorn" },
     { name = "wsproto" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cc/33/f2cd48c19f08fe08ba83521a935fee71d82006e2f2d5b6c80ca3ced1a879/ansys_saf_glow_engine-2.5.0.tar.gz", hash = "sha256:c9954788420e3b7a6f46efd8a9899a48de6c225cfe0b7d7a50515a3d7e706b34", size = 263216, upload-time = "2026-10-07T07:40:41.272Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/54/1f/3d3bc50d18e340153441e7c6f2d32cfa54c4e1258c3b8d647b284e7401cb/ansys_saf_glow_engine-2.6.0.tar.gz", hash = "sha256:82b670151ee9628a2c74b1859eb9219a2caaf2c515f03918c432d3ded71e50b6", size = 280051, upload-time = "2026-12-04T10:15:00.626Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4c/07/4386a30db83cfcb4310fcff159275bb1281cd60d3ee3186db0b892b8b272/ansys_saf_glow_engine-2.5.0-py3-none-any.whl", hash = "sha256:a7c1d612fa8056a7f50eb370bb118735c32ec26ec3cdfe0f9ebe3914318fe7fa", size = 407807, upload-time = "2026-10-07T07:40:39.194Z" },
+    { url = "https://files.pythonhosted.org/packages/71/88/74afb6d66e6bb26f69334d37b7063b220252313e0acfc3ecbc6e3bd0027b/ansys_saf_glow_engine-2.6.0-py3-none-any.whl", hash = "sha256:6591b1d73f4a0143d6b3e3d5e3e8be5fee45ab4d7862e5b423c827ecf782ba8d", size = 411125, upload-time = "2026-12-04T10:14:58.862Z" },
 ]
 
 [package.optional-dependencies]
@@ -261,7 +258,7 @@ wheels = [
 
 [[package]]
 name = "ansys-saf-product-manager"
-version = "0.5.0"
+version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ansys-bdm-api" },
@@ -269,26 +266,26 @@ dependencies = [
     { name = "ansys-saf-glow-engine" },
     { name = "ansys-saf-product-configuration" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cd/e7/1e8eaf14080c93545cc00b6ed916992b437c4a311a9633834cba0042b121/ansys_saf_product_manager-0.5.0.tar.gz", hash = "sha256:2dceaf50969a5277da994fcd6323d0246d7a5def8cb7d9f6f3564ca49f641f15", size = 25893, upload-time = "2026-09-02T13:51:50.955Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/3d/48a47c74c388877cfd656137d8beccd66e6f15d0c67e0a1e6d1778df5601/ansys_saf_product_manager-0.6.0.tar.gz", hash = "sha256:c82d2152488a10f401af34e3c87242a31d7991b39594a5fdf293c562f21e6c81", size = 27224, upload-time = "2026-11-12T07:45:24.675Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a3/77/63f110dc5ca5e87dd59feef164b26de8cbde0bea0864b9d13ccc20f950cd/ansys_saf_product_manager-0.5.0-py3-none-any.whl", hash = "sha256:633755e4276da5c94f947e18fcc49570146713f21809da40bf85e37754e83907", size = 39642, upload-time = "2026-09-02T13:51:49.416Z" },
+    { url = "https://files.pythonhosted.org/packages/45/0d/9037e22775a419da9320cfe8a635cb7c0ae83dd9cbbdee1fd2bd009334fc/ansys_saf_product_manager-0.6.0-py3-none-any.whl", hash = "sha256:447f534ac76f5cb06831441d9e06fa2cb4918adcf3ddd8d95ede7e8d81a53925", size = 41691, upload-time = "2026-11-12T07:45:23.334Z" },
 ]
 
 [[package]]
 name = "ansys-saf-projects-dashboard"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dash" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a1/b2/3abefd06d629304e2db55eec4e720ad2b7a97cb75339a67b62957f8eeb57/ansys_saf_projects_dashboard-0.2.0.tar.gz", hash = "sha256:5243bb821da965424284f70d289cc40b8028bbd66066f7bf47a386ced820b998", size = 393429, upload-time = "2026-10-07T12:38:39.429Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/cc/ed3b5254565a3a7e3f708e274cc1f7d3bed32b0a23bb4a7be8f693ed05ab/ansys_saf_projects_dashboard-0.3.0.tar.gz", hash = "sha256:edfc8173f27a883639b4147d35218db19d7e54ebe313e535bc1ec8d1a2bd6157", size = 402390, upload-time = "2026-12-04T10:55:37.217Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/84/5e/4b7273eaaa82114103ddf39261b88d68f85e12ce0890b655bd5333d072a3/ansys_saf_projects_dashboard-0.2.0-py3-none-any.whl", hash = "sha256:edd8b307abe04c502cca8269124a20aa51fa6ad78bb4ee286489ff87ed4c0e25", size = 408853, upload-time = "2026-10-07T12:38:37.951Z" },
+    { url = "https://files.pythonhosted.org/packages/03/bd/5ed3704d555f1ec32221aa6f5238fc276bc96e38c799493907b10d6ca02b/ansys_saf_projects_dashboard-0.3.0-py3-none-any.whl", hash = "sha256:5005de14718c0a5bd66df50596b10b518ace3f93f73593a27b3a05f9d6a59d30", size = 416994, upload-time = "2026-12-04T10:55:35.541Z" },
 ]
 
 [[package]]
 name = "ansys-saf-sdk"
-version = "0.4.0"
+version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ansys-bdm-api" },
@@ -298,9 +295,9 @@ dependencies = [
     { name = "ansys-saf-product-configuration" },
     { name = "ansys-saf-product-manager" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fd/e7/68974f3c31841014d96ad1a57fb218d32a2856a28caf1b497fbf97eae663/ansys_saf_sdk-0.4.0.tar.gz", hash = "sha256:24506a945425e209a15934d72e7495b0791fcade4212cddcae1f41f51cbcc229", size = 8211, upload-time = "2026-10-14T07:55:42.327Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/20/966149a9a1884ac6e135093c80f516cddb8cf1f0ebf0fbd68c15a865a8be/ansys_saf_sdk-0.8.0.tar.gz", hash = "sha256:2c79c663b46764476c9f0f26a91ea9b37dac11723ac91930f3db3633e11ee197", size = 8292, upload-time = "2026-12-07T10:01:54.846Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/ee/47334b9f3f1b9915e3148cfb5a1757f6f4a508e68e27e34795695310b102/ansys_saf_sdk-0.4.0-py3-none-any.whl", hash = "sha256:d358bcecf5f4cca2323fee5bf8a0fe015f8188cd9af9afe913234392ae87ec13", size = 7751, upload-time = "2026-10-14T07:55:41.083Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/f1/2157ad0bc34e0b6f725fd3679fa952d3401fd658c7ea4e190c7e71f1c7a1/ansys_saf_sdk-0.8.0-py3-none-any.whl", hash = "sha256:f4304c338a8e06bc657aa4e528596a800b08b09ae873ea8841a5b1628c5496c4", size = 7800, upload-time = "2026-12-07T10:01:53.753Z" },
 ]
 
 [package.optional-dependencies]
@@ -309,6 +306,8 @@ build = [
 ]
 desktop = [
     { name = "ansys-saf-desktop-orchestrator" },
+]
+ui = [
     { name = "ansys-saf-projects-dashboard" },
 ]
 
@@ -1347,11 +1346,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.4"
+version = "4.3.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d8/28/3893324bcadf8f89b1616637468d766af3f625008c0735bf704fdfa86617/filelock-4.2.4.tar.gz", hash = "sha256:c6d8663535e1650ee430507b4ffbac7b464dd64b7647ea0112a9f406499d163d", size = 652444, upload-time = "2026-10-19T01:57:51.001Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/40/b8/a74f3f881abc18a1c5a79db682eeaef2913703dc9c1b7abb39b880285f5b/filelock-4.3.3.tar.gz", hash = "sha256:91d2427a74e2a5e78a1c94fc348dc8803b5f3f64dc5d6e6bab10bad29278650f", size = 746439, upload-time = "2026-12-04T18:20:48.789Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/1b/5e74289a1878e666bb4b65fe5805a04cafcac2aa5f519ef1ead67ef91c56/filelock-4.2.4-py3-none-any.whl", hash = "sha256:301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e", size = 162475, upload-time = "2026-10-19T01:57:49.419Z" },
+    { url = "https://files.pythonhosted.org/packages/89/27/26e0ff3ad56081f0b33527ca308ff7ca75bbb6783013f63ba4f1f6cfa894/filelock-4.3.3-py3-none-any.whl", hash = "sha256:a03c1dac54ffe24bd0e8478b37aa19d8f89186a9ccc90e2acac88ad809deb3b3", size = 245561, upload-time = "2026-12-04T18:20:47.249Z" },
 ]
 
 [[package]]
@@ -2225,6 +2224,7 @@ tests = [
     { name = "tox" },
 ]
 ui = [
+    { name = "ansys-saf-sdk", extra = ["ui"] },
     { name = "ansys-solutions-dash-super-components" },
     { name = "dash" },
     { name = "dash-bootstrap-components" },
@@ -2233,11 +2233,11 @@ ui = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "ansys-saf-sdk", specifier = ">=0.4.0,<1.0.0" }]
+requires-dist = [{ name = "ansys-saf-sdk", specifier = ">=0.8.0,<1.0.0" }]
 
 [package.metadata.requires-dev]
 build = [
-    { name = "ansys-saf-sdk", extras = ["build"], specifier = ">=0.4.0,<1.0.0" },
+    { name = "ansys-saf-sdk", extras = ["build"], specifier = ">=0.8.0,<1.0.0" },
     { name = "build", specifier = ">=0.8.0,<0.9.0" },
     { name = "pkginfo", specifier = ">=1.12.1.2,<2.0.0" },
     { name = "pyc-wheel", specifier = ">=1.2.7,<2.0.0" },
@@ -2245,7 +2245,7 @@ build = [
     { name = "toml", specifier = ">=0.10.2,<0.11.0" },
     { name = "twine", specifier = "==6.0.1" },
 ]
-desktop = [{ name = "ansys-saf-sdk", extras = ["desktop"], specifier = ">=0.4.0,<1.0.0" }]
+desktop = [{ name = "ansys-saf-sdk", extras = ["desktop"], specifier = ">=0.8.0,<1.0.0" }]
 doc = [
     { name = "ansys-sphinx-theme", extras = ["autoapi"], specifier = ">=1.7.0,<2.0.0" },
     { name = "autodoc-pydantic", specifier = ">=2.2.0,<3.0.0" },
@@ -2288,6 +2288,7 @@ tests = [
     { name = "tox", specifier = ">=4.4.0,<5.0.0" },
 ]
 ui = [
+    { name = "ansys-saf-sdk", extras = ["ui"], specifier = ">=0.8.0,<1.0.0" },
     { name = "ansys-solutions-dash-super-components", specifier = ">=1.0.0,<2.0.0" },
     { name = "dash", specifier = ">=3.0.0,<4.0.0" },
     { name = "dash-bootstrap-components", specifier = ">=1.2,<2.0" },

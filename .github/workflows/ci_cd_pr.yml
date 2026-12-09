@@ -47,7 +47,7 @@ jobs:
       pull-requests: read # Read PR title and metadata for validation
     runs-on: ubuntu-latest
     steps:
-      - uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: check-linked-issues-in-pr-description
-        uses: ansys/saf-devops/link-issue-to-pull-request@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+        uses: ansys/saf-devops/link-issue-to-pull-request@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         env:
           ISSUE_GITHUB_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
 
@@ -172,7 +172,7 @@ jobs:
       contents: read
     needs: labels
     if: ${{ contains(fromJson(needs.labels.outputs.labels-json), 'devops') }}
-    uses: ansys/saf-devops/.github/workflows/_action-lint.yml@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+    uses: ansys/saf-devops/.github/workflows/_action-lint.yml@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
 
   vulnerabilities:
     name: "Vulnerabilities"
@@ -191,7 +191,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Vulnerability Check
         shell: bash
@@ -237,14 +237,14 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Install dependencies (Moon)
         shell: bash
         run: moon run :uv-sync -- --no-dev --all-extras
 
       - name: Check licenses
-        uses: ansys/actions/check-licenses@f5e1481b9c128197a30d1dc1dfc52b8cd6865555 # v11.1.5
+        uses: ansys/actions/check-licenses@06390ed64756cfc992121a6d6626a811e352c0e9 # v11.2.1
         with:
           python-version: ${{ vars.PYTHON_VERSION }}
           target: "all"
@@ -268,7 +268,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Install workspace dependencies (Moon)
         shell: bash
@@ -304,7 +304,7 @@ jobs:
             doc/styles/config/vocabularies/ANSYS/accept.txt
             packages/saf-cli/
 
-      - uses: ansys/saf-devops/prepare-python-environment@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+      - uses: ansys/saf-devops/prepare-python-environment@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         id: prepare-python
         with:
           python-version: ${{ vars.PYTHON_VERSION }}
@@ -374,7 +374,7 @@ jobs:
       matrix: ${{ fromJson(needs.ci-cd-config.outputs.packages-matrix) }}
     steps:
       - name: Check if wheel can be pip installed
-        uses: ansys/saf-devops/pip-install-production-wheel@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+        uses: ansys/saf-devops/pip-install-production-wheel@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           python-version: ${{ vars.PYTHON_VERSION }}
           wheel-artifact: '${{ matrix.library-name }}-${{ vars.PYTHON_VERSION }}-artifacts'
@@ -399,7 +399,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: generate sbom with Moon
         shell: bash
@@ -477,7 +477,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: 3.12
           enable-cache: false
@@ -505,7 +505,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Run test_upgrade_solution_template_poetry_lock.py
         shell: bash

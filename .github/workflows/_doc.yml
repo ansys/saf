@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Build centralized documentation
         shell: bash
@@ -84,7 +84,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Build centralized documentation
         shell: bash
@@ -105,13 +105,13 @@ jobs:
           github.event_name == 'workflow_dispatch' ||
           github.ref == 'refs/heads/main'
         id: info
-        uses: ansys/saf-devops/get-information-from-pyproject@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+        uses: ansys/saf-devops/get-information-from-pyproject@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           pyproject-path: packages/${{ matrix.package }}/pyproject.toml
 
       - name: Deploy dev doc
         if: ${{ contains(steps.info.outputs.patch-version, 'dev') }}
-        uses: ansys/actions/doc-deploy-dev@f5e1481b9c128197a30d1dc1dfc52b8cd6865555 # v11.1.5
+        uses: ansys/actions/doc-deploy-dev@06390ed64756cfc992121a6d6626a811e352c0e9 # v11.2.1
         with:
           cname: ${{ vars.CNAME }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
@@ -124,7 +124,7 @@ jobs:
       - name: Deploy stable doc
         if: ${{ !contains(steps.info.outputs.patch-version, 'dev') && env.MOON_ARGS
           == '' }}
-        uses: ansys/saf-devops/doc-deploy-stable@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+        uses: ansys/saf-devops/doc-deploy-stable@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           cname: ${{ vars.CNAME }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
@@ -252,12 +252,12 @@ jobs:
     steps:
       - name: Get version
         id: info
-        uses: ansys/saf-devops/get-information-from-pyproject@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+        uses: ansys/saf-devops/get-information-from-pyproject@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           pyproject-path: packages/saf-sdk/pyproject.toml
 
       - name: Deploy stable doc
-        uses: ansys/saf-devops/doc-deploy-stable@f5e7fa3b9b829e75ac638eba435462c1dc5d127e # v1.4.0
+        uses: ansys/saf-devops/doc-deploy-stable@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
         with:
           cname: ${{ vars.CNAME }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}

@@ -14,10 +14,11 @@
 # limitations under the License.
 
 import logging
+from enum import Enum
 from pathlib import Path
 import subprocess
 
-from tenacity import TryAgain, retry, stop_after_attempt, wait_fixed
+from tenacity import RetryError, TryAgain, retry, stop_after_attempt, wait_fixed
 
 from ansys.saf.testing._hps.scripts.hps_installer import (
     HPS_DEPLOYMENTS_DIRECTORY,
@@ -25,7 +26,6 @@ from ansys.saf.testing._hps.scripts.hps_installer import (
     get_hps_external_name,
 )
 from ansys.saf.testing._pytest.platform_specific import is_ci_run
-from ansys.saf.testing._solution.const import TestDeployment
 
 logger = logging.getLogger(__name__)
 
@@ -34,17 +34,22 @@ class HpsDeploymentProcess:
     compose_file: Path = HPS_DEPLOYMENTS_DIRECTORY / "docker-compose.yaml"
 
     @classmethod
-    def run(cls, deployment_type: TestDeployment) -> None:
-        configuring_hps_deployment(get_hps_external_name(deployment_type.name))
+    def run(cls, deployment_type: Enum) -> None:
+        configuring_hps_deployment(get_hps_external_name(deployment_type))
         cmd = ["docker", "compose", "-f", cls.compose_file.as_posix(), "up", "-d", "--wait-timeout", "200"]
         if is_ci_run():
             cmd.append("--pull=never")
         try:
             subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True)
+            cls._wait_for_healthy()
         except subprocess.CalledProcessError as err:
             logger.exception(err.output)
+            cls._collect_logs(log_output=True)
             raise
-        cls._wait_for_healthy()
+        except RetryError:
+            logger.exception("HPS JMS worker did not report ready after startup")
+            cls._collect_logs(log_output=True)
+            raise
 
     @classmethod
     @retry(stop=stop_after_attempt(300), wait=wait_fixed(1))
@@ -57,16 +62,41 @@ class HpsDeploymentProcess:
     @classmethod
     def stop(cls) -> None:
         cmd = ["docker", "compose", "-f", cls.compose_file.as_posix(), "down", "-v"]
+        cls._collect_logs()
         try:
-            with Path("hps_deployment_logs.txt").open("w") as f:
-                cmd_logs = ["docker", "compose", "-f", cls.compose_file.as_posix(), "logs"]
-                subprocess.run(cmd_logs, stdout=f, stderr=subprocess.STDOUT, text=True)
             subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True)
         except subprocess.CalledProcessError as err:
             logger.exception(err.output)
             raise
 
     @classmethod
-    def restart(cls, deployment_type: TestDeployment) -> None:
+    def _collect_logs(cls, *, log_output: bool = False) -> None:
+        # Append to preserve startup diagnostics across teardown and restarts.
+        try:
+            log_file = Path("hps_deployment_logs.txt").open("a", encoding="utf-8")
+        except OSError:
+            logger.exception("Could not open HPS deployment diagnostics file")
+            return
+        with log_file as f:
+            for arguments in (["ps", "--all"], ["logs", "--no-color"]):
+                cmd = ["docker", "compose", "-f", cls.compose_file.as_posix(), *arguments]
+                f.write(f"\n=== {' '.join(cmd)} ===\n")
+                try:
+                    result = subprocess.run(
+                        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30
+                    )
+                except (OSError, subprocess.TimeoutExpired) as err:
+                    logger.exception("Could not collect HPS diagnostics: %s", cmd)
+                    f.write(f"Could not collect diagnostics: {err}\n")
+                    continue
+                f.write(result.stdout)
+                f.write(f"\nExit code: {result.returncode}\n")
+                if result.returncode:
+                    logger.error("HPS diagnostic command failed (%s): %s\n%s", result.returncode, cmd, result.stdout)
+                elif log_output:
+                    logger.error("HPS startup diagnostics (%s):\n%s", " ".join(arguments), result.stdout)
+
+    @classmethod
+    def restart(cls, deployment_type: Enum) -> None:
         cls.stop()
         cls.run(deployment_type)

@@ -71,13 +71,13 @@ classes and methods, or choose a product to see its configuration API.
 
         Review optiSLang configurations, supported versions, and version formatting.
 
-    .. grid-item-card:: :material-outlined:`api;2em` Visor
+    .. grid-item-card:: :material-outlined:`api;2em` VISOR
         :class-card: highlight-card
         :link-type: doc
         :link: ansys/saf/product_configuration/visor/index
         :shadow: lg
 
-        Review Visor instance and version configuration classes.
+        Review VISOR instance and version configuration classes.
 
     .. grid-item-card:: :material-outlined:`api;2em` Configuration manager
         :class-card: highlight-card

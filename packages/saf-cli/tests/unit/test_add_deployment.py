@@ -31,6 +31,7 @@ from ansys.saf.cli._solutions.deployment import (
     add_deployment_to_solution,
 )
 from ansys.saf.cli._solutions.scaffolding import create_solution
+from tests.conftest import prepare_poetry_solution
 from tests.outcome_checks import EXPECTED_DEPLOYMENT_STRUCTURE, check_deployment_structure
 
 SOLUTION_NAME = "deploy_solution"
@@ -270,6 +271,84 @@ def test_unknown_deployment_type_is_rejected(tmp_path: Path):
 
     with pytest.raises(ValueError, match="Unknown deployment type"):
         add_deployment_to_solution(SOLUTION_NAME, root, "triple-container", "dash")  # pyright: ignore[reportArgumentType]
+
+
+def _scaffold_poetry(tmp_path: Path, ui_framework: str = "dash", glow_version: str | None = "2.6.0") -> Path:
+    """Scaffold a solution and convert it to Poetry, with a ``poetry.lock`` that locks ``glow_version``."""
+    root = _scaffold(tmp_path, ui_framework=ui_framework)
+    prepare_poetry_solution(root)
+    packages = '[[package]]\nname = "ansys-saf-sdk"\nversion = "0.8.0"\n'
+    if glow_version is not None:
+        packages += f'\n[[package]]\nname = "ansys-saf-glow-engine"\nversion = "{glow_version}"\n'
+    (root / "poetry.lock").write_text(packages, encoding="utf-8")
+    return root
+
+
+@pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
+@pytest.mark.parametrize("ui_framework", UI_FRAMEWORKS)
+@pytest.mark.parametrize("deployment_type", DEPLOYMENT_TYPES)
+def test_poetry_solution_gets_a_poetry_dockerfile(tmp_path: Path, deployment_type: DeploymentType, ui_framework: str):
+    root = _scaffold_poetry(tmp_path, ui_framework=ui_framework)
+
+    results = add_deployment_to_solution(SOLUTION_NAME, root, deployment_type, ui_framework)
+
+    assert {file.action for file in results} == {"created"}
+    check_deployment_structure(root)
+    dockerfile = (_deployments(root) / "Dockerfile").read_text(encoding="utf-8")
+    assert "pip install poetry==2.5.1" in dockerfile
+    assert "COPY ../../pyproject.toml ../../poetry.lock /app/" in dockerfile
+    assert "RUN poetry install\n" in dockerfile
+    assert "ENTRYPOINT poetry run python -m uvicorn ansys.saf.glow.api:app" in dockerfile
+    assert "RUN poetry install --only ui\n" in dockerfile
+    assert "uv" not in dockerfile.replace("uvicorn", "")
+    for stage in ("AS solution_api", "AS solution_ui", "AS solution_app"):
+        assert stage in dockerfile
+    assert "{{" not in dockerfile
+    assert "{%" not in dockerfile
+
+
+@pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
+def test_poetry_dockerfile_uses_the_pinned_poetry_version(tmp_path: Path):
+    root = _scaffold_poetry(tmp_path)
+    pyproject = root / "pyproject.toml"
+    pyproject.write_text(
+        pyproject.read_text(encoding="utf-8").replace(
+            'build-system-version = "2.5.1"', 'build-system-version = "2.4.0"'
+        ),
+        encoding="utf-8",
+    )
+
+    add_deployment_to_solution(SOLUTION_NAME, root, "multi-container", "dash")
+
+    assert "pip install poetry==2.4.0" in (_deployments(root) / "Dockerfile").read_text(encoding="utf-8")
+
+
+@pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
+def test_poetry_solution_without_poetry_version_stops(tmp_path: Path):
+    root = _scaffold_poetry(tmp_path)
+    pyproject = root / "pyproject.toml"
+    pyproject.write_text(
+        pyproject.read_text(encoding="utf-8").replace('build-system-version = "2.5.1"', ""),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(click.ClickException, match="pyproject.toml has no Poetry version"):
+        add_deployment_to_solution(SOLUTION_NAME, root, "multi-container", "dash")
+
+    assert not _deployments(root).exists()
+
+
+@pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
+def test_poetry_single_container_stops_when_locked_glow_is_older_than_2_6(tmp_path: Path):
+    root = _scaffold_poetry(tmp_path, glow_version="2.5.0")
+
+    with pytest.raises(click.ClickException) as error:
+        add_deployment_to_solution(SOLUTION_NAME, root, "single-container", "dash")
+
+    assert "poetry.lock has ansys-saf-glow-engine 2.5.0" in error.value.message
+    assert "poetry update --lock ansys-saf-sdk" in error.value.message
+    assert "uv lock" not in error.value.message
+    assert not _deployments(root).exists()
 
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")

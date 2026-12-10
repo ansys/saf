@@ -52,6 +52,12 @@ The command prompts for the deployment type and the UI framework. Press :kbd:`En
 
    Run it from the solution root directory, then run ``saf add-deployment`` again.
 
+.. note::
+
+   For a Poetry-based solution, ``saf add-deployment`` reads ``poetry.lock`` and writes a ``Dockerfile`` that
+   installs with Poetry. Poetry is being deprecated as the package manager for SAF solutions. Poetry-based solutions
+   are still supported during the transition. To migrate to UV, see :ref:`poetry_to_uv_migration`.
+
 The command creates these files:
 
 .. code-block:: text

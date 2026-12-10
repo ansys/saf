@@ -27,7 +27,12 @@ from cookiecutter.main import cookiecutter  # pyright: ignore[reportMissingTypeS
 from packaging.version import InvalidVersion, Version
 
 from ansys.saf.cli._config.const import DEPLOYMENTS_TEMPLATE_PATH
-from ansys.saf.cli._solutions.backend_detection import parse_solution_backend
+from ansys.saf.cli._solutions.backend_detection import (
+    SolutionBackend,
+    SolutionBackendInfo,
+    parse_solution_backend,
+)
+from ansys.saf.cli._solutions.environment import _get_poetry_version  # pyright: ignore[reportPrivateUsage]
 from ansys.saf.cli._utilities.backup import BackupManager
 from ansys.saf.cli._utilities.conversion import to_docker_name
 from ansys.saf.cli._utilities.solution_modules import resolve_solution_namespace_info
@@ -37,9 +42,15 @@ DEPLOYMENT_TYPES: tuple[str, ...] = get_args(DeploymentType)
 DEFAULT_DEPLOYMENT_TYPE: DeploymentType = "single-container"
 DEPLOYMENT_TEMPLATES = ("standalone", "standalone-with-hps", "distributed-deployment-template", "external")
 SHARED_FILES = ("Dockerfile", "README.md", "supervisord.conf", "healthcheck.sh")
+# Written as Dockerfile for Poetry-based solutions.
+POETRY_DOCKERFILE = "Dockerfile.poetry"
 BACKUP_SUFFIX = ".bck"
 GLOW_PACKAGE = "ansys-saf-glow-engine"
 MIN_GLOW_FOR_SINGLE_CONTAINER = Version("2.6.0")
+UPGRADE_SDK_COMMANDS = {
+    SolutionBackend.UV: "uv lock --upgrade-package ansys-saf-sdk",
+    SolutionBackend.POETRY: "poetry update --lock ansys-saf-sdk",
+}
 
 FileAction = Literal["created", "unchanged", "replaced"]
 
@@ -75,23 +86,38 @@ def _render_templates(context: dict[str, Any]) -> dict[str, str]:
         }
 
 
-def _read_solution_version(solution_root_dir: Path) -> str:
-    version = parse_solution_backend(solution_root_dir).project_version
+def _read_solution_version(backend: SolutionBackendInfo) -> str:
+    version = backend.project_version
     if not version:
-        raise ValueError(f"Could not find the solution version in '{solution_root_dir / 'pyproject.toml'}'.")
+        raise ValueError(f"Could not find the solution version in '{backend.root_dir / 'pyproject.toml'}'.")
     return version
 
 
-def _build_context(solution_name: str, solution_root_dir: Path, ui_framework: str) -> dict[str, Any]:
+def _read_poetry_version(solution_root_dir: Path) -> str:
+    """Return the Poetry release that ``saf install`` uses for this solution."""
+    configuration = tomllib.loads((solution_root_dir / "pyproject.toml").read_text(encoding="utf-8"))
+    try:
+        return _get_poetry_version(configuration)
+    except RuntimeError as error:
+        raise click.ClickException(
+            "pyproject.toml has no Poetry version. Set build-system-version under [build-system-requirements]."
+        ) from error
+
+
+def _build_context(
+    solution_name: str, solution_root_dir: Path, ui_framework: str, backend: SolutionBackendInfo
+) -> dict[str, Any]:
     """Return cookiecutter ``extra_context`` for deployment templates."""
     namespace, namespace_path, package_name = resolve_solution_namespace_info(solution_root_dir)
+    is_poetry = backend.backend is SolutionBackend.POETRY
     return {
         "__solution_name": solution_name,
-        "__docker_name": to_docker_name(solution_name, _read_solution_version(solution_root_dir)),
+        "__docker_name": to_docker_name(solution_name, _read_solution_version(backend)),
         "__solution_namespace": namespace,
         "__solution_namespace_path": namespace_path,
         "__solution_module_name": package_name,
         "__ui_framework": ui_framework,
+        "__poetry_version": _read_poetry_version(solution_root_dir) if is_poetry else "",
     }
 
 
@@ -116,10 +142,13 @@ def plan_deployment_files(
     if deployment_type not in DEPLOYMENT_TYPES:
         raise ValueError(f"Unknown deployment type '{deployment_type}'. Expected one of {DEPLOYMENT_TYPES}.")
 
-    rendered = _render_templates(_build_context(solution_name, solution_root_dir, ui_framework))
+    backend = parse_solution_backend(solution_root_dir)
+    rendered = _render_templates(_build_context(solution_name, solution_root_dir, ui_framework, backend))
     deployments_dir = solution_root_dir / "deployments"
 
     selected = {relative: rendered[relative] for relative in SHARED_FILES}
+    if backend.backend is SolutionBackend.POETRY:
+        selected["Dockerfile"] = rendered[POETRY_DOCKERFILE]
     for template in DEPLOYMENT_TEMPLATES:
         selected[f"{template}/.env"] = rendered[f"{template}/.env"]
         selected[f"{template}/compose.yaml"] = rendered[f"{template}/compose.{deployment_type}.yaml"]
@@ -177,14 +206,15 @@ def apply_deployment_plan(
             file.target.write_bytes(file.content.encode("utf-8"))
 
 
-def _locked_glow_version(solution_root_dir: Path) -> Version:
-    """Return the ``ansys-saf-glow-engine`` version in ``uv.lock``."""
-    lock_path = solution_root_dir / "uv.lock"
+def _locked_glow_version(backend: SolutionBackendInfo) -> Version:
+    """Return the ``ansys-saf-glow-engine`` version in the solution lock file (``uv.lock`` or ``poetry.lock``)."""
+    lock_path = backend.lockfile_path
     if not lock_path.is_file():
         raise click.ClickException(
-            "uv.lock was not found in this solution. "
+            f"{lock_path.name} was not found in this solution. "
             "single-container needs ansys-saf-glow-engine 2.6.0 or newer in that file."
         )
+    # uv and poetry locks both list their packages under [[package]], so one parse would read either
     lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))
     for package in lock.get("package", []):
         if package.get("name") != GLOW_PACKAGE:
@@ -196,19 +226,23 @@ def _locked_glow_version(solution_root_dir: Path) -> Version:
             return Version(version)
         except InvalidVersion:
             break
-    raise click.ClickException("uv.lock has no ansys-saf-glow-engine version. single-container needs 2.6.0 or newer.")
+    raise click.ClickException(
+        f"{lock_path.name} has no ansys-saf-glow-engine version. single-container needs 2.6.0 or newer."
+    )
 
 
 def require_single_container_glow(solution_root_dir: Path, deployment_type: DeploymentType) -> None:
     """Stop single-container when the locked glow release is older than 2.6.0."""
     if deployment_type != "single-container":
         return
-    version = _locked_glow_version(solution_root_dir)
+    backend = parse_solution_backend(solution_root_dir)
+    version = _locked_glow_version(backend)
     if version < MIN_GLOW_FOR_SINGLE_CONTAINER:
         raise click.ClickException(
-            f"uv.lock has ansys-saf-glow-engine {version}. single-container needs 2.6.0 or newer.\n"
+            f"{backend.lockfile_path.name} has ansys-saf-glow-engine {version}. "
+            "single-container needs 2.6.0 or newer.\n"
             "Upgrade ansys-saf-sdk in this solution, then run saf add-deployment again:\n"
-            "uv lock --upgrade-package ansys-saf-sdk"
+            f"{UPGRADE_SDK_COMMANDS[backend.backend]}"
         )
 
 

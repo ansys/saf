@@ -32,6 +32,7 @@ from ansys.saf.testing.selenium import (
     wait_for_element_and_click,
     wait_for_expected_property,
 )
+from tests.conftest import prepare_poetry_solution
 from tests.e2e.conftest import (
     InstallSolution,
     NewSolution,
@@ -191,6 +192,55 @@ def test_solution_standalone_deployment(
     project_ui_url = check_solution_launched_correctly(api_port, ui_port)
     check_ui_is_functional(selenium_webdriver, project_ui_url=project_ui_url)
     check_otel(selenium_webdriver)
+
+
+@pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)
+def test_poetry_solution_standalone_deployment(
+    new_solution: NewSolution,
+    install_solution: InstallSolution,
+    deployment_type: Enum,
+    selenium_webdriver: WebDriver,
+    tmp_path: Path,
+):
+    """A Poetry-based solution builds and runs from the Dockerfile written by ``saf add-deployment``."""
+    solution_name = "poetry_solution"
+    new_solution(["--solution-name", solution_name, "--namespace", "saf.solutions"], input_str="\n\n", cwd=tmp_path)
+    solution_dir = tmp_path / solution_name
+    prepare_poetry_solution(solution_dir)
+    # Lock and install with Poetry, as a Poetry-based solution is when a deployment is added to it.
+    install_solution([solution_name, "-d", "desktop"])
+    add_deployment(solution_name, DEPLOYMENTS[deployment_type.value][0])
+    configure_docker_extra_packages(solution_dir)
+    compose_file = solution_dir / "deployments" / "standalone" / "compose.yaml"
+    api_port, ui_port = get_solution_container_ports(compose_file.parent / ".env")
+    assert api_port is not None
+    assert ui_port is not None
+
+    _run_docker_command(
+        ["docker", "compose", "-f", str(compose_file), "up", "--detach", "--build", "--wait", "--wait-timeout", "300"],
+        compose_file.parent,
+    )
+    try:
+        for service in DEPLOYMENTS[deployment_type.value][1]:
+            _run_docker_command(
+                [
+                    "docker",
+                    "compose",
+                    "-f",
+                    str(compose_file),
+                    "exec",
+                    "--no-TTY",
+                    service,
+                    "poetry",
+                    "check",
+                    "--lock",
+                ],
+                compose_file.parent,
+            )
+        project_ui_url = check_solution_launched_correctly(api_port, ui_port)
+        check_ui_is_functional(selenium_webdriver, project_ui_url=project_ui_url)
+    finally:
+        _run_docker_command(["docker", "compose", "-f", str(compose_file), "down", "--volumes"], compose_file.parent)
 
 
 @pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)

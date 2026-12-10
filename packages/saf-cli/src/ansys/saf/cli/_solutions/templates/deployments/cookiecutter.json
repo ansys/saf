@@ -4,5 +4,6 @@
   "__solution_module_name": "my_solution",
   "__solution_namespace": "saf.solutions",
   "__solution_namespace_path": "saf/solutions",
-  "__docker_name": "my-solution_0-0-0"
+  "__docker_name": "my-solution_0-0-0",
+  "__poetry_version": ""
 }

@@ -23,7 +23,7 @@ import sys
 from typing import Any
 
 from opentelemetry import metrics, trace
-from opentelemetry._logs import set_logger_provider  # pyright: ignore[reportMissingTypeStubs]
+from opentelemetry.logs import set_logger_provider  # pyright: ignore[reportMissingTypeStubs]
 from opentelemetry.exporter.otlp.proto.http._log_exporter import (
     OTLPLogExporter,
 )

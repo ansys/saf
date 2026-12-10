@@ -196,7 +196,7 @@ jobs:
             || '{}')['ansys-saf-product-manager'] || '' }}
 
       - name: "Build wheel"
-        uses: ansys/actions/build-library@5a91d7c2c4da2e86f2b3b62ba62daad189a6b77c # v11.2.0
+        uses: ansys/actions/build-library@06390ed64756cfc992121a6d6626a811e352c0e9 # v11.2.1
         with:
           library-name: ${{ env.LIBRARY_NAME }}
           checkout: false

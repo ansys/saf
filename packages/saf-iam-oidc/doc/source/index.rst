@@ -1,22 +1,30 @@
-.. title:: IAM OIDC documentation
+.. title:: SAF IAM OIDC
 
 .. meta::
     :description: IAM OIDC - Python package to leverage OAuth2 and OpenID Connect features
     :keywords: ansys, iam, oidc, oauth2, authentication, authorization, openid connect
 
+
+#############################
+SAF IAM OIDC API reference
+#############################
+
+Explore SAF’s Identity and Access Management (IAM) and OpenID Connect (OIDC) interfaces, including OAuth 2.0 authentication and authorization flows.
+
 .. toctree::
-   :hidden:
    :maxdepth: 3
+   :hidden:
 
    ansys/iam/oidc/index
 
-.. grid:: 1
+.. grid:: 2
+   :gutter: 4
+   :class-container: onboarding-cards
 
-   .. grid-item::
-
-   .. grid-item-card:: :material-regular:`menu_book` API reference
-      :link: ansys/iam/oidc/index
+   .. grid-item-card:: :material-regular:`api` API reference
+      :class-card: highlight-card
       :link-type: doc
+      :link: ansys/iam/oidc/index
 
-      Explore the full API documentation for classes, methods, and utilities
-      provided by the ``ansys-iam-oidc`` package.
+      Explore OIDC clients, HTTP and WebSocket authentication dependencies, user
+      information models, exceptions, and token utilities in the ``ansys-iam-oidc`` package.

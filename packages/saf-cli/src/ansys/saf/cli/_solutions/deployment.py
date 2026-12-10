@@ -105,10 +105,14 @@ def _read_poetry_version(solution_root_dir: Path) -> str:
 
 
 def _build_context(
-    solution_name: str, solution_root_dir: Path, ui_framework: str, backend: SolutionBackendInfo
+    solution_name: str,
+    solution_root_dir: Path,
+    ui_framework: str,
+    backend: SolutionBackendInfo,
+    namespace_info: tuple[str, str, str],
 ) -> dict[str, Any]:
     """Return cookiecutter ``extra_context`` for deployment templates."""
-    namespace, namespace_path, package_name = resolve_solution_namespace_info(solution_root_dir)
+    namespace, namespace_path, package_name = namespace_info
     is_poetry = backend.backend is SolutionBackend.POETRY
     return {
         "__solution_name": solution_name,
@@ -137,13 +141,15 @@ def plan_deployment_files(
     solution_root_dir: Path,
     deployment_type: DeploymentType,
     ui_framework: str,
+    backend: SolutionBackendInfo,
+    namespace_info: tuple[str, str, str],
 ) -> list[PlannedFile]:
     """Render templates and plan each file; does not write."""
     if deployment_type not in DEPLOYMENT_TYPES:
         raise ValueError(f"Unknown deployment type '{deployment_type}'. Expected one of {DEPLOYMENT_TYPES}.")
 
-    backend = parse_solution_backend(solution_root_dir)
-    rendered = _render_templates(_build_context(solution_name, solution_root_dir, ui_framework, backend))
+    context = _build_context(solution_name, solution_root_dir, ui_framework, backend, namespace_info)
+    rendered = _render_templates(context)
     deployments_dir = solution_root_dir / "deployments"
 
     selected = {relative: rendered[relative] for relative in SHARED_FILES}
@@ -231,11 +237,10 @@ def _locked_glow_version(backend: SolutionBackendInfo) -> Version:
     )
 
 
-def require_single_container_glow(solution_root_dir: Path, deployment_type: DeploymentType) -> None:
+def require_single_container_glow(backend: SolutionBackendInfo, deployment_type: DeploymentType) -> None:
     """Stop single-container when the locked glow release is older than 2.6.0."""
     if deployment_type != "single-container":
         return
-    backend = parse_solution_backend(solution_root_dir)
     version = _locked_glow_version(backend)
     if version < MIN_GLOW_FOR_SINGLE_CONTAINER:
         raise click.ClickException(
@@ -253,8 +258,12 @@ def add_deployment_to_solution(
     ui_framework: str,
 ) -> list[PlannedFile]:
     """Plan and write deployment files for ``deployment_type``."""
-    require_single_container_glow(solution_root_dir, deployment_type)
-    namespace, _, package_name = resolve_solution_namespace_info(solution_root_dir)
-    planned = plan_deployment_files(solution_name, solution_root_dir, deployment_type, ui_framework)
+    backend = parse_solution_backend(solution_root_dir)
+    require_single_container_glow(backend, deployment_type)
+    namespace_info = resolve_solution_namespace_info(solution_root_dir)
+    namespace, _, package_name = namespace_info
+    planned = plan_deployment_files(
+        solution_name, solution_root_dir, deployment_type, ui_framework, backend, namespace_info
+    )
     apply_deployment_plan(solution_root_dir, package_name, namespace, planned)
     return planned

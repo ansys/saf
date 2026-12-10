@@ -239,7 +239,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Vulnerability Check
         shell: bash
@@ -251,17 +251,12 @@ jobs:
         shell: bash
         run: cat "dist/packages/${PACKAGE}-vuln.md" >> $GITHUB_STEP_SUMMARY
 
-      - uses: ansys/saf-devops/check-deps-vulnerabilities@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+      - uses: ansys/saf-devops/check-deps-vulnerabilities@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           python-version: ${{ vars.PYTHON_VERSION }}
-          poetry-version: ${{ vars.POETRY_VERSION }}
-          poetry-install-args: '--all-extras'
-          upgrade-pip: true
-          poetry-parent-directory: packages/${{ needs.pre-certification.outputs.library-name
+          working-directory: packages/${{ needs.pre-certification.outputs.library-name
             }}
           max-allowed-severity: medium
-          skip-install: true
-          checkout: false
           requirements-file: ${{ format('{0}/dist/packages/{1}-requirements.txt',
             github.workspace, needs.pre-certification.outputs.library-name) }}
         env:

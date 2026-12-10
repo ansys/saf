@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Build centralized documentation
         shell: bash
@@ -84,7 +84,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Build centralized documentation
         shell: bash
@@ -111,7 +111,7 @@ jobs:
 
       - name: Deploy dev doc
         if: ${{ contains(steps.info.outputs.patch-version, 'dev') }}
-        uses: ansys/actions/doc-deploy-dev@5a91d7c2c4da2e86f2b3b62ba62daad189a6b77c # v11.2.0
+        uses: ansys/actions/doc-deploy-dev@06390ed64756cfc992121a6d6626a811e352c0e9 # v11.2.1
         with:
           cname: ${{ vars.CNAME }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}

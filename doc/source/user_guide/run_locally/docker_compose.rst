@@ -90,12 +90,12 @@ Run the command again to update the files. For each file under ``deployments/``,
 
 - ``created``: the file did not exist.
 - ``unchanged``: the file already matches the template.
-- ``replaced``: the file differed from the template. Your version is moved to a ``.bck`` file next to it, and the
-  template version is written in its place. Copy any changes you need from the ``.bck`` file into the new file, and
-  keep the ``.bck`` file until you have done so.
+- ``replaced``: the file differed from the template. Your version is moved to a ``.bak`` file next to it, and the
+  template version is written in its place. Copy any changes you need from the ``.bak`` file into the new file, and
+  keep the ``.bak`` file until you have done so.
 
-If a ``.bck`` file already exists for a file that the command would replace, the command changes no file. Move or
-delete the ``.bck`` files, then run the command again.
+If a ``.bak`` file already exists for a file that the command would replace, the command changes no file. Move or
+delete the ``.bak`` files, then run the command again.
 
 .. _ug-deployment-topology-choice:
 
@@ -111,7 +111,7 @@ topology. Its Compose files set :envvar:`GLOW_DEPLOYMENT` to ``DockerCompose``, 
 ``MultiContainer``. GLOW still accepts it (see :ref:`environment_variables`).
 
 To switch topology on an existing solution, run ``saf add-deployment`` again with ``--type single-container`` or
-``--type multi-container``, then merge changes from any ``.bck`` files. See :ref:`ug-deployment-migration`.
+``--type multi-container``, then merge changes from any ``.bak`` files. See :ref:`ug-deployment-migration`.
 
 Container deployment prerequisites
 ===================================

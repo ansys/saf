@@ -133,7 +133,7 @@ def test_add_deployment_twice_leaves_files_unchanged(tmp_path: Path, new_solutio
 
 
 def test_add_deployment_switching_type_backs_up_compose_files(tmp_path: Path, new_solution: NewSolution):
-    """Switching type replaces only the compose files and keeps the previous ones as ``.bck``."""
+    """Switching type replaces only the compose files and keeps the previous ones as ``.bak``."""
     solution_dir = _create_solution(new_solution, tmp_path)
     _add_deployment([SOLUTION_NAME, "--type", "multi-container", "--ui-framework", "dash"])
 
@@ -144,14 +144,14 @@ def test_add_deployment_switching_type_backs_up_compose_files(tmp_path: Path, ne
     assert {path for path, action in actions.items() if action == "unchanged"} == (
         set(EXPECTED_DEPLOYMENT_STRUCTURE) - COMPOSE_FILES
     )
-    assert "previous version moved to .bck" in "\n".join(p.output)
+    assert "previous version moved to .bak" in "\n".join(p.output)
     check_deployment_structure(solution_dir, expected_backups=COMPOSE_FILES)
 
 
 def test_add_deployment_existing_backup_blocks_every_write(tmp_path: Path, new_solution: NewSolution):
     solution_dir = _create_solution(new_solution, tmp_path)
     _add_deployment([SOLUTION_NAME, "--type", "multi-container", "--ui-framework", "dash"])
-    (solution_dir / "deployments" / "standalone" / "compose.yaml.bck").write_text("keep me\n", encoding="utf-8")
+    (solution_dir / "deployments" / "standalone" / "compose.yaml.bak").write_text("keep me\n", encoding="utf-8")
     before = {path: path.read_bytes() for path in (solution_dir / "deployments").rglob("*") if path.is_file()}
 
     p = _add_deployment(

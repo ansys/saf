@@ -156,7 +156,7 @@ def test_identical_files_are_left_unchanged_without_backup(tmp_path: Path):
     results = add_deployment_to_solution(SOLUTION_NAME, root, "multi-container", "dash")
 
     assert {file.action for file in results} == {"unchanged"}
-    assert not list(_deployments(root).rglob("*.bck"))
+    assert not list(_deployments(root).rglob("*.bak"))
     check_deployment_structure(root)
 
 
@@ -170,11 +170,11 @@ def test_crlf_checkout_of_identical_file_is_unchanged(tmp_path: Path):
     results = add_deployment_to_solution(SOLUTION_NAME, root, "multi-container", "dash")
 
     assert _actions(results)["deployments/Dockerfile"] == "unchanged"
-    assert not dockerfile.with_name("Dockerfile.bck").exists()
+    assert not dockerfile.with_name("Dockerfile.bak").exists()
 
 
 @pytest.mark.usefixtures("tmp_path_as_working_dir", "mock_appdata")
-def test_differing_file_is_moved_to_bck_and_replaced(tmp_path: Path):
+def test_differing_file_is_moved_to_bak_and_replaced(tmp_path: Path):
     root = _scaffold(tmp_path)
     add_deployment_to_solution(SOLUTION_NAME, root, "multi-container", "dash")
     env_file = _deployments(root) / "standalone" / ".env"
@@ -183,7 +183,7 @@ def test_differing_file_is_moved_to_bck_and_replaced(tmp_path: Path):
     results = add_deployment_to_solution(SOLUTION_NAME, root, "multi-container", "dash")
 
     assert _actions(results)["deployments/standalone/.env"] == "replaced"
-    assert (_deployments(root) / "standalone" / ".env.bck").read_text(encoding="utf-8") == "MY_CUSTOM_SETTING=1\n"
+    assert (_deployments(root) / "standalone" / ".env.bak").read_text(encoding="utf-8") == "MY_CUSTOM_SETTING=1\n"
     assert "APP_NAME=" in env_file.read_text(encoding="utf-8")
     check_deployment_structure(root, expected_backups={"deployments/standalone/.env"})
 
@@ -209,7 +209,7 @@ def test_existing_backup_blocks_every_write(tmp_path: Path):
     dockerfile.write_text("# my edits\n", encoding="utf-8")
     env_file = _deployments(root) / "standalone" / ".env"
     env_file.write_text("MY_CUSTOM_SETTING=1\n", encoding="utf-8")
-    existing_backup = env_file.with_name(".env.bck")
+    existing_backup = env_file.with_name(".env.bak")
     existing_backup.write_text("keep me\n", encoding="utf-8")
 
     with pytest.raises(FileExistsError):

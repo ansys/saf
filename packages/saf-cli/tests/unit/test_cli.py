@@ -3175,7 +3175,7 @@ def test_add_deployment(
         ui_framework,
     )
     assert "deployments/Dockerfile: created\n" in result.output
-    assert "deployments/standalone/compose.yaml: replaced (previous version moved to .bck)\n" in result.output
+    assert "deployments/standalone/compose.yaml: replaced (previous version moved to .bak)\n" in result.output
     assert "deployments/standalone/.env: unchanged\n" in result.output
 
 

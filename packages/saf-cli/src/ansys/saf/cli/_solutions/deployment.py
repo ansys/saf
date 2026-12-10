@@ -44,7 +44,7 @@ DEPLOYMENT_TEMPLATES = ("standalone", "standalone-with-hps", "distributed-deploy
 SHARED_FILES = ("Dockerfile", "README.md", "supervisord.conf", "healthcheck.sh")
 # Written as Dockerfile for Poetry-based solutions.
 POETRY_DOCKERFILE = "Dockerfile.poetry"
-BACKUP_SUFFIX = ".bck"
+BACKUP_SUFFIX = ".bak"
 GLOW_PACKAGE = "ansys-saf-glow-engine"
 MIN_GLOW_FOR_SINGLE_CONTAINER = Version("2.6.0")
 UPGRADE_SDK_COMMANDS = {
@@ -174,7 +174,7 @@ def plan_deployment_files(
 
 
 def _check_backups_are_free(planned: list[PlannedFile]) -> None:
-    """Raise if a replace would overwrite an existing ``.bck`` file."""
+    """Raise if a replace would overwrite an existing ``.bak`` file."""
     conflicts = [file.backup_path for file in planned if file.action == "replaced" and file.backup_path.exists()]
     if conflicts:
         listed = "\n".join(f"  {path}" for path in conflicts)
@@ -191,7 +191,7 @@ def apply_deployment_plan(
     namespace: str,
     planned: list[PlannedFile],
 ) -> None:
-    """Write ``planned``; differing files are renamed to ``.bck`` first."""
+    """Write ``planned``; differing files are renamed to ``.bak`` first."""
     _check_backups_are_free(planned)
 
     tracked: list[tuple[Path, Path]] = []

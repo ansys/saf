@@ -54,20 +54,20 @@ For most teams, refreshing files from the CLI is the simplest migration:
 
    - ``created`` — new file from the template.
    - ``unchanged`` — already matches the template.
-   - ``replaced`` — your file was renamed with a ``.bck`` suffix and the template was written in its place.
+   - ``replaced`` — your file was renamed with a ``.bak`` suffix and the template was written in its place.
 
    On a solution scaffolded before ``saf add-deployment`` existed, expect ``replaced`` for ``Dockerfile`` and for each
    ``compose.yaml``, even if you never edited them. The templates changed.
 
-#. Merge any custom settings from ``.bck`` files into the new files, then remove the ``.bck`` files when you are done.
+#. Merge any custom settings from ``.bak`` files into the new files, then remove the ``.bak`` files when you are done.
 
-If a ``.bck`` file already exists for a path the command would replace, the command changes nothing until you move or
+If a ``.bak`` file already exists for a path the command would replace, the command changes nothing until you move or
 delete that backup.
 
 Manual updates
 ==============
 
-Update these areas when you edit Compose files by hand or when you merge template changes from ``.bck`` files.
+Update these areas when you edit Compose files by hand or when you merge template changes from ``.bak`` files.
 
 ``deployments/Dockerfile``
 --------------------------

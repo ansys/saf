@@ -295,10 +295,10 @@ EXPECTED_DEPLOYMENT_STRUCTURE = [
 
 
 def check_deployment_structure(solution_root_dir: Path, expected_backups: set[str] | None = None) -> None:
-    """Check that deployments/ has exactly EXPECTED_DEPLOYMENT_STRUCTURE, plus a .bck for each expected_backups path."""
+    """Check that deployments/ has exactly EXPECTED_DEPLOYMENT_STRUCTURE, plus a .bak for each expected_backups path."""
     deployments_dir = solution_root_dir / "deployments"
     assert deployments_dir.is_dir()
-    expected_files = set(EXPECTED_DEPLOYMENT_STRUCTURE) | {f"{path}.bck" for path in expected_backups or set()}
+    expected_files = set(EXPECTED_DEPLOYMENT_STRUCTURE) | {f"{path}.bak" for path in expected_backups or set()}
     actual_files = {
         file.relative_to(solution_root_dir).as_posix() for file in deployments_dir.rglob("*") if file.is_file()
     }

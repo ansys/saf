@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.absolute() / "src"))
 from ansys.saf.product_manager import __version__
 
 THIS_PATH = Path(__file__).parent.resolve()
+SAF_CUSTOM_CSS = Path(__file__).resolve().parents[4] / "doc" / "source" / "_static" / "css" / "custom.css"
 
 # ============================================================================
 # Project information
@@ -103,6 +104,8 @@ if switcher_version != "dev":
 html_theme = "ansys_sphinx_theme"
 html_short_title = html_title = "SAF Product Manager for Python"
 html_favicon = ansys_favicon
+html_static_path = ["_static", str(SAF_CUSTOM_CSS)]
+html_css_files = ["custom.css"]
 templates_path = ["_templates"]
 html_show_sourcelink = False
 html_compact_lists = False
@@ -116,7 +119,7 @@ html_context = {
 }
 
 html_theme_options = {
-    "github_url": "https://github.com/ansys/saf-product-manager",
+    "github_url": "https://github.com/ansys/saf/tree/main/packages/saf-product-manager",
     "contact_mail": "solution-applications.maintainers@ansys.com",
     "use_edit_page_button": False,
     "logo": {

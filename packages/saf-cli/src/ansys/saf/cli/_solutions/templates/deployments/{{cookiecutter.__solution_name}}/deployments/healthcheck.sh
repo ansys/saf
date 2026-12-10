@@ -23,16 +23,18 @@ API_PORT="${GLOW_API_PORT:-50000}"
 UI_PORT="${GLOW_UI_PORT:-50001}"
 {%- endif %}
 
+status=0
+
 # Check API
 curl --silent --fail --max-time 5 "http://localhost:${API_PORT}/health" > /dev/null || {
     echo "API health check failed on port ${API_PORT}" >&2
-    exit 1
+    status=1
 }
 {% if cookiecutter.__ui_framework != "none" %}
 # Check UI
 curl --silent --fail --max-time 5 "http://localhost:${UI_PORT}/health" > /dev/null || {
     echo "UI health check failed on port ${UI_PORT}" >&2
-    exit 1
+    status=1
 }
 {% endif %}
-exit 0
+exit "$status"

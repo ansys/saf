@@ -165,7 +165,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Type-check and lint
         shell: bash
@@ -186,7 +186,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Run unit tests with coverage
         shell: bash
@@ -216,7 +216,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       # Moon's Python/uv toolchains gave unpinned versions and the repo .venv when tried, so pin them here.
       - name: Setup Python
@@ -258,7 +258,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Audit, check licenses and export SBOM
         shell: bash
@@ -289,7 +289,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Moon Toolchain
-        uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
 
       - name: Package VSIX
         shell: bash

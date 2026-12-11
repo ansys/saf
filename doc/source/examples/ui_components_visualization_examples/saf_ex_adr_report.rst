@@ -1032,10 +1032,10 @@ Expose the solution definition in the UI.
   report in the iframe and enables the exports that were produced. If the PDF export failed, the
   **Export PDF** button stays disabled and an orange notification explains that the report was
   generated with limited exports. It includes the PDF error message, or directs the user to the
-  logs if no message was saved. On Windows, the debug-mode subprocess error recommends retrying
-  without ``saf run --debug``. A failure during report creation, HTML export, or PowerPoint
-  export fails the transaction; a red alert shows the transaction error details and a red
-  notification reports the failure.
+  logs if no message was saved. On Windows, PDF export can fail in debug-mode due to a subprocess error.
+  In that case, a notification recommends retrying without ``saf run --debug``. A failure during report
+  creation, HTML export, or PowerPointexport fails the transaction; a red alert shows the transaction
+  error details and a red notification reports the failure.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python

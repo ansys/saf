@@ -4,7 +4,7 @@
   "author": "ANSYS, Inc.",
   "role": "Product supplier",
   "timestamp": "2026-11-18T09:46:00Z",
-  "version": 2,
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,7 +17,7 @@
       "products": [
         {
           "identifiers": {
-            "purl": "pkg:pypi/ansys-saf-cli@4.5.dev0"
+            "purl": "pkg:pypi/ansys-saf-cli@4.5.0"
           },
           "subcomponents": [
             {
@@ -42,7 +42,7 @@
       "products": [
         {
           "identifiers": {
-            "purl": "pkg:pypi/ansys-saf-cli@4.5.dev0"
+            "purl": "pkg:pypi/ansys-saf-cli@4.5.0"
           },
           "subcomponents": [
             {
@@ -67,7 +67,7 @@
       "products": [
         {
           "identifiers": {
-            "purl": "pkg:pypi/ansys-saf-cli@4.5.dev0"
+            "purl": "pkg:pypi/ansys-saf-cli@4.5.0"
           },
           "subcomponents": [
             {
@@ -87,5 +87,5 @@
       "status_notes": "The generated template lockfiles resolve SoupSieve 2.10 for Python below 3.11.5 and 4.1 from Python 3.11.5 onward. Both are at or above the first patched version 2.10."
     }
   ],
-  "last_updated": "2026-11-18T13:43:44.291131Z"
+  "last_updated": "2026-12-11T15:18:07.673086Z"
 }

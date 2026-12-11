@@ -13,20 +13,27 @@ Ansys Dynamic Reporting (ADR)
 
 .. warning::
 
-  This example requires an **Ansys Dynamic Reporting installation**. To install ADR, see the
-  `ADR installation documentation`_. Then, point the solution to the installation as described in
-  the :ref:`Prerequisites <saf-ex-adr-report-prerequisites>` section.
+  This example requires an **Ansys Dynamic Reporting installation**. See the
+  :ref:`Prerequisites <saf-ex-adr-report-prerequisites>` section for the required installation
+  and configuration.
 
-.. TODO: Replace the targets of the following links with the ADR documentation pages.
+.. note::
+  
+  Find more information about ADR in the official `ADR User's Guide`_.
 
-.. _ADR installation documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR item types documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR templates documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR filters documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR exports documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR PowerPoint export documentation: https://dynamicreporting.docs.pyansys.com/
-.. _ADR caveats documentation: https://dynamicreporting.docs.pyansys.com/
+  This example uses `PyDynamicReporting`_, make sure you are using the
+  version of the documentation corresponding to the version of PyDynamicReporting you use.
+
+
+.. _PyDynamicReporting: https://dynamicreporting.docs.pyansys.com/version/stable/
+.. _ADR User's Guide: https://ansyshelp.ansys.com/public/account/secured?returnURL=%2Fpublic%2FViews%2FSecured%2Fcorp%2Fv271%2Fen%2Fadr_ug%2Fadr_ug.html
+.. _ADR item types documentation: https://dynamicreporting.docs.pyansys.com/version/stable/serverless/items.html#core-concepts
+.. _ADR templates documentation: https://dynamicreporting.docs.pyansys.com/version/stable/serverless/templates.html
+.. _ADR querying documentation: https://dynamicreporting.docs.pyansys.com/version/stable/serverless/querying.html
+.. _ADR HTML export documentation: https://dynamicreporting.docs.pyansys.com/version/stable/_autosummary/ansys.dynamicreporting.core.serverless.adr.ADR.export_report_as_html.html
+.. _ADR browser-PDF rendering documentation: https://dynamicreporting.docs.pyansys.com/version/1.0.0rc4/_autosummary/ansys.dynamicreporting.core.serverless.adr.ADR.render_report_as_browser_pdf.html
+.. _ADR PowerPoint rendering documentation: https://dynamicreporting.docs.pyansys.com/version/stable/_autosummary/ansys.dynamicreporting.core.serverless.adr.ADR.render_report_as_pptx.html
+.. _ADR caveats documentation: https://dynamicreporting.docs.pyansys.com/version/stable/serverless/caveats.html
 
 
 .. _saf-ex-adr-report-feature-highlight:
@@ -40,10 +47,11 @@ with **templates** to render reports in several formats.
 
 **Serverless ADR** runs inside your Python process: no ADR server needs to be started. It is
 available through the ``ansys.dynamicreporting.core.serverless`` module of the
-`PyDynamicReporting <https://dynamicreporting.docs.pyansys.com/>`_ package.
+`PyDynamicReporting`_ package.
 
-This example generates a reference report with one section per common ADR item type
-(String, HTML, Table, Tree, Image, Scene, and File), each filled with example content.
+This example generates a reference report with some common item types
+(String, HTML, Table, Tree, Image, Scene, and File), each filled with example content
+and in separate sections.
 
 In this example, you learn how to:
 
@@ -62,14 +70,12 @@ In this example, you learn how to:
 - :material-outlined:`bolt;1.25em;saf-objective-icon` Wire **callbacks** to generate the
   report and download the exported files.
 
-When you complete this example, you can expect the following output in the solution UI:
+When you complete this example and have a working ADR installation, you can expect the
+following output in the solution UI:
 
-.. TODO: Add a screenshot of the ADR page with a generated report, for example:
-
-   .. _saf-ex-adr-report-output-1:
-
-   .. image:: /_static/images/usage_adr_report_output.png
-     :width: 100%
+.. image:: /_static/images/usage_adr_report_output.png
+  :alt: ADR example page showing a generated report and its export buttons.
+  :width: 100%
 
 
 .. _saf-ex-adr-report-prerequisites:
@@ -80,24 +86,25 @@ When you complete this example, you can expect the following output in the solut
 .. note::
     To work with serverless ADR, you need:
 
-    * An **Ansys Dynamic Reporting installation**. For more information, see the
-      `ADR installation documentation`_. The PDF export uses the headless browser shipped
-      with ADR, which requires ADR 2027 R1 (``v271``) or later.
+    * An **Ansys Dynamic Reporting installation**. The PDF export requires **ADR 2027
+      R1** (``v271``) or later.
     * The ``ansys-dynamicreporting-core`` package. Add it to the dependencies of your ``pyproject.toml``:
 
       .. code-block:: toml
 
           ansys-dynamicreporting-core = "^1.0.0rc4"
 
+      In this example, we use version ``1.0.0rc4`` because it provides PDF exporting.
+
 .. dropdown:: Point the solution to the ADR installation
   :open:
 
-  Set the ``ADR_INSTALLATION_DIRECTORY`` environment variable to the ADR installation directory,
-  either in the solution's ``.env`` file or in the system environment. ADR first uses the value
-  from ``.env`` if it points to an existing directory. If that value is missing or invalid, ADR
-  checks the system environment variable. If neither value points to an existing directory, ADR
-  reports that the variable is not set when neither source defines it, or that the configured
-  installation directory does not exist when a value is present:
+
+  Once you have installed ADR, you can point to its installation directory using an environment variable.
+  In this example, we explain how to get this environment variable from either the solution's ``.env``
+  file or the system environment, depending on the one that is available and valid.
+
+  For example, you can set in your ``.env`` file an ``ADR_INSTALLATION_DIRECTORY`` variable:
 
   .. code-block:: text
     :caption: .env
@@ -106,9 +113,6 @@ When you complete this example, you can expect the following output in the solut
 
   The ``GLOW_PROJECT_FILES_DIRECTORY`` environment variable, set by SAF when the solution runs,
   is used to locate the ADR database next to the project files.
-
-For more information, see the `ADR documentation`_.
-
 
 .. _saf-ex-adr-report-solution:
 
@@ -144,127 +148,158 @@ Write the business logic. All the ADR code of the example is grouped in the
 .. key-concept:: Business logic
 
     Business logic is plain Python: it has no dependency on SAF and can be developed and
-    tested on its own before it is wired into a step.
+    tested on its own before it is wired into a step. More information about business logic
+    and best practices in the :ref:`SAF business logic best practices <best_practices_logic>`
+    documentation page.
 
 .. key-concept:: Serverless ADR instance
 
     The ``ADR`` class is a **singleton**. ``ADR.setup()`` configures ADR for the **whole Python
     process** and must only run once. After setup, ``ADR.get_instance()`` returns the same instance
-    anywhere in the process. For more information, see the `ADR caveats documentation`_.
+    anywhere in the process.
+
+.. admonition:: Go further
+  :class: note
+
+  See the `ADR caveats documentation`_ for process initialization and thread-usage guidance.
 
 .. dropdown:: Check that ADR is available
   :open:
 
-  ``check_adr_availability`` verifies that ``ADR_INSTALLATION_DIRECTORY`` points to an existing
-  directory and that ``GLOW_PROJECT_FILES_DIRECTORY`` is set. It returns a message that the
-  frontend displays when ADR is not available, instead of failing later during setup.
+  ``_SOLUTION_ENV_FILE`` resolves to ``Path.cwd() / ".env"``. The example expects the solution to
+  run with its root as the working directory; ``dotenv_values`` reads that file without changing
+  the process environment. ADR first reads ``ADR_INSTALLATION_DIRECTORY`` from this ``.env`` file.
+  If it is unset or points to a path that is not an existing directory, the system environment
+  variable is checked next. If neither source defines a value, the availability result says that
+  the variable is not set. If values exist but neither path is valid, the error message reports
+  the preferred configured value: the non-empty ``.env`` value first, otherwise the system value.
+
+  ``check_adr_availability`` also verifies that ``GLOW_PROJECT_FILES_DIRECTORY`` is set and returns
+  a message that the frontend can display before ADR setup is attempted. ``get_adr_paths`` derives
+  the database, media, and static directories next to the GLOW project files directory.
+
+  The full module below includes its imports, settings, path resolution, availability checks, and
+  error messages:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/adr_settings.py
     :language: python
     :caption: solution/logic/adr_report/adr_settings.py
-    :pyobject: check_adr_availability
-
-  ``get_adr_paths`` then derives the directories used by ADR. The database, media, and static
-  directories are created next to the GLOW project files directory.
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/adr_settings.py
-    :language: python
-    :caption: solution/logic/adr_report/adr_settings.py
-    :pyobject: get_adr_paths
-
-  The rendered report references its media files (images, scenes, files) and static files
-  (CSS, JavaScript, fonts) with URL prefixes. They are passed to ADR at setup and reused by the
-  frontend to serve these files:
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/adr_settings.py
-    :language: python
-    :caption: solution/logic/adr_report/adr_settings.py
-    :lines: 41-45
+    :start-at: from dataclasses import dataclass
 
 .. dropdown:: Create and set up the ADR instance
   :open:
 
-  ``get_or_create_adr`` returns the ADR instance of the process if it is already set up.
-  Otherwise, it creates the instance with the installation, database, media, and static
-  directories, and calls ``setup(collect_static=True)`` to copy the static files needed to
-  render reports.
+  ``get_or_create_adr`` reuses the process singleton after setup or creates and configures it
+  with the installation, database, media, and static directories. It creates the media and static
+  folders before calling ``setup(collect_static=True)``. A process-wide reentrant lock serializes
+  setup and report operations; an existing singleton configured for a different database is kept
+  and logged as a warning because ADR cannot be reconfigured within the process.
+
+  The full module includes its imports, lock, setup routine, and configuration warning:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/adr_instance.py
     :language: python
     :caption: solution/logic/adr_report/adr_instance.py
-    :pyobject: get_or_create_adr
-
-  A process-wide lock serializes the ADR setup and operations. ADR recommends running
-  database writes, report rendering, and exports one at a time.
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/adr_instance.py
-    :language: python
-    :caption: solution/logic/adr_report/adr_instance.py
-    :lines: 32-37
+    :start-at: import logging
 
 .. key-concept:: Items, tags, and filters
 
     An **item** is a piece of report content stored in the ADR database. Each item has a type,
     a name, a content, and **tags**. A **filter** is an ADR query string, such as
     ``A|i_tags|cont|my_tag;``, that selects items by their attributes. Templates and exports use
-    filters to choose the items to display. For more information, see the
-    `ADR filters documentation`_.
+    filters to choose the items to display.
+
+.. admonition:: Go further
+  :class: note
+
+  See the `ADR querying documentation`_ for query methods, filters, and query-string syntax.
+
+.. _saf-ex-adr-report-definition:
 
 .. dropdown:: Define the report sections, tags, and filters
   :open:
 
-  ``report_definition.py`` describes the report in one place: its title, its template names, and
-  one ``ReportSection`` per item type. Each section derives the name of its example item and of
-  its template.
+  ``report_definition.py`` describes the report in one place: its title, template names, and
+  section constants for all items. Each ``ReportSection`` provides the item type, title,
+  description, item name, and template name. ``build_project_tag``, ``build_item_tags``, and
+  ``build_item_filter`` isolate each project's items so they do not mix in the shared ADR
+  database.
+
+  The full module includes all section constants, tags, filters, and the imports used by the file:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_definition.py
     :language: python
     :caption: solution/logic/adr_report/report_definition.py
-    :pyobject: ReportSection
-
-  Every item of the report is tagged with the report tag and a project tag, so that the items of
-  different projects, stored in the same ADR database, never mix. The item filter selects the
-  items carrying both tags:
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_definition.py
-    :language: python
-    :caption: solution/logic/adr_report/report_definition.py
-    :pyobject: build_project_tag
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_definition.py
-    :language: python
-    :caption: solution/logic/adr_report/report_definition.py
-    :pyobject: build_item_tags
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_definition.py
-    :language: python
-    :caption: solution/logic/adr_report/report_definition.py
-    :pyobject: build_item_filter
+    :start-at: from dataclasses import dataclass
 
 .. dropdown:: Create the report items
   :open:
 
+  ``report_items.py`` imports the ADR item classes, NumPy, and helpers for HTML escaping,
+  formatting, and report definitions. ``ReportItemFiles`` groups the local image, scene, and file
+  paths used by file-based items.
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :start-at: from dataclasses import dataclass
+    :end-at: logger = logging.getLogger(__name__)
+
   Items are created with ``adr.create_item(<ItemType>, name=..., content=..., tags=...)``. The
-  example creates one item per section, with example content that you replace with your own
-  data. For instance, a String item only needs a text, while a Table item takes a NumPy array and
-  can then be customized with row and column labels and a number format:
+  example creates one base item per section, with example content that you can replace with your
+  own data. A String item stores plain text:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
     :language: python
     :caption: solution/logic/adr_report/report_items.py
     :pyobject: create_string_item
 
+  An HTML item stores HTML content and can include rich markup and MathML equations:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: create_html_item
+
+  A Table item takes a two-dimensional NumPy array and can be customized with row and column
+  labels and a number format:
+
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
     :language: python
     :caption: solution/logic/adr_report/report_items.py
     :pyobject: create_table_item
 
-  File-based items (Image, Scene, and File) take the path of a local file as content:
+  A Tree item stores hierarchical data:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: create_tree_item
+
+  File-based items (Image, Scene, and File) take the path of a local file as content, each with different
+  accepted formats:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: create_image_item
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
     :language: python
     :caption: solution/logic/adr_report/report_items.py
     :pyobject: create_scene_item
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: create_file_item
+
+  The file-based inputs are declared in one small dataclass:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: ReportItemFiles
 
   ``create_report_items`` creates all the items of a project, including the export-specific
   items described in :ref:`Export formats <saf-ex-adr-report-export-formats>`. ``delete_report_items`` deletes
@@ -280,17 +315,34 @@ Write the business logic. All the ADR code of the example is grouped in the
     :caption: solution/logic/adr_report/report_items.py
     :pyobject: delete_report_items
 
-  For the complete list of item types and their options, see the `ADR item types documentation`_.
+  .. admonition:: Go further
+    :class: note
+
+    See the `ADR item types documentation`_ for item classes, supported content, and metadata.
 
 .. key-concept:: Templates
 
     A **template** defines the layout of a report. Templates form a tree: a root template
     contains child templates, and each template displays an HTML header and the items selected by
     its filter. When rendering, the item filter passed to ADR is combined with the filters of the
-    templates. For more information, see the `ADR templates documentation`_.
+    templates.
+
+.. admonition:: Go further
+  :class: note
+
+  See the `ADR templates documentation`_ for template layouts, properties, and rendering.
 
 .. dropdown:: Create the report templates
   :open:
+
+  The imports below show the ADR layout classes and report definitions used by
+  ``report_templates.py``:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
+    :language: python
+    :caption: solution/logic/adr_report/report_templates.py (imports and constants)
+    :start-at: import logging
+    :end-at: _NO_ITEM_FILTER = "A|i_name|eq|__NonexistentName__;"
 
   ``create_report_template`` creates a root ``BasicLayout`` template with the report title,
   a table of contents, and one section template per item type. If a step fails, the partially
@@ -315,6 +367,27 @@ Write the business logic. All the ADR code of the example is grouped in the
     :caption: solution/logic/adr_report/report_templates.py
     :pyobject: create_section_template
 
+  ``delete_template`` removes a template and its children. The table-of-contents helper creates a
+  ``TOCLayout`` child with the report sections marked as TOC items:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
+    :language: python
+    :caption: solution/logic/adr_report/report_templates.py
+    :pyobject: delete_template
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
+    :language: python
+    :caption: solution/logic/adr_report/report_templates.py
+    :pyobject: _create_table_of_contents_template
+
+  ``create_pptx_report_template`` creates the separate ``PPTXLayout`` template, which refers to
+  the input deck and output filename:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
+    :language: python
+    :caption: solution/logic/adr_report/report_templates.py
+    :pyobject: create_pptx_report_template
+
   The templates are shared by all projects. ``recreate_report_templates`` deletes and recreates
   them at every generation, so that they always match the code. It creates four root templates:
 
@@ -337,7 +410,8 @@ Write the business logic. All the ADR code of the example is grouped in the
     such as 3D scenes and file downloads, can't be represented in a PDF document or a PowerPoint
     presentation, and each format supports a different subset of HTML. To export a clean report in
     every format, the example creates **alternative items** and selects them with a **dedicated
-    template per format**. For more information, see the `ADR exports documentation`_.
+    template per format**. The relevant rendering references appear beside their corresponding
+    export implementations below.
 
 .. dropdown:: Adapt the report to each export format
   :open:
@@ -391,10 +465,8 @@ Write the business logic. All the ADR code of the example is grouped in the
 
   The names of the alternative items are defined next to the template names:
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_definition.py
-    :language: python
-    :caption: solution/logic/adr_report/report_definition.py
-    :lines: 45-64
+  The item names for these messages are constants in ``report_definition.py``; see the full
+  module in :ref:`Define the report sections, tags, and filters <saf-ex-adr-report-definition>`.
 
 .. dropdown:: Split the HTML item by export format
   :open:
@@ -411,14 +483,20 @@ Write the business logic. All the ADR code of the example is grouped in the
     restricted set of HTML tags in PowerPoint (``<h1>`` to ``<h6>``, ``<a>``, and ``<br>``, not
     nested), so the item uses compact text with line breaks and plain-text equations.
 
+  The PDF template selects ``create_pdf_html_item`` through the ``html_item_name`` parameter of
+  ``create_report_template``:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
+    :language: python
+    :caption: solution/logic/adr_report/report_items.py
+    :pyobject: create_pdf_html_item
+
+  The PowerPoint input deck selects ``create_pptx_html_item`` in its placeholder query:
+
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_items.py
     :language: python
     :caption: solution/logic/adr_report/report_items.py
     :pyobject: create_pptx_html_item
-
-  The PDF template selects ``create_pdf_html_item`` through the ``html_item_name`` parameter of
-  ``create_report_template``, and the PowerPoint input deck selects ``create_pptx_html_item``
-  in its placeholder query.
 
 .. dropdown:: Replace the items not available in an export
   :open:
@@ -455,25 +533,21 @@ Write the business logic. All the ADR code of the example is grouped in the
 .. dropdown:: Prepare the PowerPoint export
   :open:
 
-  ADR builds PowerPoint reports from an **input deck**. Every placeholder of the deck whose name
-  starts with ``Nexus:query=`` is filled with the items selected by the query that follows. The
-  type of the placeholder must match the item type: text placeholders for String and HTML
-  items, table placeholders for Table and Tree items, and picture placeholders for Image items.
-  The Scene and File sections use text placeholders to display their "not available" messages.
+  A **PowerPoint deck** is a ``.pptx`` presentation used here as ADR's report layout. Each slide
+  has named placeholders: regions with a type (text, table, or picture) that ADR fills with
+  matching report items. A placeholder name beginning with ``Nexus:query=`` tells ADR which item
+  to insert; its placeholder type must match that item. String and HTML use text placeholders,
+  Table and Tree use table placeholders, and Image uses picture placeholders. Scene and File use
+  text placeholders for the "not available" messages.
+
+  The example generates the deck with ``python-pptx``, adding a title slide and one slide per
+  section. The complete ``report_pptx.py`` module includes the imports, placeholder type mapping,
+  slide construction, item queries, and replacement of the stored input deck:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_pptx.py
     :language: python
     :caption: solution/logic/adr_report/report_pptx.py
-    :lines: 59-75
-
-  The example generates the deck with ``python-pptx``, with one slide per section.
-  ``_fill_section_slide`` sets the type of the content placeholder and names it with the query
-  selecting the item of the section.
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_pptx.py
-    :language: python
-    :caption: solution/logic/adr_report/report_pptx.py
-    :pyobject: _fill_section_slide
+    :start-at: import logging
 
   Placeholder parameters can follow the query, separated by ``&``. For the HTML section, the
   ``lines`` parameter sets the **maximum number of lines per slide**. When the item is longer, ADR
@@ -489,10 +563,13 @@ Write the business logic. All the ADR code of the example is grouped in the
     :caption: solution/logic/adr_report/report_templates.py
     :pyobject: create_pptx_report_template
 
-  .. tip::
-    You can also design your own deck in PowerPoint and rename its placeholders in the selection pane.
+  You can design a deck in PowerPoint and rename the placeholders in the Selection Pane. Their
+  names must use ADR's ``Nexus:query=...`` form and their types must match the item being inserted.
 
-  For more information, see the `ADR PowerPoint export documentation`_.
+  .. admonition:: Go further
+    :class: note
+
+    See the `ADR PowerPoint rendering documentation`_ for rendering details and supported templates.
 
 .. dropdown:: Render and export the report
   :open:
@@ -500,6 +577,15 @@ Write the business logic. All the ADR code of the example is grouped in the
   ``render_report_html`` renders the page template as an HTML string, which is displayed in the
   solution UI. The other functions export the report with their dedicated template and return the
   content of the exported file as bytes, ready to be stored with BDM.
+
+  The imports and constants identify the templates and temporary HTML filename used by the
+  export functions:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
+    :language: python
+    :caption: solution/logic/adr_report/report_exports.py (imports and constants)
+    :start-at: import io
+    :end-at: HTML_EXPORT_FILE_NAME = "adr_reference_report.html"
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
     :language: python
@@ -514,18 +600,37 @@ Write the business logic. All the ADR code of the example is grouped in the
     :caption: solution/logic/adr_report/report_exports.py
     :pyobject: export_report_html_archive
 
+  .. admonition:: Go further
+    :class: note
+
+    See the `ADR HTML export documentation`_ for the standalone HTML export API.
+
+  ``export_report_pptx`` calls ADR's ``render_report_as_pptx`` method, which returns the deck as
+  bytes. This is the method used here because the bytes can be stored directly with BDM; the
+  disk-writing ``export_report_as_pptx`` method is not used by this implementation.
+
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
     :language: python
     :caption: solution/logic/adr_report/report_exports.py
     :pyobject: export_report_pptx
 
-  The PDF export uses ``render_report_as_browser_pdf``, which renders the PDF template with the
-  headless browser shipped with ADR.
+  The PDF export uses the version-specific ``render_report_as_browser_pdf`` method, which renders
+  the PDF template with the headless browser shipped with ADR. Its error handling wraps the
+  Windows debug-mode subprocess failure with a targeted diagnostic and lets other exceptions
+  propagate to the step's error handling.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
     :language: python
     :caption: solution/logic/adr_report/report_exports.py
     :pyobject: export_report_pdf
+
+  The detector checks the exception chain for ``NotImplementedError`` only on Windows when
+  ``GLOW_DEBUG`` is enabled:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
+    :language: python
+    :caption: solution/logic/adr_report/report_exports.py
+    :pyobject: _is_windows_debug_subprocess_error
 
   .. warning::
     On Windows, a headless-browser subprocess failure in debug mode is reported with a targeted
@@ -533,6 +638,60 @@ Write the business logic. All the ADR code of the example is grouped in the
     through unchanged. The step handles either error as an unavailable PDF export, so a PDF
     failure alone does not fail report generation.
 
+  .. admonition:: Go further
+    :class: note
+
+    See the `ADR browser-PDF rendering documentation`_ for the version-specific method used here.
+
+.. dropdown:: Keep page state and failures explicit
+  :open:
+
+  The following helper functions live in ``ui/pages/adr_page.py``. They coordinate the page's
+  state, notification text, and file downloads, so they are documented with the report logic
+  before the layout and callbacks. The imports are shown here once for the complete page module;
+  its layout and callback implementations follow in the Frontend section.
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py (imports)
+    :start-at: import logging
+    :end-at: logger = logging.getLogger(__name__)
+
+  ``_is_report_generated`` checks the GLOW method status. Export buttons are enabled only when
+  generation completed and the corresponding BDM file handle exists:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _is_report_generated
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _get_export_buttons_disabled
+
+  ``_get_error_details`` first reads the failed transaction's exception message. If state lookup
+  itself fails, it logs that failure and falls back to the caught exception or an explicit
+  ``Unknown error.`` message. ``_notification`` creates the structured Dash notification:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _get_error_details
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _notification
+
+  ``_download_export`` verifies the report and export handle, reads the BDM file, and sends its
+  bytes to the browser. An unavailable export produces an orange notification; a read or send
+  failure is logged and shown as a red notification with the error details:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _download_export
 
 .. _saf-ex-adr-report-backend:
 
@@ -550,6 +709,15 @@ Create the solution definition.
 .. dropdown:: Define the step fields
   :open:
 
+  The imports below connect the step to ADR's API, GLOW transactions and BDM, and the logic
+  modules that create and export the report:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
+    :language: python
+    :caption: solution/steps/adr_step.py (imports)
+    :start-at: import logging
+    :end-at: logger = logging.getLogger(__name__)
+
   The step stores:
 
   * ``project_tag``: the tag selecting the items of the current project, set by the frontend.
@@ -563,6 +731,13 @@ Create the solution definition.
     :caption: solution/steps/adr_step.py
     :lines: 61-71
     :dedent:
+
+  The method-asset paths are constants relative to the solution's ``method_assets`` directory:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
+    :language: python
+    :caption: solution/steps/adr_step.py
+    :lines: 53-55
 
 .. important::
 
@@ -601,6 +776,34 @@ Create the solution definition.
     :caption: solution/steps/adr_step.py
     :pyobject: AdrStep._create_report_content
 
+  ``_get_report_item_files`` gathers the three local inputs. ``_get_asset_path`` resolves each
+  path relative to ``method_assets`` by obtaining its asset handle and asking the storage scope
+  for a cached local file:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
+    :language: python
+    :caption: solution/steps/adr_step.py
+    :pyobject: AdrStep._get_report_item_files
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
+    :language: python
+    :caption: solution/steps/adr_step.py
+    :pyobject: AdrStep._get_asset_path
+
+  ``_render_report`` stores the HTML string in the page field. Its exceptions, like content,
+  HTML-archive, or PowerPoint failures, are logged and re-raised with a contextual message so
+  that the ``generate_report`` transaction fails explicitly:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
+    :language: python
+    :caption: solution/steps/adr_step.py
+    :pyobject: AdrStep._render_report
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
+    :language: python
+    :caption: solution/steps/adr_step.py
+    :pyobject: AdrStep._export_html_archive
+
   Each export is stored with BDM using ``self.storage_scope.store_stream``, and the returned
   handle is saved in the corresponding step field:
 
@@ -636,6 +839,9 @@ Create the solution definition.
               ├── adr_example_file.txt
               └── geometry_service_slot.scdocx
 
+  These files are available in the
+  `example solution's method_assets folder on GitHub <https://github.com/ansys/saf/tree/main/examples/src/saf/solutions/examples/solution/method_assets>`_.
+
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
     :language: python
     :caption: solution/steps/adr_step.py
@@ -643,11 +849,6 @@ Create the solution definition.
 
   A transaction method gets an **asset handle** using the path relative to ``method_assets``,
   and resolves it to a **local path** that ADR can read:
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
-    :language: python
-    :caption: solution/steps/adr_step.py
-    :pyobject: AdrStep._get_asset_path
 
 .. dropdown:: Register the step
   :open:
@@ -657,6 +858,7 @@ Create the solution definition.
   .. code-block:: python
     :caption: solution/definition.py
 
+      from ansys.saf.glow.solution import Solution, StepsModel
       from saf.solutions.examples.solution.steps.adr_step import AdrStep
 
 
@@ -676,17 +878,42 @@ Expose the solution definition in the UI.
   :open:
 
   The rendered report references its media and static files with the ``/media/`` and
-  ``/static_assets/`` URLs. Register routes serving these files on the Dash server:
+  ``/static_assets/`` URLs. The imports and route patterns are defined in
+  ``report_routes.py``:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
+    :language: python
+    :caption: solution/logic/adr_report/report_routes.py (imports)
+    :start-at: import logging
+    :end-at: logger = logging.getLogger(__name__)
+
+  The URL rules are built from the prefixes configured by ADR:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
+    :language: python
+    :caption: solution/logic/adr_report/report_routes.py
+    :start-at: _MEDIA_RULE = f"{MEDIA_URL}<path:filename>"
+    :end-at: _STATIC_RULE = f"{STATIC_URL}<path:filename>"
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
     :language: python
     :caption: solution/logic/adr_report/report_routes.py
     :pyobject: serve_report_media_file
 
+  ``serve_report_static_file`` serves ADR's collected CSS, JavaScript, and font assets:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
+    :language: python
+    :caption: solution/logic/adr_report/report_routes.py
+    :pyobject: serve_report_static_file
+
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
     :language: python
     :caption: solution/logic/adr_report/report_routes.py
     :pyobject: register_report_asset_routes
+
+  The registration keeps any existing route rather than registering a duplicate. If ADR is not
+  configured when a media or static URL is requested, the serving functions return a 404 response.
 
   Call ``register_report_asset_routes`` when the Dash application is created:
 
@@ -703,7 +930,15 @@ Expose the solution definition in the UI.
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python
     :caption: ui/pages/adr_page.py
-    :lines: 41-48
+    :lines: 38-48
+
+  The page's download filenames and iframe link-handling script are also defined at module level:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :start-at: PDF_FILE_NAME = "adr_reference_report.pdf"
+    :end-at: # ------------------------------------------------------------------------------------------------ #
 
 .. dropdown:: Define the page layout
   :open:
@@ -721,6 +956,34 @@ Expose the solution definition in the UI.
     :language: python
     :caption: ui/pages/adr_page.py
     :pyobject: layout
+
+  The layout uses small helpers for export buttons, empty and failed report states, and alerts for
+  startup or unavailable ADR:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _export_button
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _report_empty_state
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _report_failed_state
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _adr_starting_alert
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _adr_not_available_alert
 
 .. dropdown:: Display the report in an iframe
   :open:
@@ -781,15 +1044,22 @@ Expose the solution definition in the UI.
   reading or sending an available export fails, the error is logged and a red notification
   includes the failure details.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
-    :language: python
-    :caption: ui/pages/adr_page.py
-    :pyobject: _download_export
+  The PDF, PowerPoint, and HTML callbacks all delegate to this helper:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python
     :caption: ui/pages/adr_page.py
     :pyobject: export_report_pdf
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: export_report_pptx
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: export_report_html
 
   Now that your implementation is complete, continue to the :ref:`saf-ex-adr-report-testing` section.
 

@@ -27,7 +27,7 @@ Ansys Dynamic Reporting (ADR)
 
 .. _PyDynamicReporting: https://dynamicreporting.docs.pyansys.com/version/stable/
 .. _ADR User's Guide: https://ansyshelp.ansys.com/public/account/secured?returnURL=%2Fpublic%2FViews%2FSecured%2Fcorp%2Fv271%2Fen%2Fadr_ug%2Fadr_ug.html
-.. _ADR item types documentation: https://dynamicreporting.docs.pyansys.com/version/stable/serverless/items.html#core-concepts
+.. _ADR item types documentation: https://dynamicreporting.docs.pyansys.com/version/stable/serverless/items.html
 .. _ADR templates documentation: https://dynamicreporting.docs.pyansys.com/version/stable/serverless/templates.html
 .. _ADR querying documentation: https://dynamicreporting.docs.pyansys.com/version/stable/serverless/querying.html
 .. _ADR HTML export documentation: https://dynamicreporting.docs.pyansys.com/version/stable/_autosummary/ansys.dynamicreporting.core.serverless.adr.ADR.export_report_as_html.html
@@ -156,7 +156,9 @@ Write the business logic. All the ADR code of the example is grouped in the
 
     The ``ADR`` class is a **singleton**. ``ADR.setup()`` configures ADR for the **whole Python
     process** and must only run once. After setup, ``ADR.get_instance()`` returns the same instance
-    anywhere in the process.
+    anywhere in the process. This means that if you have multiple reports in your solution (like
+    in the Examples solution), they are using the same ADR instance. Later in this documentation,
+    you will see how each report can stay independent through templates and filters.
 
 .. admonition:: Go further
   :class: note
@@ -348,7 +350,7 @@ Write the business logic. All the ADR code of the example is grouped in the
   a table of contents, and one section template per item type. If a step fails, the partially
   created template is deleted.
 
-  By default, each section displays the example item of its item type. The optional
+  By default, in the example, each section displays the example item of its item type. The optional
   ``html_item_name``, ``scene_item_name``, and ``file_item_name`` parameters replace the item
   displayed in the HTML, Scene, and File sections. This lets the same function build a version of
   the report for each export format, as described in :ref:`Export formats <saf-ex-adr-report-export-formats>`.
@@ -410,8 +412,7 @@ Write the business logic. All the ADR code of the example is grouped in the
     such as 3D scenes and file downloads, can't be represented in a PDF document or a PowerPoint
     presentation, and each format supports a different subset of HTML. To export a clean report in
     every format, the example creates **alternative items** and selects them with a **dedicated
-    template per format**. The relevant rendering references appear beside their corresponding
-    export implementations below.
+    template per format**.
 
 .. dropdown:: Adapt the report to each export format
   :open:
@@ -455,13 +456,13 @@ Write the business logic. All the ADR code of the example is grouped in the
     * - Scene
       - ✅ Interactive 3D
       - ✅ Interactive 3D
-      - ❌ "Not available" message
-      - ❌ "Not available" message
+      - ❌ Not available
+      - ❌ Not available
     * - File
       - ✅ Download link
       - ⚠️ HTML download link
-      - ❌ "Not available" message
-      - ❌ "Not available" message
+      - ❌ Not available
+      - ❌ Not available
 
   The names of the alternative items are defined next to the template names:
 
@@ -632,66 +633,58 @@ Write the business logic. All the ADR code of the example is grouped in the
     :caption: solution/logic/adr_report/report_exports.py
     :pyobject: _is_windows_debug_subprocess_error
 
-  .. warning::
-    On Windows, a headless-browser subprocess failure in debug mode is reported with a targeted
-    error asking you to retry without ``saf run --debug``. Other PDF export errors are passed
-    through unchanged. The step handles either error as an unavailable PDF export, so a PDF
-    failure alone does not fail report generation.
 
   .. admonition:: Go further
     :class: note
 
     See the `ADR browser-PDF rendering documentation`_ for the version-specific method used here.
 
-.. dropdown:: Keep page state and failures explicit
+.. _saf-ex-adr-report-asset-routes:
+
+.. dropdown:: Serve the ADR media and static files
   :open:
 
-  The following helper functions live in ``ui/pages/adr_page.py``. They coordinate the page's
-  state, notification text, and file downloads, so they are documented with the report logic
-  before the layout and callbacks. The imports are shown here once for the complete page module;
-  its layout and callback implementations follow in the Frontend section.
+  The rendered report references its media and static files with the ``/media/`` and
+  ``/static_assets/`` URLs. These Flask routes serve the report's media files and ADR's collected
+  CSS, JavaScript, and font assets from the Dash application server.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+  The imports and route patterns are defined in ``report_routes.py``:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
     :language: python
-    :caption: ui/pages/adr_page.py (imports)
+    :caption: solution/logic/adr_report/report_routes.py (imports)
     :start-at: import logging
     :end-at: logger = logging.getLogger(__name__)
 
-  ``_is_report_generated`` checks the GLOW method status. Export buttons are enabled only when
-  generation completed and the corresponding BDM file handle exists:
+  The URL rules are built from the prefixes configured by ADR:
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
     :language: python
-    :caption: ui/pages/adr_page.py
-    :pyobject: _is_report_generated
+    :caption: solution/logic/adr_report/report_routes.py
+    :start-at: _MEDIA_RULE = f"{MEDIA_URL}<path:filename>"
+    :end-at: _STATIC_RULE = f"{STATIC_URL}<path:filename>"
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
     :language: python
-    :caption: ui/pages/adr_page.py
-    :pyobject: _get_export_buttons_disabled
+    :caption: solution/logic/adr_report/report_routes.py
+    :pyobject: serve_report_media_file
 
-  ``_get_error_details`` first reads the failed transaction's exception message. If state lookup
-  itself fails, it logs that failure and falls back to the caught exception or an explicit
-  ``Unknown error.`` message. ``_notification`` creates the structured Dash notification:
+  ``serve_report_static_file`` serves ADR's collected CSS, JavaScript, and font assets:
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
     :language: python
-    :caption: ui/pages/adr_page.py
-    :pyobject: _get_error_details
+    :caption: solution/logic/adr_report/report_routes.py
+    :pyobject: serve_report_static_file
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
     :language: python
-    :caption: ui/pages/adr_page.py
-    :pyobject: _notification
+    :caption: solution/logic/adr_report/report_routes.py
+    :pyobject: register_report_asset_routes
 
-  ``_download_export`` verifies the report and export handle, reads the BDM file, and sends its
-  bytes to the browser. An unavailable export produces an orange notification; a read or send
-  failure is logged and shown as a red notification with the error details:
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
-    :language: python
-    :caption: ui/pages/adr_page.py
-    :pyobject: _download_export
+  The registration keeps any existing route rather than registering a duplicate. If ADR is not
+  configured when a media or static URL is requested, the serving functions return a 404 response.
+  Register these routes when creating the Dash application; see :ref:`Frontend
+  <saf-ex-adr-report-frontend>`.
 
 .. _saf-ex-adr-report-backend:
 
@@ -874,48 +867,13 @@ Create the solution definition.
 
 Expose the solution definition in the UI.
 
-.. dropdown:: Serve the ADR media and static files
+.. _saf-ex-adr-report-frontend-asset-routes:
+
+.. dropdown:: Register the ADR asset routes
   :open:
 
-  The rendered report references its media and static files with the ``/media/`` and
-  ``/static_assets/`` URLs. The imports and route patterns are defined in
-  ``report_routes.py``:
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
-    :language: python
-    :caption: solution/logic/adr_report/report_routes.py (imports)
-    :start-at: import logging
-    :end-at: logger = logging.getLogger(__name__)
-
-  The URL rules are built from the prefixes configured by ADR:
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
-    :language: python
-    :caption: solution/logic/adr_report/report_routes.py
-    :start-at: _MEDIA_RULE = f"{MEDIA_URL}<path:filename>"
-    :end-at: _STATIC_RULE = f"{STATIC_URL}<path:filename>"
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
-    :language: python
-    :caption: solution/logic/adr_report/report_routes.py
-    :pyobject: serve_report_media_file
-
-  ``serve_report_static_file`` serves ADR's collected CSS, JavaScript, and font assets:
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
-    :language: python
-    :caption: solution/logic/adr_report/report_routes.py
-    :pyobject: serve_report_static_file
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_routes.py
-    :language: python
-    :caption: solution/logic/adr_report/report_routes.py
-    :pyobject: register_report_asset_routes
-
-  The registration keeps any existing route rather than registering a duplicate. If ADR is not
-  configured when a media or static URL is requested, the serving functions return a 404 response.
-
-  Call ``register_report_asset_routes`` when the Dash application is created:
+  The route implementations are documented in :ref:`the Logic section
+  <saf-ex-adr-report-asset-routes>`. Register them when the Dash application is created:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/app.py
     :language: python
@@ -939,6 +897,55 @@ Expose the solution definition in the UI.
     :caption: ui/pages/adr_page.py
     :start-at: PDF_FILE_NAME = "adr_reference_report.pdf"
     :end-at: # ------------------------------------------------------------------------------------------------ #
+
+.. dropdown:: Keep page state and failures explicit
+  :open:
+
+  These ``ui/pages/adr_page.py`` helpers coordinate page state, notification text, and file
+  downloads. The imports are shown here once; the layout and callbacks below show how the page
+  uses them.
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py (imports)
+    :start-at: import logging
+    :end-at: logger = logging.getLogger(__name__)
+
+  ``_is_report_generated`` checks the GLOW method status. Export buttons are enabled only when
+  generation completed and the corresponding BDM file handle exists:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _is_report_generated
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _get_export_buttons_disabled
+
+  ``_get_error_details`` first reads the failed transaction's exception message. If state lookup
+  itself fails, it logs that failure and falls back to the caught exception or an explicit
+  ``Unknown error.`` message. ``_notification`` creates the structured Dash notification:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _get_error_details
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _notification
+
+  ``_download_export`` verifies the report and export handle, reads the BDM file, and sends its
+  bytes to the browser. An unavailable export produces an orange notification; a read or send
+  failure is logged and shown as a red notification with the error details:
+
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
+    :language: python
+    :caption: ui/pages/adr_page.py
+    :pyobject: _download_export
 
 .. dropdown:: Define the page layout
   :open:

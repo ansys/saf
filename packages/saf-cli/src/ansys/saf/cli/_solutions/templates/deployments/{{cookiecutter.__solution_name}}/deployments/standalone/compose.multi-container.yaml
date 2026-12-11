@@ -1,7 +1,3 @@
-# External deployment: expects the solution images to already be present in the
-# local Docker registry (loaded via `docker load < <APP_NAME>-images.tar`).
-# This recipe does not build any image and therefore does not require access to
-# private PyPI sources.
 name: ${APP_NAME}
 
 networks:
@@ -21,15 +17,18 @@ services:
       - POSTGRES_USER=glow
       - POSTGRES_PASSWORD=glow
     healthcheck:
-      test: [ "CMD", "pg_isready", "-U", "glow" ]
+      test: ["CMD", "pg_isready", "-U", "glow"]
       interval: 5s
       retries: 20
     volumes:
       - database:/var/lib/postgresql/data
 
   api:
-    image: ${APP_NAME}-api:${APP_IMAGE_VERSION}
-    pull_policy: never
+    image: ${APP_NAME}-api
+    build:
+      context: ../../
+      dockerfile: deployments/Dockerfile
+      target: solution_api
     depends_on:
       postgresql:
         condition: service_healthy
@@ -53,18 +52,26 @@ services:
     ports:
       - ${GLOW_API_CONTAINER_PORT}:50000
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:50000/health" ]
+      test: ["CMD", "curl", "-f", "http://localhost:50000/health"]
       interval: 5s
       retries: 20
     volumes:
       - ${GLOW_PROJECTS_DIR_SOLUTION}:/projects
       - ${GLOW_TRANSACTIONS_DIR_SOLUTION}:/transactions
+    develop:
+      watch:
+        - action: sync+restart
+          path: /src/{{ cookiecutter.__solution_namespace_path }}/{{ cookiecutter.__solution_module_name }}/solution
+          target: /app/src/{{ cookiecutter.__solution_namespace_path }}/{{ cookiecutter.__solution_module_name }}/solution
 
 {% if cookiecutter.__ui_framework != "none" %}
 
   ui:
-    image: ${APP_NAME}-ui:${APP_IMAGE_VERSION}
-    pull_policy: never
+    image: ${APP_NAME}-ui
+    build:
+      context: ../../
+      dockerfile: deployments/Dockerfile
+      target: solution_ui
     depends_on:
       api:
         condition: service_healthy
@@ -85,11 +92,16 @@ services:
     ports:
       - ${GLOW_UI_CONTAINER_PORT}:50001
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:50001/health" ]
+      test: ["CMD", "curl", "-f", "http://localhost:50001/health"]
       interval: 5s
       retries: 20
     volumes:
       - ${GLOW_PROJECTS_DIR_SOLUTION}:/projects
+    develop:
+      watch:
+        - action: sync+restart
+          path: /src/{{ cookiecutter.__solution_namespace_path }}/{{ cookiecutter.__solution_module_name }}/ui
+          target: /app/src/{{ cookiecutter.__solution_namespace_path }}/{{ cookiecutter.__solution_module_name }}/ui
 
 {% endif %}
 

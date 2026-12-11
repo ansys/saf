@@ -3,25 +3,115 @@
 Run a solution with Docker Compose
 ####################################
 
-SAF solutions can run as containerized services using Docker Compose. Every SAF solution generated via
-``saf new`` includes pre-configured Compose files in the ``deployments/`` directory:
+SAF solutions can run as containerized services using Docker Compose. ``saf new`` no longer creates deployment
+files. Run ``saf add-deployment`` in a solution to create the Compose files in the ``deployments/`` directory.
+
+.. _ug-add-deployment:
+
+The ``saf add-deployment`` command
+==================================
+
+Run the command from the solution root directory:
+
+.. code-block:: bash
+
+   saf add-deployment
+
+To run it from another directory, add the solution name or the path to the solution root directory after the command.
+
+The command prompts for the deployment type and the UI framework. Press :kbd:`Enter` to select the default of each.
+
+.. list-table:: ``saf add-deployment`` options
+   :header-rows: 1
+   :stub-columns: 1
+   :widths: 25 75
+
+   * - Option
+     - Description
+
+   * - ``--type [single-container|multi-container]``
+     - ``single-container`` (default) runs the API and the UI in one container.
+       ``multi-container`` runs them in separate containers.
+
+   * - ``--ui-framework [dash|none]``
+     - Type of solution UI. The default is ``dash``. Use the UI framework of the solution.
+
+.. note::
+
+   Setting these options disables their command prompt.
+
+.. note::
+
+   The single-container Compose files set :envvar:`GLOW_DEPLOYMENT` to ``SingleContainer``. This value needs
+   ``ansys-saf-glow-engine`` 2.6.0 or newer in ``uv.lock``. If ``uv.lock`` has an older version, or the solution has
+   no ``uv.lock``, the command writes no file. For an older version, it shows this command:
+
+   .. code-block:: bash
+
+      uv lock --upgrade-package ansys-saf-sdk
+
+   Run it from the solution root directory, then run ``saf add-deployment`` again.
+
+.. note::
+
+   For a Poetry-based solution, ``saf add-deployment`` reads ``poetry.lock`` and writes a ``Dockerfile`` that
+   installs with Poetry. Poetry is being deprecated as the package manager for SAF solutions. Poetry-based solutions
+   are still supported during the transition. To migrate to UV, see :ref:`poetry_to_uv_migration`.
+
+The command creates these files:
 
 .. code-block:: text
 
    deployments/
+   ├── Dockerfile
+   ├── README.md
+   ├── healthcheck.sh
+   ├── supervisord.conf
    ├── standalone/
+   │   ├── .env
    │   └── compose.yaml           # Solution only
    ├── standalone-with-hps/
+   │   ├── .env
    │   └── compose.yaml           # Solution + HPS
    ├── external/
+   │   ├── .env
    │   └── compose.yaml           # Solution using pre-built images
    └── distributed-deployment-template/
-       └── compose.yaml           # Solution + HPS + Web Portal
+       ├── .env
+       └── compose.yaml           # Solution on platform network; use via Web Portal
+
+Both types use the same ``deployments/Dockerfile``. The ``compose.yaml`` files are the type that you select.
 
 The standalone, standalone-with-HPS, and distributed deployments build solution images locally from
 ``deployments/Dockerfile``. The external deployment uses pre-built solution images instead, so the
 deployment machine does not need access to the Python package sources used to build those images.
 
+Run the command again to update the files. For each file under ``deployments/``, it prints one of these statuses:
+
+- ``created``: the file did not exist.
+- ``unchanged``: the file already matches the template.
+- ``replaced``: the file differed from the template. Your version is moved to a ``.bak`` file next to it, and the
+  template version is written in its place. Copy any changes you need from the ``.bak`` file into the new file, and
+  keep the ``.bak`` file until you have done so.
+
+If a ``.bak`` file already exists for a file that the command would replace, the command changes no file. Move or
+delete the ``.bak`` files, then run the command again.
+
+.. _ug-deployment-topology-choice:
+
+Choose single-container or multi-container
+============================================
+
+For new container work, ``saf add-deployment`` defaults to **single-container**. One container runs the API and the
+UI together. The generated Compose files set :envvar:`GLOW_DEPLOYMENT` to ``SingleContainer``.
+
+Use **multi-container** when the API and the UI should run in separate containers. For example, keep the UI in its own
+container when visualization or UI workload should not share resources with the API. Multi-container is a supported
+topology. Its Compose files set :envvar:`GLOW_DEPLOYMENT` to ``DockerCompose``, the deprecated name for
+``MultiContainer``. GLOW still accepts it (see :ref:`environment_variables`).
+
+To switch topology on an existing solution, run ``saf add-deployment`` again with ``--type single-container`` or
+``--type multi-container``, then merge changes from any ``.bak`` files. See :ref:`ug-deployment-migration`.
 
 Container deployment prerequisites
 ===================================
@@ -174,7 +264,7 @@ Shut down the solution
 External deployment with pre-built images
 =========================================
 
-Use the external deployment to run a solution without building its API and UI images on the deployment
+Use the external deployment to run a solution without building its solution images on the deployment
 machine. It provides the same core services as the standalone deployment: PostgreSQL, the solution API,
 the optional solution UI, and an OpenTelemetry dashboard.
 
@@ -182,9 +272,11 @@ Build and download the images
 -----------------------------
 
 The generated solution includes a ``build solution images`` GitHub Actions workflow in
-``.github/workflows/build-image.yml``. It builds the ``solution_api`` Dockerfile target and, when a UI
-is configured, the ``solution_ui`` target. It saves the images into a single tar file and uploads that
-file as a workflow artifact.
+``.github/workflows/build-image.yml``. It builds from ``deployments/Dockerfile``, which ``saf add-deployment``
+creates. It builds the ``solution_api`` Dockerfile target, the ``solution_app``
+target, and, when a UI is configured, the ``solution_ui`` target. It saves the images into a single tar
+file and uploads that file as a workflow artifact. If ``deployments/Dockerfile`` does not exist, the
+workflow builds nothing and shows a notice.
 
 The workflow also runs as part of the generated solution's ``build and release`` workflow through a
 reusable workflow call, using the default image tag ``main``. To build images manually with another tag:
@@ -200,8 +292,11 @@ reusable workflow call, using the default image tag ``main``. To build images ma
    run summary and extract its ZIP archive. It contains ``<APP_NAME>-images-<tag>.tar``.
    Artifacts are retained for 30 days.
 
-The tar file contains ``<APP_NAME>-api:<tag>`` and, when applicable, ``<APP_NAME>-ui:<tag>``.
+The tar file contains ``<APP_NAME>-app:<tag>``, ``<APP_NAME>-api:<tag>``, and, when applicable, ``<APP_NAME>-ui:<tag>``.
 ``APP_NAME`` is the Docker name generated for the solution.
+
+The single-container external deployment runs ``<APP_NAME>-app``. The multi-container one runs
+``<APP_NAME>-api`` and, when applicable, ``<APP_NAME>-ui``.
 
 .. note::
 
@@ -246,7 +341,7 @@ Load and run the solution
    ``http://localhost:8001/projects/<project-id>``. Create a project through the API first, as described
    in :ref:`user-guide-docker-compose-run`. These URLs use the default ports from ``.env``.
 
-The API and UI services use ``pull_policy: never`` and have no build configuration. If a solution
+The ``app`` service, or the ``api`` and ``ui`` services, use ``pull_policy: never`` and have no build configuration. If a solution
 image is missing or its name or tag does not match ``.env``, startup fails instead of pulling or
 building a replacement.
 
@@ -260,31 +355,15 @@ To stop the services, run the following command from ``deployments/external/``:
 Platform-specific dependencies configuration
 ==============================================
 
-.. rubric:: UV-based solutions
+The ``deployments/Dockerfile`` has an ``EXTRAS`` build argument. It is empty by default. Set it to
+comma-separated names, such as ``hps`` or ``hps,pim``. Each name adds the matching ``ansys-saf-sdk`` extra:
+``core-hps`` or ``core-pim``. The build adds the extras to the copies of ``pyproject.toml`` and ``uv.lock`` inside the
+image.
 
-The generated ``deployments/Dockerfile`` installs the runtime dependencies for the API
-image and also installs the ``ui`` dependency group for the UI image. If the API needs
-an SDK extra, add it to the existing SDK requirement in the ``dependencies`` array
-under ``[project]`` in ``pyproject.toml``. The generated UV Dockerfile does not use
-the Poetry ``EXTRAS`` build argument.
+The ``standalone-with-hps`` and ``distributed-deployment-template`` Compose files set ``EXTRAS: "hps"``.
 
-Refresh ``uv.lock`` from the solution root before rebuilding. The Dockerfile uses
-``uv sync --frozen``, which does not update the lock file during the build:
-
-.. code-block:: bash
-
-   uv lock
-
-.. rubric:: Poetry-based solutions
-
-The ``deployments/Dockerfile`` supports platform-specific dependencies using Poetry extras and build arguments.
-
-.. rubric:: How to use:
-
-- By default, the Dockerfile installs only the base dependencies.
-- To install platform-specific dependencies (for example: HPS, Minerva, Dash), pass the ``EXTRAS`` build argument when building the container, separated by commas.
-
-.. rubric:: Examples:
+To add an extra in ``pyproject.toml`` instead, run ``uv lock`` from the solution root directory before you build. The
+image installs from ``uv.lock`` with ``uv sync --frozen``.
 
 .. tab-set::
 
@@ -292,18 +371,23 @@ The ``deployments/Dockerfile`` supports platform-specific dependencies using Poe
 
       .. code-block:: bash
 
-         docker compose build --build-arg EXTRAS="hps,pim,minerva"
+         docker compose -f deployments/standalone/compose.yaml build --build-arg EXTRAS="hps,pim"
 
    .. tab-item:: Compose file
 
+      Single-container:
+
       .. code-block:: yaml
 
-         solution-api:
+         app:
            build:
              context: ../../
-             dockerfile: deployments/Docker/Dockerfile
+             dockerfile: deployments/Dockerfile
+             target: solution_app
              args:
-               EXTRAS: "hps,pim,minerva"
+               EXTRAS: "hps,pim"
+
+      Multi-container sets ``args`` in both the ``api`` and the ``ui`` service.
 
 
 Development workflow
@@ -346,17 +430,7 @@ Compose files themselves are required.
 
 #. Update ``pyproject.toml``:
 
-   Bump the ``version`` field in your solution's ``pyproject.toml`` to the new release version:
-
-   For Poetry-based solutions:
-
-   .. code-block:: toml
-
-      [tool.poetry]
-      name    = "my-solution"
-      version = "1.1.0"   # <-- update this
-
-   For UV-based solutions, update the version under ``[project]``:
+   Bump the ``version`` field under ``[project]``:
 
    .. code-block:: toml
 
@@ -386,7 +460,7 @@ Compose files themselves are required.
         - ``deployments/external/.env``
 
    .. note::
-      The :envvar:`APP_NAME` should follow the same pattern as the value generated by ``saf new``:
+      The :envvar:`APP_NAME` should follow the same pattern as the value generated by ``saf add-deployment``:
        ``<solution-package-name>_<version-with-dashes>``. The version is taken from ``pyproject.toml``, with dots replaced by dashes (for example, ``1.1.0`` becomes ``1-1-0``).
 
 
@@ -400,7 +474,7 @@ Compose files themselves are required.
    .. note::
 
       The :envvar:`APP_NAME` environment variable is used to name all Docker resources (networks, volumes, and images such as
-      ``${APP_NAME}-api`` and ``${APP_NAME}-ui``). Embedding the version in :envvar:`APP_NAME` ensures
+      ``${APP_NAME}-app``, ``${APP_NAME}-api``, and ``${APP_NAME}-ui``). Embedding the version in :envvar:`APP_NAME` ensures
       that each release produces uniquely tagged artefacts and avoids conflicts with previously
       deployed containers.
 

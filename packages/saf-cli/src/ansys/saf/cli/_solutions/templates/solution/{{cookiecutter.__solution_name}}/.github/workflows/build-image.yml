@@ -41,10 +41,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check for deployments/Dockerfile
+        id: dockerfile
+        run: |
+          if [ -f deployments/Dockerfile ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::deployments/Dockerfile was not found. Run 'saf add-deployment' to create it."
+          fi
+
       - name: Set up Docker Buildx
+        if: steps.dockerfile.outputs.exists == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build API image
+        if: steps.dockerfile.outputs.exists == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -58,6 +69,7 @@ jobs:
 
 {% if cookiecutter.__ui_framework != "none" %}
       - name: Build UI image
+        if: steps.dockerfile.outputs.exists == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -70,19 +82,36 @@ jobs:
           cache-to: type=gha,scope=solution-ui,mode=max
 {% endif %}
 
+      - name: Build app image
+        if: steps.dockerfile.outputs.exists == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deployments/Dockerfile
+          target: solution_app
+          tags: {{ "${{ env.APP_NAME }}-app:${{ env.IMAGE_TAG }}" }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=solution-app
+          cache-to: type=gha,scope=solution-app,mode=max
+
       - name: Save images to a single tar file
+        if: steps.dockerfile.outputs.exists == 'true'
         run: |
           docker save \
             -o "${TAR_FILE}" \
 {%- if cookiecutter.__ui_framework != "none" %}
+            "${APP_NAME}-app:${IMAGE_TAG}" \
             "${APP_NAME}-api:${IMAGE_TAG}" \
             "${APP_NAME}-ui:${IMAGE_TAG}"
 {%- else %}
+            "${APP_NAME}-app:${IMAGE_TAG}" \
             "${APP_NAME}-api:${IMAGE_TAG}"
 {%- endif %}
           ls -lh "${TAR_FILE}"
 
       - name: Upload image tar as artifact
+        if: steps.dockerfile.outputs.exists == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: {{ "${{ env.ARTIFACT_NAME }}" }}

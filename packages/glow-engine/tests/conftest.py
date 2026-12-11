@@ -52,6 +52,11 @@ def mock_product_allowed_root(tmp_path_factory: pytest.TempPathFactory, monkeyse
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--workflow-docker-id", action="store", help="Workflow docker id.")
+    parser.addoption(
+        "--register-local-hps-python",
+        action="store_true",
+        help="Temporarily register the test Python on a local external HPS evaluator.",
+    )
 
 
 # =================================================== [Pytest session configuration] ================================ #
@@ -59,6 +64,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     """This hook will be run once before the nodes are setup, and then once for each node (if in parallel)."""
+
+    if config.getoption("--register-local-hps-python") and config.getoption("numprocesses", default=0) not in (
+        None,
+        0,
+        "0",
+    ):
+        raise pytest.UsageError("--register-local-hps-python requires serial execution (-n 0).")
 
     if not hasattr(config, "workerinput"):
         # Runs once in master before xdist workers are initialized

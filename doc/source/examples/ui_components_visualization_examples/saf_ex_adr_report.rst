@@ -18,7 +18,7 @@ Ansys Dynamic Reporting (ADR)
   and configuration.
 
 .. note::
-  
+
   Find more information about ADR in the official `ADR User's Guide`_.
 
   This example uses `PyDynamicReporting`_. Make sure that the version of the documentation

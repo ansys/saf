@@ -179,61 +179,61 @@ typing-extensions = ">=4.12.2,<5.0.0"
 
 [[package]]
 name = "ansys-saf-glow-engine"
-version = "2.5.0"
+version = "2.6.0"
 description = "Solution Application Framework / Guided Low-Code Workflow (SAF GLOW) engine"
 optional = false
 python-versions = "<4,>=3.11"
 groups = ["main", "desktop"]
 files = [
-    {file = "ansys_saf_glow_engine-2.5.0-py3-none-any.whl", hash = "sha256:a7c1d612fa8056a7f50eb370bb118735c32ec26ec3cdfe0f9ebe3914318fe7fa"},
-    {file = "ansys_saf_glow_engine-2.5.0.tar.gz", hash = "sha256:c9954788420e3b7a6f46efd8a9899a48de6c225cfe0b7d7a50515a3d7e706b34"},
+    {file = "ansys_saf_glow_engine-2.6.0-py3-none-any.whl", hash = "sha256:6591b1d73f4a0143d6b3e3d5e3e8be5fee45ab4d7862e5b423c827ecf782ba8d"},
+    {file = "ansys_saf_glow_engine-2.6.0.tar.gz", hash = "sha256:82b670151ee9628a2c74b1859eb9219a2caaf2c515f03918c432d3ded71e50b6"},
 ]
 
 [package.dependencies]
-aiofiles = ">=23.1.0,<24.0.0"
+aiofiles = ">=23.1.0,<24"
 aiosqlite = ">=0.19.0,<1.0"
 ansys-bdm-api = ">=0.5.0,<1.0"
 ansys-bdm-shared-volume = ">=0.4.0,<1.0"
 ansys-iam-oidc = ">=0.9.0,<1.0"
-ansys-platform-instancemanagement = {version = ">=1.0.2,<2.0.0", optional = true, markers = "extra == \"pim\" or extra == \"all\""}
+ansys-platform-instancemanagement = {version = ">=1.0.2,<2.0", optional = true, markers = "extra == \"pim\""}
 ansys-saf-product-configuration = ">=0.22.0,<1.0"
-ariadne = ">=1.0.1,<2.0.0"
+ariadne = ">=1.0.1,<2.0"
 asyncpg = ">=0.29.0,<1.0"
-click = ">=8.1.7,<9.0.0"
-debugpy = ">=1.6.6,!=1.6.8,<2.0.0"
+click = ">=8.1.7,<9.0"
+debugpy = ">=1.6.6,!=1.6.8,<2.0"
 fastapi = ">=0.133,<1.0"
-googleapis-common-protos = ">=1.52.0,<2.0.0"
-gql = ">=3.5.0,<4.0.0"
-grpcio = ">=1.71.2,<2.0.0"
-grpcio-health-checking = ">=1.24.0,<2.0.0"
-httpx2 = ">=2.5.0,<3.0.0"
-joserfc = ">=1.2.2,<2.0.0"
+googleapis-common-protos = ">=1.52.0,<2.0"
+gql = ">=3.5.0,<4.0"
+grpcio = ">=1.71.2,<2.0"
+grpcio-health-checking = ">=1.24.0,<2.0"
+httpx2 = ">=2.5.0,<3.0"
+joserfc = ">=1.2.2,<2.0"
 networkx = ">=3.0,<4.0"
 opentelemetry-exporter-otlp-proto-http = ">=1.18,<2.0"
 opentelemetry-instrumentation-fastapi = ">=0.64b0,<1.0"
-opentelemetry-instrumentation-flask = ">=0,<1"
+opentelemetry-instrumentation-flask = ">=0,<1.0"
 opentelemetry-instrumentation-httpx = ">=0.65b0,<1.0"
-opentelemetry-instrumentation-logging = ">=0,<1"
+opentelemetry-instrumentation-logging = ">=0,<1.0"
 opentelemetry-sdk = ">=1.39,<2.0"
 psutil = ">=7.0,<8.0"
-pydantic = ">=2.13.4,<3.0.0"
-pydantic-settings = ">=2.0.2,!=2.6.0,<3.0.0"
-python-dotenv = ">=1.0.0,<2.0.0"
+pydantic = ">=2.13.4,<3.0"
+pydantic-settings = ">=2.0.2,!=2.6.0,<3.0"
+python-dotenv = ">=1.0.0,<2.0"
 python-multipart = ">=0.0.30,<1.0"
 pyyaml = ">=6.0,<7.0"
-requests_oauthlib = ">=2,<3"
-requests-toolbelt = ">=1.0.0,<2.0.0"
-sqlalchemy = {version = ">=2.0.34,<3.0.0", extras = ["asyncio"]}
-stream-zip = ">=0.0.83,<0.0.84"
+requests-oauthlib = ">=2.0,<3.0"
+requests-toolbelt = ">=1.0.0,<2.0"
+sqlalchemy = {version = ">=2.0.34,<3.0", extras = ["asyncio"]}
+stream-zip = ">=0.0.83,<1.0"
 uvicorn = ">=0.24,<1.0"
-wsproto = ">=1.2.0,<2.0.0"
+wsproto = ">=1.2.0,<2.0"
 
 [package.extras]
-all = ["ansys-hps-client (>=0.13,<1.0)", "ansys-platform-instancemanagement (>=1.0.2,<2.0.0)", "dash (>=3.0.0,<4.0.0)", "dash-extensions (>=2.0.5,<3.0.0)", "fastmcp (==3.3.1)", "isoduration (==20.11.0)", "mcp (==1.28.1)", "pytest (>=9.0.3,<9.1.0)", "pytest-mock (>=3.15.0,<4.0.0)"]
-dash = ["dash (>=3.0.0,<4.0.0)", "dash-extensions (>=2.0.5,<3.0.0)"]
+all = ["dash (>=3.0.0,<4.0)", "dash-extensions (>=2.0.5,<3.0)"]
+dash = ["ansys-hps-client (>=0.13,<1.0)", "ansys-platform-instancemanagement (>=1.0.2,<2.0)", "dash (>=3.0.0,<4.0)", "dash-extensions (>=2.0.5,<3.0)", "fastmcp (==3.4.10)", "isoduration (==20.11.0)", "mcp (==1.30.0)", "pytest (>=9.0.3,<9.1.0)", "pytest-mock (>=3.15.0,<4.0.0)"]
 hps = ["ansys-hps-client (>=0.13,<1.0)"]
-mcp = ["fastmcp (==3.3.1)", "isoduration (==20.11.0)", "mcp (==1.28.1)"]
-pim = ["ansys-platform-instancemanagement (>=1.0.2,<2.0.0)"]
+mcp = ["fastmcp (==3.4.10)", "isoduration (==20.11.0)", "mcp (==1.30.0)"]
+pim = ["ansys-platform-instancemanagement (>=1.0.2,<2.0)"]
 test = ["pytest (>=9.0.3,<9.1.0)", "pytest-mock (>=3.15.0,<4.0.0)"]
 
 [[package]]

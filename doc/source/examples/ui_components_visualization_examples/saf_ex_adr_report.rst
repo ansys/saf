@@ -21,8 +21,8 @@ Ansys Dynamic Reporting (ADR)
   
   Find more information about ADR in the official `ADR User's Guide`_.
 
-  This example uses `PyDynamicReporting`_, make sure you are using the
-  version of the documentation corresponding to the version of PyDynamicReporting you use.
+  This example uses `PyDynamicReporting`_. Make sure that the version of the documentation
+  you read matches the version of PyDynamicReporting that you use.
 
 
 .. _PyDynamicReporting: https://dynamicreporting.docs.pyansys.com/version/stable/
@@ -64,7 +64,7 @@ In this example, you learn how to:
 - :material-outlined:`tune;1.25em;saf-objective-icon` Adapt the report content to each
   **export format**, since not every item is supported by every export.
 - :material-outlined:`picture_as_pdf;1.25em;saf-objective-icon` Render the report as HTML and
-  export it as **PDF**, **PowerPoint**, and **HTML** (ZIP archive), stored with BDM.
+  export it as **PDF**, **PowerPoint**, and **HTML** (ZIP archive), stored with Blob Data Management (BDM).
 - :material-outlined:`web;1.25em;saf-objective-icon` Display the rendered report in an
   iframe and serve its media and static files from the Dash server.
 - :material-outlined:`bolt;1.25em;saf-objective-icon` Wire **callbacks** to generate the
@@ -83,28 +83,27 @@ following output in the solution UI:
 :material-outlined:`task;1.25em;sd-text-primary` Prerequisites
 =========================================================================
 
-.. note::
-    To work with serverless ADR, you need:
+To work with serverless ADR, you need:
 
-    * An **Ansys Dynamic Reporting installation**. The PDF export requires **ADR 2027
-      R1** (``v271``) or later.
-    * The ``ansys-dynamicreporting-core`` package. Add it to the dependencies of your ``pyproject.toml``:
+* An **Ansys Dynamic Reporting installation**. The PDF export requires **ADR 2027
+  R1** (``v271``) or later.
+* The ``ansys-dynamicreporting-core`` package. Add it to the dependencies of your ``pyproject.toml``:
 
-      .. code-block:: toml
+  .. code-block:: toml
 
-          ansys-dynamicreporting-core = "^1.0.0rc4"
+      ansys-dynamicreporting-core = "^1.0.0rc4"
 
-      In this example, we use version ``1.0.0rc4`` because it provides PDF exporting.
+  This example uses version ``1.0.0rc4`` because it provides PDF export.
 
 .. dropdown:: Point the solution to the ADR installation
   :open:
 
 
-  Once you have installed ADR, you can point to its installation directory using an environment variable.
-  In this example, we explain how to get this environment variable from either the solution's ``.env``
-  file or the system environment, depending on the one that is available and valid.
+  After you install ADR, set the ``ADR_INSTALLATION_DIRECTORY`` environment variable to its
+  installation directory. The example reads this variable from the solution's ``.env`` file
+  first, then from the system environment, and uses the first value that is a valid directory.
 
-  For example, you can set in your ``.env`` file an ``ADR_INSTALLATION_DIRECTORY`` variable:
+  For example, add this line to your ``.env`` file:
 
   .. code-block:: text
     :caption: .env
@@ -129,7 +128,7 @@ sequence of sections.
 ------------------------------------------------------------
 
 Write the business logic. All the ADR code of the example is grouped in the
-``solution/logic/adr_report`` folder:
+``solution/logic/adr_report`` directory:
 
 .. code-block:: text
 
@@ -148,17 +147,17 @@ Write the business logic. All the ADR code of the example is grouped in the
 .. key-concept:: Business logic
 
     Business logic is plain Python: it has no dependency on SAF and can be developed and
-    tested on its own before it is wired into a step. More information about business logic
-    and best practices in the :ref:`SAF business logic best practices <best_practices_logic>`
+    tested on its own before it is wired into a step. For more information about business logic
+    and best practices, see the :ref:`SAF business logic best practices <best_practices_logic>`
     documentation page.
 
 .. key-concept:: Serverless ADR instance
 
     The ``ADR`` class is a **singleton**. ``ADR.setup()`` configures ADR for the **whole Python
     process** and must only run once. After setup, ``ADR.get_instance()`` returns the same instance
-    anywhere in the process. This means that if you have multiple reports in your solution (like
-    in the Examples solution), they are using the same ADR instance. Later in this documentation,
-    you will see how each report can stay independent through templates and filters.
+    anywhere in the process. If your solution has multiple reports, as the Examples solution
+    does, they all use the same ADR instance. Templates and filters keep each report
+    independent, as described in the following sections.
 
 .. admonition:: Go further
   :class: note
@@ -193,7 +192,7 @@ Write the business logic. All the ADR code of the example is grouped in the
 
   ``get_or_create_adr`` reuses the process singleton after setup or creates and configures it
   with the installation, database, media, and static directories. It creates the media and static
-  folders before calling ``setup(collect_static=True)``. A process-wide reentrant lock serializes
+  directories before calling ``setup(collect_static=True)``. A process-wide reentrant lock serializes
   setup and report operations; an existing singleton configured for a different database is kept
   and logged as a warning because ADR cannot be reconfigured within the process.
 
@@ -383,7 +382,7 @@ Write the business logic. All the ADR code of the example is grouped in the
     :pyobject: _create_table_of_contents_template
 
   ``create_pptx_report_template`` creates the separate ``PPTXLayout`` template, which refers to
-  the input deck and output filename:
+  the input deck and output file name:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_templates.py
     :language: python
@@ -464,10 +463,9 @@ Write the business logic. All the ADR code of the example is grouped in the
       - ❌ Not available
       - ❌ Not available
 
-  The names of the alternative items are defined next to the template names:
-
-  The item names for these messages are constants in ``report_definition.py``; see the full
-  module in :ref:`Define the report sections, tags, and filters <saf-ex-adr-report-definition>`.
+  The names of the alternative items are constants in ``report_definition.py``, next to
+  the template names. See the full module in :ref:`Define the report sections, tags, and
+  filters <saf-ex-adr-report-definition>`.
 
 .. dropdown:: Split the HTML item by export format
   :open:
@@ -579,7 +577,7 @@ Write the business logic. All the ADR code of the example is grouped in the
   solution UI. The other functions export the report with their dedicated template and return the
   content of the exported file as bytes, ready to be stored with BDM.
 
-  The imports and constants identify the templates and temporary HTML filename used by the
+  The imports and constants identify the templates and temporary HTML file name used by the
   export functions:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
@@ -593,7 +591,7 @@ Write the business logic. All the ADR code of the example is grouped in the
     :caption: solution/logic/adr_report/report_exports.py
     :pyobject: render_report_html
 
-  The HTML export writes an HTML file next to the folders holding its media and static files.
+  The HTML export writes an HTML file next to the directories holding its media and static files.
   The whole folder is zipped so that the report can be opened offline:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/logic/adr_report/report_exports.py
@@ -722,15 +720,38 @@ Create the solution definition.
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
     :language: python
     :caption: solution/steps/adr_step.py
-    :lines: 61-71
+    :start-at: # Tag selecting the report items of the current project
+    :end-at: report_html_archive: EntityHandle = NO_ENTITY
     :dedent:
+
+
+
+.. dropdown:: Add the report files as method assets
+  :open:
+
+  The files used by the Image, Scene, and File items are stored as method assets in the
+  solution's ``method_assets`` directory. The image is shared with the Beam Bending example, and
+  the scene is a ``.scdocx`` geometry produced by the Geometry product instance manager:
+
+  .. code-block:: text
+
+      examples/src/saf/solutions/examples/solution/
+      └── method_assets/
+          ├── beam_model.png
+          └── adr_report/
+              ├── adr_example_file.txt
+              └── geometry_service_slot.scdocx
+
+  These files are available in the
+  `example solution's method_assets folder on GitHub <https://github.com/ansys/saf/tree/main/examples/src/saf/solutions/examples/solution/method_assets>`_.
 
   The method-asset paths are constants relative to the solution's ``method_assets`` directory:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
     :language: python
     :caption: solution/steps/adr_step.py
-    :lines: 53-55
+    :start-at: IMAGE_ASSET =
+    :end-at: FILE_ASSET =
 
 .. important::
 
@@ -816,33 +837,6 @@ Create the solution definition.
     :caption: solution/steps/adr_step.py
     :pyobject: AdrStep._export_pdf
 
-.. dropdown:: Add the report files as method assets
-  :open:
-
-  The files used by the Image, Scene, and File items are stored as method assets in the
-  solution's ``method_assets`` directory. The image is shared with the Beam Bending example, and
-  the scene is a ``.scdocx`` geometry produced by the Geometry product instance manager:
-
-  .. code-block:: text
-
-      examples/src/saf/solutions/examples/solution/
-      └── method_assets/
-          ├── beam_model.png
-          └── adr_report/
-              ├── adr_example_file.txt
-              └── geometry_service_slot.scdocx
-
-  These files are available in the
-  `example solution's method_assets folder on GitHub <https://github.com/ansys/saf/tree/main/examples/src/saf/solutions/examples/solution/method_assets>`_.
-
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/adr_step.py
-    :language: python
-    :caption: solution/steps/adr_step.py
-    :lines: 53-55
-
-  A transaction method gets an **asset handle** using the path relative to ``method_assets``,
-  and resolves it to a **local path** that ADR can read:
-
 .. dropdown:: Register the step
   :open:
 
@@ -878,7 +872,8 @@ Expose the solution definition in the UI.
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/app.py
     :language: python
     :caption: ui/app.py
-    :lines: 74-76
+    :start-at: from saf.solutions.examples.solution.logic.adr_report.report_routes import
+    :end-at: register_report_asset_routes(app)
 
 .. dropdown:: Register the page
   :open:
@@ -888,9 +883,11 @@ Expose the solution definition in the UI.
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python
     :caption: ui/pages/adr_page.py
-    :lines: 38-48
+    :start-at: PAGE_NAME = "ADR"
+    :end-at: icon_asset_path="icons",
+    :append: )
 
-  The page's download filenames and iframe link-handling script are also defined at module level:
+  The page's download file names and iframe link-handling script are also defined at module level:
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python
@@ -1032,9 +1029,9 @@ Expose the solution definition in the UI.
   report in the iframe and enables the exports that were produced. If the PDF export failed, the
   **Export PDF** button stays disabled and an orange notification explains that the report was
   generated with limited exports. It includes the PDF error message, or directs the user to the
-  logs if no message was saved. On Windows, PDF export can fail in debug-mode due to a subprocess error.
+  logs if no message was saved. On Windows, PDF export can fail in debug mode because of a subprocess error.
   In that case, a notification recommends retrying without ``saf run --debug``. A failure during report
-  creation, HTML export, or PowerPointexport fails the transaction; a red alert shows the transaction
+  creation, HTML export, or PowerPoint export fails the transaction; a red alert shows the transaction
   error details and a red notification reports the failure.
 
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py

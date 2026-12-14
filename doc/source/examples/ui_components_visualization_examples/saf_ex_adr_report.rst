@@ -892,8 +892,7 @@ Expose the solution definition in the UI.
   .. literalinclude:: ../../../../examples/src/saf/solutions/examples/ui/pages/adr_page.py
     :language: python
     :caption: ui/pages/adr_page.py
-    :start-at: PDF_FILE_NAME = "adr_reference_report.pdf"
-    :end-at: # ------------------------------------------------------------------------------------------------ #
+    :lines: 50-75
 
 .. dropdown:: Keep page state and failures explicit
   :open:

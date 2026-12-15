@@ -560,10 +560,7 @@ jobs:
           uv venv --python ${PYTHON_VERSION} .venv --clear
           WHEEL_FILE=$(ls "${GITHUB_WORKSPACE}"/wheels/*.whl)
           uv pip install "${WHEEL_FILE}[all]" "pytest>=9.0.3,<10" "packaging>=24,<27"
-
-      - name: Run SAF SDK bundle smoke test
-        shell: bash
-        run: uv run pytest "packages/${LIBRARY_NAME}/tests/test_smoke.py" -v
+          uv run pytest "packages/${LIBRARY_NAME}/tests/test_smoke.py" -v
 
   tagging-commit:
     name: "Tagging commit"

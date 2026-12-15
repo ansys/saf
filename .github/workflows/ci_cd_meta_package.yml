@@ -559,6 +559,11 @@ jobs:
         run: |
           uv venv --python ${PYTHON_VERSION} .venv --clear
           WHEEL_FILE=$(ls "${GITHUB_WORKSPACE}"/wheels/*.whl)
+          if [ $RUNNER_OS == "Windows" ]; then
+            . .venv/Scripts/activate
+          else
+            . .venv/bin/activate
+          fi
           uv pip install "${WHEEL_FILE}[all]" "pytest>=9.0.3,<10" "packaging>=24,<27"
           uv run pytest "packages/${LIBRARY_NAME}/tests/test_smoke.py" -v
 

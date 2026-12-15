@@ -152,30 +152,30 @@ tests = ["ansys-api-platform-instancemanagement (==1.0.0)", "grpcio-health-check
 
 [[package]]
 name = "ansys-saf-desktop-orchestrator"
-version = "1.14.0"
+version = "1.15.0"
 description = "Solution Application Framework (SAF) Desktop Orchestrator"
 optional = false
 python-versions = "<4,>=3.11"
 groups = ["desktop"]
 files = [
-    {file = "ansys_saf_desktop_orchestrator-1.14.0-py3-none-any.whl", hash = "sha256:c4517fe12d3efed8cea5f74384e25a83c7dbecebc357dce8d9d767c68cdb5780"},
-    {file = "ansys_saf_desktop_orchestrator-1.14.0.tar.gz", hash = "sha256:7881d9d20913c59e42a8d2d691a525df44443f67a5bac0ce6ff84325688a8b5c"},
+    {file = "ansys_saf_desktop_orchestrator-1.15.0-py3-none-any.whl", hash = "sha256:f3c54733ed45269ba8b9be5ba71b64242691ee7bb4b94cdb35b12448c989808e"},
+    {file = "ansys_saf_desktop_orchestrator-1.15.0.tar.gz", hash = "sha256:899edbf5b6519ee72e4e644a10d01faddba97e93efdbd8a95bf87be65774e313"},
 ]
 
 [package.dependencies]
-ansys-saf-glow-engine = {version = ">=2.1.0,<3.0.0", extras = ["pim"]}
+ansys-saf-glow-engine = {version = ">=2.1.0,<3.0", extras = ["pim"]}
 ansys-saf-product-configuration = ">=0.21.0,<1.0"
-grpcio = ">=1.47.0,<2.0.0"
-grpcio-health-checking = ">=1.24.0,<2.0.0"
-httpx2 = ">=2.5.0,<3.0.0"
+grpcio = ">=1.47.0,<2.0"
+grpcio-health-checking = ">=1.24.0,<2.0"
+httpx2 = ">=2.5.0,<3.0"
 psutil = ">=7.0,<8.0"
 pydantic = ">=2.7,<3.0"
-pydantic-settings = ">=2.0.2,!=2.6.0,<3.0.0"
-python-dotenv = ">=1.0.0,<2.0.0"
-pythonnet = {version = ">=3.1.0,<4.0.0", markers = "python_version < \"3.15\""}
-pywebview = ">=6.2.1,<7.0.0"
+pydantic-settings = ">=2.0.2,!=2.6.0,<3.0"
+python-dotenv = ">=1.0.0,<2.0"
+pythonnet = {version = ">=3.1.0,<3.15", markers = "python_full_version < \"3.15.0\""}
+pywebview = ">=6.2.1,<7.0"
 pyyaml = ">=6.0,<7.0"
-typing-extensions = ">=4.12.2,<5.0.0"
+typing-extensions = ">=4.12.2,<5.0"
 
 [[package]]
 name = "ansys-saf-glow-engine"

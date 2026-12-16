@@ -82,6 +82,17 @@ Target environment:
 - RAM: minimum 32 GB, recommended: 64 GB
 - Requires Docker Engine and Docker Compose 2.17.0 or later.
 
+.. _on-premise-solution-containers:
+
+Add Docker deployment files (``deployments/`` directory)
+----------------------------------------------------------
+
+``saf new`` no longer creates Docker Compose deployment files. From the solution root directory, run ``saf add-deployment`` in your solution to create or refresh the Compose files, ``Dockerfile``, and related assets in the ``deployments/`` directory. See :ref:`ug-add-deployment`.
+
+The Compose file in ``deployments/distributed-deployment-template/`` runs the solution on the platform network.
+
+For solutions that already have container files from an earlier SAF CLI layout, see :ref:`ug-deployment-migration`.
+
 
 .. _on-premise-k3s:
 

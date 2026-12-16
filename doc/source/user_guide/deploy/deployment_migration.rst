@@ -127,6 +127,7 @@ That adds the ``core-hps`` ``ansys-saf-sdk`` extra inside the image build. You c
 Related pages
 =============
 
+- :ref:`deploy_on_premise`
 - :ref:`ug-add-deployment`
 - :ref:`ug-deployment-topology-choice`
 - :ref:`ug-run-docker-compose`

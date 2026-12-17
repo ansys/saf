@@ -18,6 +18,7 @@
    examples/index
    api/index
    release_notes/index
+   blog
    contribute/index
    technology_radar/index
 

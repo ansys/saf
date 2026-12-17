@@ -1,0 +1,30 @@
+{# Copyright (C) 2026 ANSYS, Inc. and/or its affiliates.
+   SPDX-License-Identifier: Apache-2.0 #}
+{% extends "page.html" %}
+
+{% block body %}
+{{ super() }}
+<p id="blog-results" role="status" aria-live="polite">{{ blog_posts | length }} {{ 'post' if blog_posts | length == 1 else 'posts' }}</p>
+<div id="blog-container">
+  {% for post in blog_posts %}
+  <article class="saf-blog-card sd-card sd-shadow-sm"
+           {% for field in blog_filters %}data-{{ field }}="{{ post[field] | join(',') | e }}" {% endfor %}>
+    {% if post.image %}
+    <img class="saf-blog-image" src="{{ pathto('_static/' ~ post.image, 1) | e }}" alt="" loading="lazy">
+    {% endif %}
+    <div class="sd-card-body">
+      <h2 class="sd-card-title"><a href="{{ pathto(post.docname) | e }}">{{ post.title | e }}</a></h2>
+      <p>{{ post.description | e }}</p>
+      <p class="saf-blog-meta">
+        <i class="fa-solid fa-user fa-fw" aria-hidden="true"></i> {{ post.author | e }}<br>
+        <i class="fa-solid fa-calendar fa-fw" aria-hidden="true"></i>
+        <time datetime="{{ post.date | e }}">{{ post.date | e }}</time>
+      </p>
+      <a class="saf-blog-read-more sd-btn sd-btn-outline-primary" href="{{ pathto(post.docname) | e }}"
+         aria-label="Read more: {{ post.title | e }}">Read more</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+<p id="blog-no-results"{% if blog_posts %} hidden{% endif %}>No posts match these filters.</p>
+{% endblock %}

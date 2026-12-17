@@ -60,6 +60,48 @@ A table of contents can be declared using a directive like this:
 The path to the file is relative to the directory where the table of contents
 is declared.
 
+Write a blog post
+=================
+
+The :ref:`ref_blog` lists articles from ``doc/source/blog`` as cards, newest
+first. To publish a post:
+
+#. Create a file named ``YYYY-MM-DD-short-title.rst`` in ``doc/source/blog``.
+#. Add its document name to the hidden table of contents in
+   ``doc/source/blog.rst``.
+#. Begin the post with metadata followed by its heading and content:
+
+   .. code-block:: rst
+
+       .. meta::
+          :title: Introducing a SAF feature
+          :description: Learn how to use the new feature in your solution.
+          :author: SAF Core Team
+          :date: 2026-12-10
+          :type: Tutorial
+          :tags: Getting started, Workflows
+          :image: images/getting-started.svg
+
+       Introducing a SAF feature
+       #########################
+
+       Write the article here.
+
+The title, description, author, and ISO-formatted date are required. The optional
+image path is relative to ``doc/source/_static`` and must name an existing file.
+The blog filters use the optional type and tags. Set the type to the format of
+the post, such as Article, News, Video, Tutorial, or How-to. For tags, use a
+comma-separated list of topics. The current topics are Deployment, Frontend,
+Getting started, Migration, and Workflows.
+Multiple selections within one filter are combined with OR; different filters
+are combined with AND. All dated posts are published when built, including
+posts with future dates.
+
+The listing and links are rendered by Sphinx and remain available without
+JavaScript. JavaScript enables the filters; no metadata fetch or deployment
+URL configuration is required. Preview the blog with the centralized
+documentation build described below.
+
 .. _build_the_documentation:
 
 Build the documentation

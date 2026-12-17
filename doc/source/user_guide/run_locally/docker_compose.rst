@@ -111,7 +111,7 @@ topology. Its Compose files set :envvar:`GLOW_DEPLOYMENT` to ``DockerCompose``, 
 ``MultiContainer``. GLOW still accepts it (see :ref:`environment_variables`).
 
 To switch topology on an existing solution, run ``saf add-deployment`` again with ``--type single-container`` or
-``--type multi-container``, then merge changes from any ``.bak`` files. See :ref:`ug-deployment-migration`.
+``--type multi-container``, then merge changes from any ``.bak`` files. See :ref:`ug-deployment-conversion`.
 
 Container deployment prerequisites
 ===================================

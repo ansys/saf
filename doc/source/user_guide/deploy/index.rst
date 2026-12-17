@@ -26,18 +26,9 @@ to multi-user on-premise platforms.
 
       Deploy a multi-user platform using Windows services, Docker Compose, or K3s for organizational use.
 
-   .. grid-item-card:: :material-outlined:`swap_horiz;1.75em` :ref:`ug-deployment-migration`
-      :class-card: highlight-card
-      :link-type: doc
-      :link: deployment_migration
-      :shadow: lg
-
-      Update solution ``deployments/`` files from the CLI or move from an earlier container layout.
-
 .. toctree::
    :maxdepth: 2
    :hidden:
 
    desktop
    on_premise
-   deployment_migration

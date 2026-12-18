@@ -59,13 +59,14 @@ class FakeRms(RmsApi):
         return configuration
 
 
-def test_parallel_workers_cannot_register_local_python():
+@pytest.mark.parametrize("option", ["--register-local-hps-python", "--hps-lite"])
+def test_parallel_workers_cannot_use_local_hps(option: str):
     config = Mock(spec=pytest.Config)
     config.getoption.side_effect = lambda name, *args, **kwargs: {
-        "--register-local-hps-python": True,
+        option: True,
         "numprocesses": 2,
     }.get(name)
-    with pytest.raises(pytest.UsageError, match="requires.*-n 0"):
+    with pytest.raises(pytest.UsageError, match=f"{option} requires.*-n 0"):
         pytest_configure(config)
 
 

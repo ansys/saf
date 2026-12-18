@@ -48,11 +48,16 @@ MAX_EXECUTION_TIME = 60
 
 @pytest.fixture(scope="module", autouse=True)
 def local_hps_python(request: pytest.FixtureRequest):
-    if not request.config.getoption("--register-local-hps-python"):
+    if request.config.getoption("--hps-lite"):
+        # A session HpsLite has a fresh evaluator, so its Python is always registered.
+        if not request.getfixturevalue("hps_lite"):
+            yield
+            return
+    elif not request.config.getoption("--register-local-hps-python"):
         yield
         return
-    if not request.config.getoption("--ext-hps") or not request.config.getoption("--ext-hps-scaler"):
-        pytest.fail("--register-local-hps-python requires --ext-hps and --ext-hps-scaler.")
+    elif not request.config.getoption("--ext-hps") or not request.config.getoption("--ext-hps-scaler"):
+        pytest.fail("--register-local-hps-python requires --ext-hps and --ext-hps-scaler, or --hps-lite.")
 
     from ansys.hps.client.rms import RmsApi
 

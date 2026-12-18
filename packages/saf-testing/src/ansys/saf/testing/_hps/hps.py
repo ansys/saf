@@ -19,7 +19,9 @@ from enum import Enum
 from pathlib import Path
 import platform
 import shutil
+import time
 from typing import Any
+from urllib.parse import urlparse
 
 import pytest
 
@@ -33,16 +35,59 @@ KEYCLOAK_CONFIG_FILE = HPS_DEPLOYMENTS_DIRECTORY / "config" / "keycloak" / "real
 KEYCLOAK_CONFIG_BACKUP_FILE = KEYCLOAK_CONFIG_FILE.with_suffix(".bak")
 TRAEFIK_TLS_SETUP_FILE = HPS_DEPLOYMENTS_DIRECTORY / "config" / "traefik" / "dynamic" / "tls_setup.yml"
 TRAEFIK_TLS_SETUP_BACKUP_FILE = TRAEFIK_TLS_SETUP_FILE.with_suffix(".bak")
+HPS_LITE_EVALUATOR_TIMEOUT = 60
 
 
 @pytest.fixture(scope="session")
-def external_hps_deployment(request: pytest.FixtureRequest) -> bool:
-    return bool(request.config.getoption("--ext-hps"))
+def hps_lite_executable(request: pytest.FixtureRequest) -> str | None:
+    return request.config.getoption("--hps-lite")
 
 
 @pytest.fixture(scope="session")
-def external_hps_scaler(request: pytest.FixtureRequest) -> bool:
-    return bool(request.config.getoption("--ext-hps-scaler"))
+def external_hps_deployment(request: pytest.FixtureRequest, hps_lite_executable: str | None) -> bool:
+    return bool(request.config.getoption("--ext-hps") or hps_lite_executable)
+
+
+@pytest.fixture(scope="session")
+def external_hps_scaler(request: pytest.FixtureRequest, hps_lite_executable: str | None) -> bool:
+    return bool(request.config.getoption("--ext-hps-scaler") or hps_lite_executable)
+
+
+@pytest.fixture(scope="session")
+def hps_lite(
+    is_hps_enabled: bool,
+    hps_lite_executable: str | None,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Generator[str | None]:
+    """Start an HpsLite with its own data directory, point ``GLOW_HPS_*`` at it, and yield its URL.
+
+    The private data directory gives each session a fresh evaluator, and the fixture stops that instance at the end.
+    """
+    if not is_hps_enabled or not hps_lite_executable:
+        yield None
+        return
+
+    from ansys.hps.client import HpsLite  # pyright: ignore[reportMissingTypeStubs, reportAttributeAccessIssue]
+    from ansys.hps.client.rms import RmsApi  # pyright: ignore[reportMissingTypeStubs]
+
+    launcher = HpsLite(executable=hps_lite_executable, data_dir=tmp_path_factory.mktemp("hps-lite"))
+    status = launcher.run()
+    try:
+        url = urlparse(status.url)
+        # The local evaluator registers shortly after start-up; jobs and the evaluator configuration need it.
+        rms = RmsApi(launcher.client())
+        deadline = time.monotonic() + HPS_LITE_EVALUATOR_TIMEOUT
+        while not rms.get_evaluators_count():
+            if time.monotonic() >= deadline:
+                raise TimeoutError("HpsLite started but its local evaluator did not register.")
+            time.sleep(1)
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setenv("GLOW_HPS_HOST", f"{url.scheme}://{url.hostname}")
+            monkeypatch.setenv("GLOW_HPS_PORT", str(url.port))
+            monkeypatch.setenv("GLOW_HPS_API_KEY", status.api_key)
+            yield status.url
+    finally:
+        launcher.stop()
 
 
 @pytest.fixture(scope="session")
@@ -144,6 +189,7 @@ def hps_deployment(
     external_hps_deployment: bool,
     configure_hps_deployment_keycloak: dict[str, Any],
     configure_hps_deployment_traefik_tls_setup: str,
+    hps_lite: str | None,
 ) -> Generator[None, None, None]:
     # Don't skip or fail tests here. This fixture is used in other fixtures that are parametrized and not all
     # options end up using this fixture. For example: fixture used for PIM and HPS. If we skip here
@@ -212,10 +258,13 @@ def hps_scaler(
 def hps_port(
     is_hps_enabled: bool,
     hps_scaler: None,
+    hps_lite: str | None,
 ) -> int | None:
     # Don't skip or fail tests here. This fixture is used in other fixtures that are parametrized and not all
     # options end up using this fixture. For example: fixture used for PIM and HPS. If we skip here
     # because docker is not enabled, it will also skip PIM tests.
+    if hps_lite:
+        return urlparse(hps_lite).port
     if is_hps_enabled:
         return 8443
     else:

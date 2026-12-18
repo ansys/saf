@@ -65,12 +65,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     """This hook will be run once before the nodes are setup, and then once for each node (if in parallel)."""
 
-    if config.getoption("--register-local-hps-python") and config.getoption("numprocesses", default=0) not in (
-        None,
-        0,
-        "0",
-    ):
-        raise pytest.UsageError("--register-local-hps-python requires serial execution (-n 0).")
+    for option in ("--register-local-hps-python", "--hps-lite"):
+        if config.getoption(option) and config.getoption("numprocesses", default=0) not in (None, 0, "0"):
+            raise pytest.UsageError(f"{option} requires serial execution (-n 0).")
 
     if not hasattr(config, "workerinput"):
         # Runs once in master before xdist workers are initialized
@@ -100,7 +97,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: pytest.ExitCode) -
             cleanup_errors.append(f"Failed to cleanup solution docker resources: {e}")
 
         try:
-            _clean_hps_docker_resources(session.items, bool(session.config.getoption("--ext-hps")))
+            _clean_hps_docker_resources(
+                session.items,
+                bool(session.config.getoption("--ext-hps") or session.config.getoption("--hps-lite")),
+            )
         except Exception as e:
             cleanup_errors.append(f"Failed to cleanup HPS docker resources: {e}")
 

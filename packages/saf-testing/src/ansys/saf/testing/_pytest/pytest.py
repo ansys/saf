@@ -36,6 +36,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--ext-hps", action="store_true", help="Run HPS tests assuming HPS Deployment runs externally.")
     parser.addoption("--ext-hps-scaler", action="store_true", help="Run HPS tests assuming HPS Scaler runs externally.")
     parser.addoption(
+        "--hps-lite",
+        metavar="PATH",
+        help="Run HPS tests against an HpsLite started from this hps-lite executable for the test session. "
+        "Replaces --ext-hps and --ext-hps-scaler. Requires an ansys-hps-client with HpsLite support.",
+    )
+    parser.addoption(
         "--debug-mode",
         action="store_true",
         help="Run every end-to-end test in debug mode. May cause debug-related tests to fail.",

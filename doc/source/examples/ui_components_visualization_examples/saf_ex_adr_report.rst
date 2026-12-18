@@ -100,10 +100,11 @@ To work with serverless ADR, you need:
 
 
   After you install ADR, set the ``ADR_INSTALLATION_DIRECTORY`` environment variable to its
-  installation directory. The example reads this variable from the solution's ``.env`` file
-  first, then from the system environment, and uses the first value that is a valid directory.
+  installation directory. You can set it in the system environment or in the solution's
+  ``.env`` file. SAF loads the selected ``.env`` file at startup, and a system environment
+  variable takes precedence. The example validates the effective value provided to the process.
 
-  For example, add this line to your ``.env`` file:
+  For example, you can add this line to the solution's ``.env`` file:
 
   .. code-block:: text
     :caption: .env
@@ -167,17 +168,18 @@ Write the business logic. All the ADR code of the example is grouped in the
 .. dropdown:: Check that ADR is available
   :open:
 
-  ``_SOLUTION_ENV_FILE`` resolves to ``Path.cwd() / ".env"``. The example expects the solution to
-  run with its root as the working directory; ``dotenv_values`` reads that file without changing
-  the process environment. ADR first reads ``ADR_INSTALLATION_DIRECTORY`` from this ``.env`` file.
-  If it is unset or points to a path that is not an existing directory, the system environment
-  variable is checked next. If neither source defines a value, the availability result says that
-  the variable is not set. If values exist but neither path is valid, the error message reports
-  the preferred configured value: the non-empty ``.env`` value first, otherwise the system value.
+  SAF loads the selected environment file into the process environment before the solution starts.
+  The example reads the effective ``ADR_INSTALLATION_DIRECTORY`` value from that environment and
+  checks that it points to an existing directory; it does not read or compare the ``.env`` file
+  separately. A system environment value takes precedence over a value from the environment file.
+  If the variable is unset or its path is invalid, the availability message tells you to check
+  both the system environment and the solution's ``.env`` file.
 
   ``check_adr_availability`` also verifies that ``GLOW_PROJECT_FILES_DIRECTORY`` is set and returns
   a message that the frontend can display before ADR setup is attempted. ``get_adr_paths`` derives
   the database, media, and static directories next to the GLOW project files directory.
+  See :ref:`SAF environment-variable best practices <best_practices_environment_variables>` for
+  details about loading and precedence.
 
   The full module below includes its imports, settings, path resolution, availability checks, and
   error messages:

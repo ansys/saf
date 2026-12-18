@@ -144,6 +144,48 @@ def test_hps_authentication_type_desktop_username_password(
     )
 
 
+@pytest.mark.parametrize("with_password", [False, True])
+def test_desktop_hps_api_key_authentication_precedence(
+    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, with_password: bool
+):
+    monkeypatch.setenv("GLOW_HPS_API_KEY", "test-hps-key")
+    if with_password:
+        monkeypatch.setenv(GLOW_HPS_USERNAME, "test-user")
+        monkeypatch.setenv(GLOW_HPS_PASSWORD, "test-password")
+    settings = Settings(glow_solution_definition="TEST")
+    authenticator = create_hps_authenticator(settings)
+    if not with_password:
+        assert authenticator.auth_type == HpsAuthenticationType.API_KEY
+        assert "test-hps-key" not in repr(settings)
+    mocked_hps_client = mocker.patch("ansys.hps.client.client.Client.__init__", return_value=None)
+    interactive_request = mocker.patch.object(httpx2.Client, "get")
+
+    with authenticator.get_hps_client("http://127.0.0.1:60551/hps"):
+        pass
+
+    if with_password:
+        mocked_hps_client.assert_called_once_with(
+            url="http://127.0.0.1:60551/hps", username="test-user", password="test-password"
+        )
+    else:
+        mocked_hps_client.assert_called_once_with(url="http://127.0.0.1:60551/hps", api_key="test-hps-key")
+    interactive_request.assert_not_called()
+
+
+def test_hps_api_key_is_not_used_for_container_deployments(monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture):
+    monkeypatch.setenv("GLOW_HPS_API_KEY", "test-hps-key")
+    settings = Settings(glow_solution_definition="TEST", glow_deployment=Deployment.MultiContainer)
+    authenticator = create_hps_authenticator(settings)
+    mocked_hps_client = mocker.patch("ansys.hps.client.client.Client.__init__", return_value=None)
+
+    with (
+        pytest.raises(RuntimeError, match="On-prem HPS authentication requires"),
+        authenticator.get_hps_client("http://127.0.0.1:60551/hps"),
+    ):
+        pass
+    mocked_hps_client.assert_not_called()
+
+
 def test_hps_authentication_type_onprem_keycloak():
     authenticator = OnPremHpsAuthenticator()
     with pytest.raises(  # noqa: SIM117

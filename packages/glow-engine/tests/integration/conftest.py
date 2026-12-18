@@ -14,16 +14,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import platform
+import time
 from unittest import mock
 
+from ansys.hps.client.rms import RmsApi  # pyright: ignore[reportMissingTypeStubs]
+from ansys.hps.client.rms.models import (  # pyright: ignore[reportMissingTypeStubs]
+    ApplicationInfo,
+    EvaluatorConfigurationUpdate,
+)
 import grpc
 import httpx2
 import pytest
 
-from ansys.saf.glow._config.const import LOCALHOST_HOSTS
+from ansys.saf.glow._config.const import LOCALHOST_HOSTS, Deployment
+from ansys.saf.glow._config.settings import Settings
 from ansys.saf.glow._core.instance.hps_system import HpsSystemFactory
 from ansys.saf.glow._core.instance.iinstance_system import (
     IProductInstance,
@@ -33,7 +42,7 @@ from ansys.saf.glow._core.instance.iinstance_system import (
 from ansys.saf.glow._core.instance.mock_system import MockProductInstance, MockSystemFactory
 from ansys.saf.glow._core.instance.null_system import NullSystemFactory
 from ansys.saf.glow._core.instance.pim_system import ExternalPimSystemFactory, LocalPimSystemFactory
-from ansys.saf.glow._hps_auth.hps_authenticator import DesktopHpsAuthenticator
+from ansys.saf.glow._hps_auth.hps_authenticator import DesktopHpsAuthenticator, create_hps_authenticator
 from ansys.saf.glow._utilities.ip_utilities import get_random_free_port, wait_for_response
 from ansys.saf.testing.common import YieldFixture
 from ansys.saf.testing.process import Process
@@ -47,6 +56,64 @@ from tests.mocks.mock_products.client import (
 )
 
 LATEST_PRODUCT_VERSION = "222"
+
+
+def _wait_for_hps_application(rms: RmsApi, evaluator_id: str, application: ApplicationInfo, present: bool) -> None:
+    deadline = time.monotonic() + 30
+    while True:
+        current = rms.get_evaluator_configuration(evaluator_id).applications
+        if current is None:
+            raise RuntimeError("HPS evaluator did not return its applications.")
+        if (application in current) == present:
+            return
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Timed out waiting for the HPS evaluator configuration update.")
+        time.sleep(0.5)
+
+
+@contextmanager
+def register_local_hps_python(
+    rms: RmsApi, hostname: str, executable: str, version: str, pythonpath: str
+) -> Iterator[None]:
+    evaluators = rms.get_evaluators(fields="all", limit=1000)
+    if len(evaluators) != rms.get_evaluators_count():
+        raise RuntimeError("Could not retrieve all HPS evaluators.")
+    local = [e for e in evaluators if e.host_name and e.host_name.casefold() == hostname.casefold()]
+    if len(local) != 1 or not local[0].id:
+        raise RuntimeError("Expected exactly one local HPS evaluator with an ID.")
+    evaluator_id = local[0].id
+    applications = rms.get_evaluator_configuration(evaluator_id).applications
+    if applications is None:
+        raise RuntimeError("HPS evaluator did not return its applications.")
+    if any(app.name == "Python" and app.version == version for app in applications):
+        raise RuntimeError(f"Python {version} is already registered on the HPS evaluator.")
+    application = ApplicationInfo.model_validate(
+        {
+            "name": "Python",
+            "version": version,
+            "executable": executable,
+            "install_path": str(Path(executable).parent),
+            "environment": {"PYTHONPATH": pythonpath},
+        }
+    )
+
+    try:
+        rms.update_evaluator_configuration(
+            evaluator_id, EvaluatorConfigurationUpdate.model_validate({"applications": [*applications, application]})
+        )
+        _wait_for_hps_application(rms, evaluator_id, application, True)
+        yield
+    finally:
+        current = rms.get_evaluator_configuration(evaluator_id).applications
+        if current is None:
+            raise RuntimeError("HPS evaluator did not return its applications during cleanup.")
+        rms.update_evaluator_configuration(
+            evaluator_id,
+            EvaluatorConfigurationUpdate.model_validate(
+                {"applications": [app for app in current if app != application]}
+            ),
+        )
+        _wait_for_hps_application(rms, evaluator_id, application, False)
 
 
 class BasicGlowProcess(Process):
@@ -112,14 +179,22 @@ def product_instance_system_factory(
 ) -> IProductInstanceSystemFactory:
     match instance_system_type:
         case TestProductInstanceSystemType.HPS:
-            # TODO: should depend on deployment type
-            hps_authenticator = DesktopHpsAuthenticator(
-                glow_api_url="",
-                client_id="rep-jms-web",
-                glow_hps_username="repadmin",
-                glow_hps_password="repadmin",
+            settings = Settings(
+                glow_solution_definition="TEST",
+                glow_deployment=Deployment.Desktop,
+                glow_hps_username="",
+                glow_hps_password="",
             )
-            return HpsSystemFactory(hps_authenticator)
+            if settings.glow_hps_api_key:
+                return HpsSystemFactory(create_hps_authenticator(settings))
+            return HpsSystemFactory(
+                DesktopHpsAuthenticator(
+                    glow_api_url="",
+                    client_id="rep-jms-web",
+                    glow_hps_username="repadmin",
+                    glow_hps_password="repadmin",
+                )
+            )
         case TestProductInstanceSystemType.PIM:
             if pim_host in LOCALHOST_HOSTS:
                 return LocalPimSystemFactory()
@@ -140,6 +215,11 @@ def product_instance_system_uri(
     if isinstance(product_instance_system_factory, LocalPimSystemFactory | ExternalPimSystemFactory):
         return pim_uri  # type: ignore
     elif isinstance(product_instance_system_factory, HpsSystemFactory):
+        settings = Settings(glow_solution_definition="TEST")
+        if settings.glow_hps_api_key:
+            if not settings.computed_glow_hps_url:
+                pytest.fail("Set GLOW_HPS_HOST and GLOW_HPS_PORT to run HPS instance system tests.")
+            return settings.computed_glow_hps_url
         return f"https://localhost:{hps_port}/hps"
     else:
         return ""  # not needed for Mock or Null systems

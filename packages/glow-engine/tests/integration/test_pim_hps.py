@@ -15,6 +15,8 @@
 # limitations under the License.
 
 from pathlib import Path
+import socket
+import sys
 from typing import Any
 from unittest.mock import patch
 
@@ -24,16 +26,75 @@ from ansys.platform.instancemanagement.exceptions import (  # pyright: ignore[re
 import grpc
 import pytest
 
-from ansys.saf.glow._core.instance.hps_system import TaskDefinition
+from ansys.saf.glow._config.const import Deployment
+from ansys.saf.glow._config.settings import Settings
+from ansys.saf.glow._core.instance.hps_system import HpsSystem, TaskDefinition
 from ansys.saf.glow._core.instance.iinstance_system import (
     IProductInstance,
     IProductInstanceSystem,
 )
 from ansys.saf.glow._core.instance.manager import JOB_DEFAULT_MAX_RUNNING_TIME
+from ansys.saf.glow._hps_auth.hps_authentication_type import HpsAuthenticationType
 from ansys.saf.testing.solution.const import TestProductInstanceSystemType
-from tests.integration.conftest import assert_instance, assert_instance_deleted, get_instance_client
+from tests.integration.conftest import (
+    assert_instance,
+    assert_instance_deleted,
+    get_instance_client,
+    register_local_hps_python,
+)
 
 MAX_EXECUTION_TIME = 60
+
+
+@pytest.fixture(scope="module", autouse=True)
+def local_hps_python(request: pytest.FixtureRequest):
+    if not request.config.getoption("--register-local-hps-python"):
+        yield
+        return
+    if not request.config.getoption("--ext-hps") or not request.config.getoption("--ext-hps-scaler"):
+        pytest.fail("--register-local-hps-python requires --ext-hps and --ext-hps-scaler.")
+
+    from ansys.hps.client.rms import RmsApi
+
+    from ansys.saf.glow._hps_auth.hps_authenticator import create_hps_authenticator
+
+    settings = Settings(
+        glow_solution_definition="TEST", glow_deployment=Deployment.Desktop, glow_hps_username="", glow_hps_password=""
+    )
+    if not settings.glow_hps_api_key or not settings.computed_glow_hps_url:
+        pytest.fail("Set GLOW_HPS_API_KEY, GLOW_HPS_HOST and GLOW_HPS_PORT.")
+    authenticator = create_hps_authenticator(settings)
+    with (
+        authenticator.get_hps_client(settings.computed_glow_hps_url) as client,
+        register_local_hps_python(
+            RmsApi(client),
+            socket.gethostname(),
+            sys.executable,
+            f"{sys.version_info.major}.{sys.version_info.minor}",
+            str(Path(__file__).resolve().parents[2]),
+        ),
+    ):
+        yield
+
+
+@pytest.fixture
+def hps_api_key_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GLOW_HPS_API_KEY", "test-hps-api-key")
+    monkeypatch.setenv("GLOW_HPS_HOST", "http://127.0.0.1")
+    monkeypatch.setenv("GLOW_HPS_PORT", "60551")
+    monkeypatch.setenv("GLOW_HPS_USERNAME", "ignored-user")
+    monkeypatch.setenv("GLOW_HPS_PASSWORD", "ignored-password")
+
+
+@pytest.mark.parametrize("instance_system_type", [pytest.param("HPS", marks=pytest.mark.use_hps)], indirect=True)
+@pytest.mark.usefixtures("hps_api_key_environment")
+def test_hps_instance_system_uses_api_key(
+    product_instance_system: IProductInstanceSystem,
+    product_instance_system_uri: str,
+) -> None:
+    assert isinstance(product_instance_system, HpsSystem)
+    assert product_instance_system.auth_type == HpsAuthenticationType.API_KEY
+    assert product_instance_system_uri == "http://127.0.0.1:60551/hps"
 
 
 @pytest.mark.parametrize("instance_system_type", [pytest.param("PIM", marks=pytest.mark.use_pim)], indirect=True)

@@ -136,9 +136,11 @@ class DesktopHpsAuthenticator(IHpsAuthenticator):
         client_id: str,
         glow_hps_username: str = "",
         glow_hps_password: str = "",
+        glow_hps_api_key: str = "",
     ) -> None:
         self._hps_user = glow_hps_username
         self._hps_pwd = glow_hps_password
+        self._hps_api_key = glow_hps_api_key
         self._auth_url = f"{glow_api_url}/desktop:hps-auth-info"
         self._client_id = client_id
         self._client_cache = CachedClients()
@@ -161,6 +163,8 @@ class DesktopHpsAuthenticator(IHpsAuthenticator):
         logger.debug(f"Creating new HPS client for {hps_server_url}")
         if self.auth_type == HpsAuthenticationType.USER_PASSWORD:
             client = Client(url=hps_server_url, username=self._hps_user, password=self._hps_pwd)
+        elif self.auth_type == HpsAuthenticationType.API_KEY:
+            client = Client(url=hps_server_url, api_key=self._hps_api_key)
         else:
             # If username and password are not provided, we authenticate automatically using Keycloak.
 
@@ -433,6 +437,7 @@ def create_hps_authenticator(settings: Settings, access_token: str | None = None
             client_id=settings.glow_hps_client_id,
             glow_hps_username=settings.glow_hps_username,
             glow_hps_password=settings.glow_hps_password,
+            glow_hps_api_key=settings.glow_hps_api_key,
         )
     elif settings.glow_deployment in (Deployment.MultiContainer, Deployment.SingleContainer):
         hps_authenticator = OnPremHpsAuthenticator(

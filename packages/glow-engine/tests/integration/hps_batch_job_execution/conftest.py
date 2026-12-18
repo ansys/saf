@@ -15,6 +15,7 @@
 # limitations under the License.
 
 from collections.abc import Generator
+import os
 
 import pytest
 
@@ -22,6 +23,7 @@ from ansys.bdm.api import IStorageScope
 from ansys.saf.glow._bdm.multiplexor import BdmMultiplexor, SafMultiplexorStorageScopeFactory
 from ansys.saf.glow._bdm.storage_contexts import METHOD_CONTEXT
 from ansys.saf.glow._config.const import (
+    GLOW_HPS_API_KEY,
     GLOW_HPS_HOST,
     GLOW_HPS_PASSWORD,
     GLOW_HPS_PORT,
@@ -40,10 +42,11 @@ def multiplexor(
     tmp_path_factory: pytest.TempPathFactory,
     monkeyclass: pytest.MonkeyPatch,
 ) -> Generator[IStorageScope]:
-    monkeyclass.setenv(GLOW_HPS_HOST, "localhost")
-    monkeyclass.setenv(GLOW_HPS_PORT, str(hps_port))
-    monkeyclass.setenv(GLOW_HPS_USERNAME, "repadmin")
-    monkeyclass.setenv(GLOW_HPS_PASSWORD, "repadmin")
+    if not os.environ.get(GLOW_HPS_API_KEY):
+        monkeyclass.setenv(GLOW_HPS_HOST, "localhost")
+        monkeyclass.setenv(GLOW_HPS_PORT, str(hps_port))
+        monkeyclass.setenv(GLOW_HPS_USERNAME, "repadmin")
+        monkeyclass.setenv(GLOW_HPS_PASSWORD, "repadmin")
 
     settings = Settings(glow_solution_definition="tests.mocks.solution_with_hps_python_script.hps_parametric_study")
     multiplexor_scope_factory = SafMultiplexorStorageScopeFactory(
@@ -73,6 +76,7 @@ def hps_authentication(monkeyclass: pytest.MonkeyPatch, hps_blob_manager: HpsBlo
         client_id=settings.glow_hps_client_id,
         glow_hps_username=settings.glow_hps_username,
         glow_hps_password=settings.glow_hps_password,
+        glow_hps_api_key=settings.glow_hps_api_key,
     )
     monkeyclass.setattr(transaction_local, "settings", settings, raising=False)
     monkeyclass.setattr(transaction_local, "hps_blob_manager", hps_blob_manager, raising=False)

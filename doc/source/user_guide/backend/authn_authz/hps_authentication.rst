@@ -3,7 +3,7 @@
 HPS authentication
 ##################
 
-Three different authentication modes are supported: access token pass-through, username/password, and interactive authentication using Keycloak. Their availability depends on the deployment type. Authentication is required for any interaction with HPS, which includes:
+Authentication modes include access token pass-through, username/password, an API key, and interactive authentication using Keycloak. Their availability depends on the deployment type. Authentication is required for any interaction with HPS, which includes:
 
 - When using HPS as a product instance system for launching and interacting with product instances within transactions (:ref:`instance_management`)
 - When using HPS for launching and querying jobs within transactions (:ref:`job_submission`)
@@ -21,6 +21,17 @@ Set environment variables :envvar:`GLOW_HPS_USERNAME` and :envvar:`GLOW_HPS_PASS
 
     export GLOW_HPS_USERNAME=repadmin
     export GLOW_HPS_PASSWORD=repadmin
+
+
+Use an API key
+--------------
+
+Set :envvar:`GLOW_HPS_API_KEY` to authenticate to HPS in a desktop deployment. This requires an HPS client
+version that supports API keys. Username/password authentication takes precedence when both are configured.
+An API key takes precedence over interactive authentication.
+
+To connect to an HTTP HPS service, set :envvar:`GLOW_HPS_HOST` to a host prefixed with ``http://`` and set
+:envvar:`GLOW_HPS_PORT` to its port. Use HTTP only for trusted local connections; it does not encrypt the API key.
 
 
 Interactive authentication using Keycloak
@@ -73,7 +84,7 @@ launches again, providing SAF GLOW Engine with a new token.
 
 .. note::
 
-    Username and password authentication has priority: if both sets of variables are configured, Keycloak variables are ignored.
+    Username and password authentication has priority, followed by API-key and interactive authentication.
 
 
 Docker Compose deployment

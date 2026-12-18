@@ -447,7 +447,8 @@ HPS system for job and parametric study submission
      - Default values
 
    * - :envvar:`GLOW_HPS_HOST`
-     - Specifies the host on which the HPS system runs.
+     - Specifies the host on which the HPS system runs. An explicit ``http://`` or ``https://`` scheme is optional;
+       HTTPS is used by default.
      - ``127.0.0.1``
 
    * - :envvar:`GLOW_HPS_PORT`
@@ -561,9 +562,14 @@ HPS authentication
        **Example:** ``repadmin``
      - ``None``
 
+   * - :envvar:`GLOW_HPS_API_KEY`
+     - Specifies an HPS API key for desktop deployments. Username and password take precedence when both are set.
+     - ``""``
+
 .. note::
 
-   If both types of HPS authentication are configured, Keycloak-based has priority.
+   On desktop, username and password take precedence over the API key, which takes precedence over interactive
+   Keycloak authentication. Containerized deployments do not use the HPS API key.
 
 Solution configuration
 -----------------------

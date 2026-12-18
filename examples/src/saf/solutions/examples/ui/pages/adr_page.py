@@ -208,8 +208,9 @@ def _adr_not_available_alert(message: str, error_details: str | None = None) -> 
     children.append(
         dmc.Text(
             "⚠️ This example requires an Ansys Dynamic Reporting installation. Set the "
-            "ADR_INSTALLATION_DIRECTORY environment variable in the .env file of this solution, "
-            "or in the system environment. For example, set "
+            "ADR_INSTALLATION_DIRECTORY environment variable in the system environment or in the "
+            ".env file of this solution. SAF loads the .env file at startup, and system environment "
+            "variables take precedence. For example, set "
             "ADR_INSTALLATION_DIRECTORY=C:\\Program Files\\ANSYS Inc\\v271\\ADR.",
             size="sm",
             c="dimmed",

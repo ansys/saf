@@ -13,12 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 import json
 from enum import Enum
 from pathlib import Path
 import platform
 import shutil
+import sys
 import time
 from typing import Any
 from urllib.parse import urlparse
@@ -53,15 +54,26 @@ def external_hps_scaler(request: pytest.FixtureRequest, hps_lite_executable: str
     return bool(request.config.getoption("--ext-hps-scaler") or hps_lite_executable)
 
 
+def _wait_until(condition: Callable[[], bool], error: str) -> None:
+    deadline = time.monotonic() + HPS_LITE_EVALUATOR_TIMEOUT
+    while not condition():
+        if time.monotonic() >= deadline:
+            raise TimeoutError(error)
+        time.sleep(1)
+
+
 @pytest.fixture(scope="session")
 def hps_lite(
+    request: pytest.FixtureRequest,
     is_hps_enabled: bool,
     hps_lite_executable: str | None,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Generator[str | None]:
-    """Start an HpsLite with its own data directory, point ``GLOW_HPS_*`` at it, and yield its URL.
+    """Start an HpsLite with its own data directory, register the test Python on its evaluator, point ``GLOW_HPS_*``
+    at it, and yield its URL.
 
     The private data directory gives each session a fresh evaluator, and the fixture stops that instance at the end.
+    GLOW's HPS job script runs on a "Python" application, with the test root on ``PYTHONPATH`` for the mock products.
     """
     if not is_hps_enabled or not hps_lite_executable:
         yield None
@@ -69,18 +81,39 @@ def hps_lite(
 
     from ansys.hps.client import HpsLite  # pyright: ignore[reportMissingTypeStubs, reportAttributeAccessIssue]
     from ansys.hps.client.rms import RmsApi  # pyright: ignore[reportMissingTypeStubs]
+    from ansys.hps.client.rms.models import (  # pyright: ignore[reportMissingTypeStubs]
+        ApplicationInfo,
+        EvaluatorConfigurationUpdate,
+    )
 
     launcher = HpsLite(executable=hps_lite_executable, data_dir=tmp_path_factory.mktemp("hps-lite"))
     status = launcher.run()
     try:
         url = urlparse(status.url)
-        # The local evaluator registers shortly after start-up; jobs and the evaluator configuration need it.
         rms = RmsApi(launcher.client())
-        deadline = time.monotonic() + HPS_LITE_EVALUATOR_TIMEOUT
-        while not rms.get_evaluators_count():
-            if time.monotonic() >= deadline:
-                raise TimeoutError("HpsLite started but its local evaluator did not register.")
-            time.sleep(1)
+        _wait_until(
+            lambda: bool(rms.get_evaluators_count()), "HpsLite started but its local evaluator did not register."
+        )
+        evaluator_id = rms.get_evaluators()[0].id
+        python = ApplicationInfo.model_validate(
+            {
+                "name": "Python",
+                "version": f"{sys.version_info.major}.{sys.version_info.minor}",
+                "executable": sys.executable,
+                "install_path": str(Path(sys.executable).parent),
+                "environment": {"PYTHONPATH": str(request.config.rootpath)},
+            }
+        )
+        applications = rms.get_evaluator_configuration(evaluator_id).applications or []
+        # Replace any auto-detected Python of the same version with this one.
+        applications = [app for app in applications if (app.name, app.version) != (python.name, python.version)]
+        rms.update_evaluator_configuration(
+            evaluator_id, EvaluatorConfigurationUpdate.model_validate({"applications": [*applications, python]})
+        )
+        _wait_until(
+            lambda: python in (rms.get_evaluator_configuration(evaluator_id).applications or []),
+            "The HpsLite evaluator did not apply the Python registration.",
+        )
         with pytest.MonkeyPatch.context() as monkeypatch:
             monkeypatch.setenv("GLOW_HPS_HOST", f"{url.scheme}://{url.hostname}")
             monkeypatch.setenv("GLOW_HPS_PORT", str(url.port))

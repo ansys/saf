@@ -14,19 +14,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 import os
 from pathlib import Path
 import platform
-import time
 from unittest import mock
 
-from ansys.hps.client.rms import RmsApi  # pyright: ignore[reportMissingTypeStubs]
-from ansys.hps.client.rms.models import (  # pyright: ignore[reportMissingTypeStubs]
-    ApplicationInfo,
-    EvaluatorConfigurationUpdate,
-)
 import grpc
 import httpx2
 import pytest
@@ -56,64 +48,6 @@ from tests.mocks.mock_products.client import (
 )
 
 LATEST_PRODUCT_VERSION = "222"
-
-
-def _wait_for_hps_application(rms: RmsApi, evaluator_id: str, application: ApplicationInfo, present: bool) -> None:
-    deadline = time.monotonic() + 30
-    while True:
-        current = rms.get_evaluator_configuration(evaluator_id).applications
-        if current is None:
-            raise RuntimeError("HPS evaluator did not return its applications.")
-        if (application in current) == present:
-            return
-        if time.monotonic() >= deadline:
-            raise TimeoutError("Timed out waiting for the HPS evaluator configuration update.")
-        time.sleep(0.5)
-
-
-@contextmanager
-def register_local_hps_python(
-    rms: RmsApi, hostname: str, executable: str, version: str, pythonpath: str
-) -> Iterator[None]:
-    evaluators = rms.get_evaluators(fields="all", limit=1000)
-    if len(evaluators) != rms.get_evaluators_count():
-        raise RuntimeError("Could not retrieve all HPS evaluators.")
-    local = [e for e in evaluators if e.host_name and e.host_name.casefold() == hostname.casefold()]
-    if len(local) != 1 or not local[0].id:
-        raise RuntimeError("Expected exactly one local HPS evaluator with an ID.")
-    evaluator_id = local[0].id
-    applications = rms.get_evaluator_configuration(evaluator_id).applications
-    if applications is None:
-        raise RuntimeError("HPS evaluator did not return its applications.")
-    if any(app.name == "Python" and app.version == version for app in applications):
-        raise RuntimeError(f"Python {version} is already registered on the HPS evaluator.")
-    application = ApplicationInfo.model_validate(
-        {
-            "name": "Python",
-            "version": version,
-            "executable": executable,
-            "install_path": str(Path(executable).parent),
-            "environment": {"PYTHONPATH": pythonpath},
-        }
-    )
-
-    try:
-        rms.update_evaluator_configuration(
-            evaluator_id, EvaluatorConfigurationUpdate.model_validate({"applications": [*applications, application]})
-        )
-        _wait_for_hps_application(rms, evaluator_id, application, True)
-        yield
-    finally:
-        current = rms.get_evaluator_configuration(evaluator_id).applications
-        if current is None:
-            raise RuntimeError("HPS evaluator did not return its applications during cleanup.")
-        rms.update_evaluator_configuration(
-            evaluator_id,
-            EvaluatorConfigurationUpdate.model_validate(
-                {"applications": [app for app in current if app != application]}
-            ),
-        )
-        _wait_for_hps_application(rms, evaluator_id, application, False)
 
 
 class BasicGlowProcess(Process):
@@ -176,6 +110,7 @@ def product_instance_system_factory(
     instance_system_type: TestProductInstanceSystemType | None,
     certificates_directory: Path,
     pim_host: str,
+    hps_port: int | None,  # starts the HPS in use (for example --hps-lite) before its settings are read
 ) -> IProductInstanceSystemFactory:
     match instance_system_type:
         case TestProductInstanceSystemType.HPS:

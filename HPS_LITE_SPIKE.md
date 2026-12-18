@@ -13,16 +13,13 @@ This branch is a spike to share findings. It is not meant to be merged as is: it
   carry an `http://` or `https://` scheme (HTTPS stays the default), so GLOW can reach HpsLite over local HTTP.
 - **Docs.** HPS authentication and environment variable pages describe the API key and the scheme.
 - **Tests.**
-  - Unit tests for the settings, the API-key authentication precedence, and the evaluator registration helper.
+  - Unit tests for the settings, the API-key authentication precedence, and the `--hps-lite` test options.
   - The HPS integration fixtures use `GLOW_HPS_*` when `GLOW_HPS_API_KEY` is set, instead of the Docker HPS defaults.
-  - `--hps-lite PATH` (pytest option, in `saf-testing`): starts an HpsLite from that `hps-lite` executable with its
-    own temporary data directory, waits for its local evaluator, sets `GLOW_HPS_HOST`, `GLOW_HPS_PORT` and
-    `GLOW_HPS_API_KEY` for the session, and stops it at the end. It replaces `--ext-hps` and `--ext-hps-scaler`.
-    In `test_pim_hps.py` it also registers the test Python on the evaluator. Requires `-n 0`.
-  - `--register-local-hps-python`: registers the test Python as a "Python" application on an HpsLite you started
-    yourself, then removes it (with `--ext-hps --ext-hps-scaler` and the `GLOW_HPS_*` variables set). GLOW's HPS job
-    script needs that application to run. It requires `-n 0`, and refuses to overwrite a registered Python of the same
-    version.
+  - `--hps-lite PATH` (pytest option, in `saf-testing`): for the test session, starts an HpsLite from that
+    `hps-lite` executable with its own temporary data directory, and waits for its local evaluator. It then registers
+    the test Python as the evaluator's "Python" application, which GLOW's HPS job script needs to run. It sets
+    `GLOW_HPS_HOST`, `GLOW_HPS_PORT` and `GLOW_HPS_API_KEY`, and stops the HpsLite at the end. It replaces
+    `--ext-hps` and `--ext-hps-scaler`. Requires `-n 0`.
 
 ## Prerequisites
 
@@ -50,10 +47,10 @@ team. Extract it anywhere; `hps-lite.exe` is at the top of the archive, next to 
 tar -xzf hps-lite-win-x64.tar.gz -C C:\tools
 ```
 
-### 3. Start HpsLite and point GLOW at it (only without `--hps-lite`)
+### 3. Start HpsLite by hand (optional)
 
-The tests below start their own HpsLite with `--hps-lite`, so this step is only needed to try GLOW by hand or to
-reuse a running instance.
+The tests below start their own HpsLite with `--hps-lite`. This step is only needed to try GLOW against HpsLite
+outside the tests.
 
 `hps-lite run --json` starts HpsLite in the background if it is not running, and prints its URL and API key. It is
 safe to call again: it returns the running instance. By default the data dir is
@@ -93,11 +90,6 @@ With the dev client installed:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest packages\glow-engine\tests\integration\test_pim_hps.py -m use_hps --hps-lite C:\tools\hps-lite-win-x64\hps-lite.exe -n 0
 ```
-
-To use an HpsLite you started yourself instead (step 3), replace `--hps-lite PATH` with
-`--ext-hps --ext-hps-scaler --register-local-hps-python`. Run only one such session at a time: the evaluator
-configuration is shared. If a run is interrupted, check that the temporary "Python" application was removed from the
-evaluator.
 
 Result on this branch (Windows, `hps-lite` 0.0.47, mock products): 21 of 24 pass.
 

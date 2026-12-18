@@ -15,8 +15,6 @@
 # limitations under the License.
 
 from pathlib import Path
-import socket
-import sys
 from typing import Any
 from unittest.mock import patch
 
@@ -26,8 +24,6 @@ from ansys.platform.instancemanagement.exceptions import (  # pyright: ignore[re
 import grpc
 import pytest
 
-from ansys.saf.glow._config.const import Deployment
-from ansys.saf.glow._config.settings import Settings
 from ansys.saf.glow._core.instance.hps_system import HpsSystem, TaskDefinition
 from ansys.saf.glow._core.instance.iinstance_system import (
     IProductInstance,
@@ -40,46 +36,9 @@ from tests.integration.conftest import (
     assert_instance,
     assert_instance_deleted,
     get_instance_client,
-    register_local_hps_python,
 )
 
 MAX_EXECUTION_TIME = 60
-
-
-@pytest.fixture(scope="module", autouse=True)
-def local_hps_python(request: pytest.FixtureRequest):
-    if request.config.getoption("--hps-lite"):
-        # A session HpsLite has a fresh evaluator, so its Python is always registered.
-        if not request.getfixturevalue("hps_lite"):
-            yield
-            return
-    elif not request.config.getoption("--register-local-hps-python"):
-        yield
-        return
-    elif not request.config.getoption("--ext-hps") or not request.config.getoption("--ext-hps-scaler"):
-        pytest.fail("--register-local-hps-python requires --ext-hps and --ext-hps-scaler, or --hps-lite.")
-
-    from ansys.hps.client.rms import RmsApi
-
-    from ansys.saf.glow._hps_auth.hps_authenticator import create_hps_authenticator
-
-    settings = Settings(
-        glow_solution_definition="TEST", glow_deployment=Deployment.Desktop, glow_hps_username="", glow_hps_password=""
-    )
-    if not settings.glow_hps_api_key or not settings.computed_glow_hps_url:
-        pytest.fail("Set GLOW_HPS_API_KEY, GLOW_HPS_HOST and GLOW_HPS_PORT.")
-    authenticator = create_hps_authenticator(settings)
-    with (
-        authenticator.get_hps_client(settings.computed_glow_hps_url) as client,
-        register_local_hps_python(
-            RmsApi(client),
-            socket.gethostname(),
-            sys.executable,
-            f"{sys.version_info.major}.{sys.version_info.minor}",
-            str(Path(__file__).resolve().parents[2]),
-        ),
-    ):
-        yield
 
 
 @pytest.fixture

@@ -44,6 +44,7 @@ MEDIA_URL = "/media/"
 STATIC_URL = "/static_assets/"
 """URL prefix used by ADR to reference static files (CSS, JavaScript, fonts) in rendered reports."""
 
+
 class AdrNotAvailableError(RuntimeError):
     """Raised when Ansys Dynamic Reporting is not installed or not configured."""
 

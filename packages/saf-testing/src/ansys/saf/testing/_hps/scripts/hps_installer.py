@@ -442,6 +442,19 @@ def _add_geometry_as_hps_application(available_applications: list[dict[str, str]
             )
 
 
+def get_hps_applications(python_in_saf_product_environment: None | Path = None) -> list[dict[str, str]]:
+    """Applications that test HPS evaluators offer: this Python, the SAF Product Environment and installed products."""
+    available_applications: list[dict[str, str]] = []
+    _add_local_python_as_hps_application(available_applications)
+    _add_mechanical_as_hps_application(available_applications)
+    _add_aedt_as_hps_application(available_applications)
+    _add_saf_product_wrappers_as_hps_application(available_applications)
+    _add_saf_product_environment_as_hps_application(available_applications, python_in_saf_product_environment)
+    _add_geometry_as_hps_application(available_applications)
+    _add_visor_as_hps_application(available_applications)
+    return available_applications
+
+
 def configuring_scalar(
     python_in_saf_product_environment: None | Path = None,
     hps_external_name: str = "",
@@ -497,16 +510,10 @@ def configuring_scalar(
     scaling_config_data["compute_resource_sets"][0]["available_resources"]["num_cores"] = 100
     scaling_config_data["compute_resource_sets"][0]["available_resources"]["num_instances"] = 100
 
-    available_applications = scaling_config_data["compute_resource_sets"][0]["available_applications"]
-
     # Add custom applications to HPS Scaling configuration
-    _add_local_python_as_hps_application(available_applications)
-    _add_mechanical_as_hps_application(available_applications)
-    _add_aedt_as_hps_application(available_applications)
-    _add_saf_product_wrappers_as_hps_application(available_applications)
-    _add_saf_product_environment_as_hps_application(available_applications, python_in_saf_product_environment)
-    _add_geometry_as_hps_application(available_applications)
-    _add_visor_as_hps_application(available_applications)
+    scaling_config_data["compute_resource_sets"][0]["available_applications"].extend(
+        get_hps_applications(python_in_saf_product_environment)
+    )
 
     target_scaling_config = HPS_SCALING_CONFIG_FILE
     target_scaling_config.parent.mkdir(parents=True, exist_ok=True)

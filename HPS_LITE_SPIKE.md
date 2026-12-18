@@ -16,8 +16,9 @@ This branch is a spike to share findings. It is not meant to be merged as is: it
   - Unit tests for the settings, the API-key authentication precedence, and the `--hps-lite` test options.
   - The HPS integration fixtures use `GLOW_HPS_*` when `GLOW_HPS_API_KEY` is set, instead of the Docker HPS defaults.
   - `--hps-lite PATH` (pytest option, in `saf-testing`): for the test session, starts an HpsLite from that
-    `hps-lite` executable with its own temporary data directory, and waits for its local evaluator. It then registers
-    the test Python as the evaluator's "Python" application, which GLOW's HPS job script needs to run. It sets
+    `hps-lite` executable with its own temporary data directory, and waits for its local evaluator. It gives the
+    evaluator the same applications and environment as the Docker HPS scaler (this Python as "Python", the "Ansys SAF
+    Product Environment", installed products, `SAF_PRODUCT_ENVIRONMENT` and `PYTHONPATH`). It sets
     `GLOW_HPS_HOST`, `GLOW_HPS_PORT` and `GLOW_HPS_API_KEY`, and stops the HpsLite at the end. It replaces
     `--ext-hps` and `--ext-hps-scaler`. Requires `-n 0`.
 
@@ -101,11 +102,38 @@ Result on this branch (Windows, `hps-lite` 0.0.47, mock products): 21 of 24 pass
   never publishes its connection information (`wait_for_ready` times out). The evaluator allows 20 parallel tasks, so
   that is not the limit; the cause is not investigated yet.
 
+### HPS job submission against HpsLite
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest packages\glow-engine\tests\integration\hps_batch_job_execution -m use_hps --hps-lite C:\tools\hps-lite-win-x64\hps-lite.exe -n 0
+```
+
+Result on this branch: almost all fail. `--hps-lite` gives the evaluator the same applications and environment as the
+Docker HPS scaler (this Python, the "Ansys SAF Product Environment", installed products, `SAF_PRODUCT_ENVIRONMENT`
+and `PYTHONPATH`). Two HpsLite differences from a full HPS remain:
+
+1. **Task analysis always reports no resources.** Before submitting, GLOW calls `analyze_task_definition` and raises
+   `HpsJobValidationError: No available resources match the requirements` when nothing matches. HpsLite returns 0 for
+   every count ("Number Accessible = 0"), even for a task definition with no requirements, while jobs do run on its
+   evaluator. For the spike, GLOW logs this as a warning instead of raising (`study_definition.py`), so the job runs
+   and finishes. Restore the error once HpsLite reports resources correctly.
+2. **Selecting single job values by name is rejected.** GLOW reads results with
+   `GET .../jobs?fields=values.output&sort=values.index` (`base.py`, `project_impl.py`). HpsLite answers 422
+   `invalid parameter fields: values.output`. On the failing test project, every `fields=values.<name>` is rejected,
+   for defined parameters (`input`, `hash`, `index`, `output`) and for a made-up name alike, while `fields=values`,
+   `fields=id`, `fields=file_ids`, `fields=eval_status` and `sort=values.index` are accepted. So it is not about
+   custom or undefined parameters: HpsLite does not accept the dotted `values.<name>` form in `fields` there, and a
+   full HPS does. The same query was accepted on small projects created by hand (parameter definitions and pending
+   jobs), so what triggers it is not identified.
+
+The second needs either a fix in HpsLite or a GLOW change (for example request `fields=values` and pick the
+parameters client-side). Not investigated further.
+
+Other failures in that run: `TestHpsCustomServerUrl` connects to the Docker HPS address (`localhost:8443`), which
+does not exist with HpsLite.
+
 ### Not tried yet
 
-- HPS batch jobs and parametric studies (`tests\integration\hps_batch_job_execution`, marker `use_batch_job`)
-  against HpsLite. They would also need the evaluator Python registration, which is only wired into
-  `test_pim_hps.py` today.
 - Real products (MAPDL, Fluent, Mechanical). Only the mock products from the test suite were run. It is unknown
   whether HpsLite resolves product software requirements from `AWP_ROOT###`.
 - Linux, and secure local transport (UDS, WNUA) with HpsLite.

@@ -59,7 +59,6 @@ from ansys.saf.glow._hps_parametric_studies.base import (
     HpsInputDirectorySpecification,
     HpsInputFile,
     HpsInputFileSpecification,
-    HpsJobValidationError,
     HpsOutputDirectorySpecification,
     HpsOutputFileSpecification,
     HpsOutputSourceSpecification,
@@ -898,7 +897,9 @@ class HpsParametricStudyDefinition:
                         message += (
                             f"{field_info.title} = {getattr(analytics, field_name)} : {field_info.description}.\n"
                         )
-                raise HpsJobValidationError(message)
+                # shortcut: HpsLite reports 0 resources for every task definition, so warn instead of raising
+                # HpsJobValidationError; restore the error once HpsLite reports resources correctly.
+                logger.warning(message)
 
             # Create job_definition in project
             job_def = JobDefinition(

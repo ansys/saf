@@ -70,7 +70,9 @@ class HpsParametricStudyProjectImpl(HpsProjectWrapper, IHpsParametricStudyProjec
         return self._parameter_names
 
     def _get_jobs(self, attribute_names: list[str], design_points: HpsDesignPointSelection | None = None) -> list[Job]:
-        fields = {f"values.{name}" if name in self._get_parameter_names() else "file_ids" for name in attribute_names}
+        # shortcut: HpsLite rejects "fields=values.<name>" with 422, so request all values and let the callers pick
+        # the parameters; go back to "values.<name>" (less data per job) once HpsLite supports it.
+        fields = {"values" if name in self._get_parameter_names() else "file_ids" for name in attribute_names}
         return self._raw_get_jobs(list(fields), design_points)
 
     def _raw_get_jobs(self, fields: list[str], design_points: HpsDesignPointSelection | None = None) -> list[Job]:

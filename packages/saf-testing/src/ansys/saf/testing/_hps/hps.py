@@ -19,7 +19,6 @@ from enum import Enum
 from pathlib import Path
 import platform
 import shutil
-import sys
 import time
 from typing import Any
 from urllib.parse import urlparse
@@ -28,7 +27,11 @@ import pytest
 
 from ansys.saf.testing._hps.process.hps_deployment_process import HpsDeploymentProcess
 from ansys.saf.testing._hps.process.hps_scaler_process import HpsScalerProcess
-from ansys.saf.testing._hps.scripts.hps_installer import HPS_DEPLOYMENTS_DIRECTORY, get_hps_external_name
+from ansys.saf.testing._hps.scripts.hps_installer import (
+    HPS_DEPLOYMENTS_DIRECTORY,
+    get_hps_applications,
+    get_hps_external_name,
+)
 from ansys.saf.testing._pytest.pytest import is_marker_within_collected_tests
 from ansys.saf.testing._solution.const import TestProductInstanceSystemType
 
@@ -69,11 +72,13 @@ def hps_lite(
     hps_lite_executable: str | None,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Generator[str | None]:
-    """Start an HpsLite with its own data directory, register the test Python on its evaluator, point ``GLOW_HPS_*``
-    at it, and yield its URL.
+    """Start an HpsLite with its own data directory, register the test applications on its evaluator, point
+    ``GLOW_HPS_*`` at it, and yield its URL.
 
     The private data directory gives each session a fresh evaluator, and the fixture stops that instance at the end.
-    GLOW's HPS job script runs on a "Python" application, with the test root on ``PYTHONPATH`` for the mock products.
+    The evaluator gets the same applications and environment as the Docker HPS scaler (see ``hps_scaler``): this
+    Python, the SAF Product Environment when a ``python_in_saf_product_environment`` fixture exists, and the installed
+    products.
     """
     if not is_hps_enabled or not hps_lite_executable:
         yield None
@@ -86,8 +91,21 @@ def hps_lite(
         EvaluatorConfigurationUpdate,
     )
 
+    try:
+        saf_product_environment, python_in_saf_product_environment = request.getfixturevalue(
+            "python_in_saf_product_environment",
+        )
+    except pytest.FixtureLookupError:
+        saf_product_environment = None
+        python_in_saf_product_environment = None
+
     launcher = HpsLite(executable=hps_lite_executable, data_dir=tmp_path_factory.mktemp("hps-lite"))
-    status = launcher.run()
+    # The evaluator inherits this environment; GLOW's job scripts read it, as with the Docker HPS scaler.
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setenv("PYTHONPATH", str(request.config.rootpath))
+        if saf_product_environment is not None:
+            monkeypatch.setenv("SAF_PRODUCT_ENVIRONMENT", str(saf_product_environment))
+        status = launcher.run()
     try:
         url = urlparse(status.url)
         rms = RmsApi(launcher.client())
@@ -95,24 +113,23 @@ def hps_lite(
             lambda: bool(rms.get_evaluators_count()), "HpsLite started but its local evaluator did not register."
         )
         evaluator_id = rms.get_evaluators()[0].id
-        python = ApplicationInfo.model_validate(
-            {
-                "name": "Python",
-                "version": f"{sys.version_info.major}.{sys.version_info.minor}",
-                "executable": sys.executable,
-                "install_path": str(Path(sys.executable).parent),
-                "environment": {"PYTHONPATH": str(request.config.rootpath)},
-            }
-        )
+        test_applications = [
+            ApplicationInfo.model_validate(app) for app in get_hps_applications(python_in_saf_product_environment)
+        ]
+        test_keys = {(app.name, app.version) for app in test_applications}
         applications = rms.get_evaluator_configuration(evaluator_id).applications or []
-        # Replace any auto-detected Python of the same version with this one.
-        applications = [app for app in applications if (app.name, app.version) != (python.name, python.version)]
+        # Replace any auto-detected application with the same name and version.
+        applications = [app for app in applications if (app.name, app.version) not in test_keys]
         rms.update_evaluator_configuration(
-            evaluator_id, EvaluatorConfigurationUpdate.model_validate({"applications": [*applications, python]})
+            evaluator_id,
+            EvaluatorConfigurationUpdate.model_validate({"applications": [*applications, *test_applications]}),
         )
         _wait_until(
-            lambda: python in (rms.get_evaluator_configuration(evaluator_id).applications or []),
-            "The HpsLite evaluator did not apply the Python registration.",
+            lambda: (
+                test_keys
+                <= {(app.name, app.version) for app in rms.get_evaluator_configuration(evaluator_id).applications or []}
+            ),
+            "The HpsLite evaluator did not apply the test applications.",
         )
         with pytest.MonkeyPatch.context() as monkeypatch:
             monkeypatch.setenv("GLOW_HPS_HOST", f"{url.scheme}://{url.hostname}")

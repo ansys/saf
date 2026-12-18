@@ -242,6 +242,8 @@ release_notes.md
 
 !packages/saf-cli/tests/mocks/wheels
 !packages/saf-cli/tests/mocks/wheels/*.whl
+# Development build of ansys-hps-client with HpsLite support, until it is released.
+!vendor/ansys_hps_client-*.whl
 
 # =============================================================================
 # AI / Specific Skills Dev documentation

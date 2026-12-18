@@ -3,8 +3,8 @@
 Investigation for ansys/saf#685. Follow-up work: ansys/saf#716 (HpsLite support, with #717 GLOW and #718 desktop
 orchestrator) and ansys/saf#719 (job submission for instance-like use, with #720, #721 and #722).
 
-This branch is a spike to share findings. It is not meant to be merged as is: it needs an unreleased
-`ansys-hps-client`, and the orchestrator does not launch HpsLite yet.
+This branch is a spike to share findings. It is not meant to be merged as is: it vendors an unreleased
+`ansys-hps-client` wheel, and the orchestrator does not launch HpsLite yet.
 
 ## What the branch changes
 
@@ -25,18 +25,19 @@ This branch is a spike to share findings. It is not meant to be merged as is: it
 
 ### 1. A development build of `ansys-hps-client`
 
-HpsLite support (`ansys.hps.client.HpsLite`) and API-key authentication are only on pyhps `main` (0.14.dev0). The
-lock has 0.13.0. Install the dev build into the environment you run the glow-engine tests in, for example:
+HpsLite support (`ansys.hps.client.HpsLite`) and API-key authentication are only on pyhps `main` (0.14.dev0). This
+branch vendors that build as `vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl`. It is pinned in the root `tests`
+dependency group, and a `[tool.uv]` source points `ansys-hps-client` at the wheel for the whole workspace. The wheel
+pulls `ansys-hps-data-transfer-client` from its git `main`, which the lock pins to a commit.
+
+So a plain sync from the repo root installs it:
 
 ```powershell
-uv pip install --python .\.venv\Scripts\python.exe "ansys-hps-client @ git+https://github.com/ansys/pyhps.git@9a81a3b6a3d1170cd30878614c4725b4d4591c75"
+uv sync
 ```
 
-That commit is "Update HPS Lite integration and add hps-lite stop support" (ansys/pyhps#943). It also pulls
-`ansys-hps-data-transfer-client` from its git `main`.
-
-`uv sync` and `uv run` reinstall the locked 0.13.0. Run the tests with the venv's `python -m pytest`, or with
-`uv run --no-sync`.
+If `UV_PYTHON` is set to another version than the one your root `.venv` uses, `uv sync` and `uv run` (including the
+gitleaks pre-commit hook) rebuild `.venv` with that version. Set `UV_PYTHON` to match, for example `3.12`.
 
 ### 2. The HpsLite binary
 
@@ -81,11 +82,11 @@ cd packages\glow-engine
 .\.venv\Scripts\python.exe -m pytest tests\unit\test_config.py tests\unit\test_hps_authorization.py tests\unit\test_local_hps_evaluator.py tests\unit\routes\test_desktop.py -n 0
 ```
 
-Result on this branch: 163 passed, 19 skipped (the skipped ones need Postgres).
+Result on this branch: 158 passed, 19 skipped (the skipped ones need Postgres).
 
 ### HPS product instances against HpsLite
 
-With the dev client installed:
+After `uv sync` at the repo root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest packages\glow-engine\tests\integration\test_pim_hps.py -m use_hps --hps-lite C:\tools\hps-lite-win-x64\hps-lite.exe -n 0

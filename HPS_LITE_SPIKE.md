@@ -100,7 +100,9 @@ Result on this branch (Windows, `hps-lite` 0.0.47, mock products): 21 of 24 pass
   and max execution time. The two wrong-input tests also pass.
 - Fail: `test_product_instance_system_can_run_two_concurrent_instances` for all three products. The second instance
   never publishes its connection information (`wait_for_ready` times out). The evaluator allows 20 parallel tasks, so
-  that is not the limit; the cause is not investigated yet.
+  that is not the limit. The cause is the job-definition serialization described under "Concurrency limits" below:
+  every instance is a job of its own job definition, in the single "GLOW Product Instances" project, so the second
+  waits for the first, and a product instance only ends when it is deleted. The single-test run reproduces it.
 
 ### HPS job submission against HpsLite
 
@@ -126,8 +128,36 @@ and `PYTHONPATH`). Two HpsLite differences from a full HPS remain:
    full HPS does. The same query was accepted on small projects created by hand (parameter definitions and pending
    jobs), so what triggers it is not identified.
 
-The second needs either a fix in HpsLite or a GLOW change (for example request `fields=values` and pick the
-parameters client-side). Not investigated further.
+For the spike, GLOW works around the second one by requesting `fields=values` and picking the parameters
+client-side (`project_impl.py`, marked `shortcut:`). Go back to `values.<name>` once HpsLite supports it. More
+differences found after those two workarounds:
+
+3. **Job `values` hold only the outputs.** With `fields=values`, HpsLite returns only `result` and `text_result`; the
+   input values GLOW sets at job creation (`x`, `y` and the reserved `index`) are not in `job.values`, although the
+   jobs compute the right results. So `sort=values.index` has nothing to sort on and jobs come back in arbitrary
+   order. This is why `test_hps_design_point_selection.py` fails: all design points are evaluated with correct
+   values, but not in design-point order (3 retries, then "Unable to get project into expected state"). It also
+   affects reading inputs back with `fetch_values_of_parameter`. Not found yet: where HpsLite keeps the inputs, or
+   whether sorting by job id or creation time works.
+4. **A version-less Python requirement crashes the evaluator.** The "latest Python" case (`Python` with no version)
+   raises `KeyError: 'version'` in the evaluator (`task_submit_state._query_pending_tasks`), and the task stays
+   `pending` forever, so `test_hps_execution_specification.py` hangs.
+
+### Concurrency limits
+
+Measured with a throwaway HpsLite, its single local evaluator (`max_num_parallel_tasks` 20, 20 cores) and 25 s
+sleep tasks:
+
+- **Jobs of one job definition run in parallel:** 4 jobs of one job definition all ran at the same time.
+- **Different job definitions run one after another:** with 2 projects of 2 jobs each, the second project stayed
+  `pending` until the first was `evaluated`. The same happens with 2 job definitions in the same project (one job
+  each): the second job started only after the first finished. So the evaluator takes one job definition at a time,
+  which matches its log line "No new pending tasks to submit for the current job definition".
+- **Slow pickup:** the first task started about 35 s after submission in every run.
+
+Full HPS and the PIM light server do not have this limit. It matters for solutions that run several products at
+once (GLOW creates one job definition per instance), keep several projects open, or run parametric studies next to
+other work. Open question: whether HpsLite has a setting for the polling or for more evaluators.
 
 Other failures in that run: `TestHpsCustomServerUrl` connects to the Docker HPS address (`localhost:8443`), which
 does not exist with HpsLite.

@@ -56,7 +56,17 @@ def test_generated_uv_lockfile_is_current(ui: str, namespace: str, uv_executable
     original = lock.read_bytes()
 
     subprocess.run(
-        [uv_executable, "lock", "--check", "--offline", "--no-python-downloads", "--project", str(root)],
+        [
+            uv_executable,
+            "lock",
+            "--check",
+            "--offline",
+            "--no-python-downloads",
+            "--python",
+            sys.executable,
+            "--project",
+            str(root),
+        ],
         check=True,
         capture_output=True,
         text=True,

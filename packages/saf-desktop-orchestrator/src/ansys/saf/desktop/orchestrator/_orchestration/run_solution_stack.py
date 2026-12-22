@@ -195,6 +195,7 @@ def run_solution_stack(
     browser: bool = False,
     streamlit_ui: bool = False,
     input_project_display_name: str | None = None,
+    no_project: bool = False,
     env_file: Path | None = None,
     enable_automatic_project_migration: bool = False,
     log_to_files: bool = False,
@@ -216,6 +217,7 @@ def run_solution_stack(
             portal,
             browser,
             input_project_display_name,
+            no_project,
             enable_automatic_project_migration,
             pre_load,
             splash_screen,
@@ -233,6 +235,7 @@ def _run_solution_stack_inner(  # noqa: C901
     portal: bool,
     browser: bool,
     input_project_display_name: str | None,
+    no_project: bool,
     enable_automatic_project_migration: bool,
     pre_load: bool,
     splash_screen: SplashScreen,
@@ -288,6 +291,15 @@ def _run_solution_stack_inner(  # noqa: C901
     if portal and input_project_display_name:
         raise ValueError("A project display name cannot be specified when portal is enabled.")
 
+    if no_project and input_project_display_name:
+        raise ValueError("A project display name cannot be specified when no project is requested.")
+
+    if no_project and with_ui and not portal:
+        raise ValueError(
+            "No project cannot be requested when the solution UI is enabled, since there is no project URL to open. "
+            "Use the portal option or disable the UI.",
+        )
+
     launcher_type = Launcher if ui_framework != SolutionUIFramework.streamlit else StreamlitLauncher
     launcher = launcher_type(
         orchestrator_settings,
@@ -323,13 +335,14 @@ def _run_solution_stack_inner(  # noqa: C901
         solution_display_name = response.json()["properties"]["display_name"]["default"]
 
         ui_url = ""
-        if portal:
+        if portal or no_project:
             project_info = "no project created or selected"
-            ui_url = (
-                f"{solution_ui_url}{launcher.projects_dashboard_path}"
-                if launcher.use_projects_dashboard
-                else portal_url
-            )
+            if portal:
+                ui_url = (
+                    f"{solution_ui_url}{launcher.projects_dashboard_path}"
+                    if launcher.use_projects_dashboard
+                    else portal_url
+                )
         else:
             with httpx2.Client(base_url=solution_api_url) as http_client:
                 if input_project_display_name is None:

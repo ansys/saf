@@ -241,6 +241,8 @@ class Client(Generic[T]):
               - ``date_modified``: Supports ``=``, ``!=``, ``<``, ``>``, ``<=``, ``>=``.
 
             Date values must be ISO 8601 strings (e.g., ``2024-01-15T00:00:00``, ``2024-01-15``).
+            In quoted values, escape the enclosing quote and backslash with a backslash.
+            Other backslash sequences are treated literally.
 
             Examples:
               - ``"display_name = Motor"``

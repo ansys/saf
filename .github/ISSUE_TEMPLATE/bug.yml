@@ -17,6 +17,12 @@ body:
 
         This is a public repository and all information submitted will be visible to everyone.
 
+        ## Before reporting a bug
+        Check the [SAF release notes](https://saf.ansys.com/version/stable/release_notes/index.html)
+        for known changes and fixes. If possible, check whether the issue persists in a newer release.
+
+        Requirements can vary by release and package; check the applicable release notes and package metadata.
+
   - type: textarea
     id: bug-description
     attributes:
@@ -37,8 +43,15 @@ body:
     id: installed-packages
     attributes:
       label: '📦 Installed packages and configuration'
-      description: Describe the configuration (OS and packages that are being used)
-      placeholder: "Example : OS, package-lock.json..."
+      description: |
+        Include the OS, affected SAF package versions, Python version (`python --version`),
+        and pip version (`python -m pip --version`), if applicable. Remove sensitive data.
+      placeholder: |
+        OS:
+        SAF packages and versions:
+        Python version:
+        pip version:
+        Other relevant configuration:
     validations:
       required: true
 

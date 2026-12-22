@@ -22,12 +22,11 @@ import re
 import pytest
 
 from ansys.saf.glow._config.const import LOCALHOST_HOSTS
-from ansys.saf.glow.client import InternalSolutionException
+from ansys.saf.glow.client import Deployment, InternalSolutionException
 from ansys.saf.testing.common import YieldFixture
 from ansys.saf.testing.hps import GetHpsJobIdsType
 from ansys.saf.testing.network import get_docker_gateway_ip, get_local_ip
 from ansys.saf.testing.pim.process import PimProcess
-from ansys.saf.testing.solution.const import TestDeployment
 from ansys.saf.testing.solution.end_to_end import GlowBaseProcess, NoGrpcCertificates, ProjectFixture
 from tests.mocks.solution_end_to_end.solution.definition import EndToEndSolution
 
@@ -71,19 +70,31 @@ EXPECTED_SECURE_FLAGS = {
         ("Desktop", get_local_ip(), get_local_ip(), False),
         ("Desktop", None, "0.0.0.0", True),
         pytest.param(
-            "DockerCompose",
+            "MultiContainer",
             "host.docker.internal",
             DOCKER_GATEWAY_IP,
             False,
-            marks=pytest.mark.use_containerized,
+            marks=pytest.mark.use_multicontainer,
         ),
-        pytest.param("DockerCompose", "host.docker.internal", "0.0.0.0", True, marks=pytest.mark.use_containerized),
+        pytest.param("MultiContainer", "host.docker.internal", "0.0.0.0", True, marks=pytest.mark.use_multicontainer),
+        pytest.param(
+            "SingleContainer", "host.docker.internal", DOCKER_GATEWAY_IP, False, marks=pytest.mark.use_singlecontainer
+        ),
+        pytest.param("SingleContainer", "host.docker.internal", "0.0.0.0", True, marks=pytest.mark.use_singlecontainer),
     ],
-    ids=["desktop_wnua_or_uds", "desktop_mtls", "desktop_insecure", "dockercompose_mtls", "dockercompose_insecure"],
+    ids=[
+        "desktop_wnua_or_uds",
+        "desktop_mtls",
+        "desktop_insecure",
+        "multicontainer_mtls",
+        "multicontainer_insecure",
+        "singlecontainer_mtls",
+        "singlecontainer_insecure",
+    ],
     indirect=True,
 )
 def test_grpc_product_with_secure_channel_hps(
-    deployment_type: TestDeployment,
+    deployment_type: Deployment,
     function_project: ProjectFixture[EndToEndSolution],
     session_glow: GlowBaseProcess[EndToEndSolution],
     product_host: str | None,
@@ -97,7 +108,7 @@ def test_grpc_product_with_secure_channel_hps(
     """When using HPS as instance management system, secure gRPC channels between GLOW and the product can be
     established for any OS and binding host."""
     product_host = product_host or "localhost"
-    certs_dir = certificates_directory if deployment_type == TestDeployment.Desktop else "/certs"
+    certs_dir = certificates_directory if deployment_type == Deployment.Desktop else "/certs"
 
     job_name = f"{custom_product.replace('_', '-')}-1-GLOW-Instance"
     old_job_ids = get_hps_job_ids(job_name, "all", [])
@@ -171,13 +182,16 @@ class TestGrpcMtlsFallback:
         [
             ("Desktop", get_local_ip(), get_local_ip()),
             pytest.param(
-                "DockerCompose",
+                "MultiContainer",
                 "host.docker.internal",
                 DOCKER_GATEWAY_IP,
-                marks=pytest.mark.use_containerized,
+                marks=pytest.mark.use_multicontainer,
+            ),
+            pytest.param(
+                "SingleContainer", "host.docker.internal", DOCKER_GATEWAY_IP, marks=pytest.mark.use_singlecontainer
             ),
         ],
-        ids=["desktop_fallback", "dockercompose_fallback"],
+        ids=["desktop_fallback", "multicontainer_fallback", "singlecontainer_fallback"],
         indirect=True,
     )
     def test_healthcheck_fallsback_to_insecure_when_missing_grpc_certificates(
@@ -204,13 +218,16 @@ class TestGrpcMtlsFallback:
             ("Desktop", None, None),  # product_binding_host defaults to localhost in secure products
             ("Desktop", get_local_ip(), get_local_ip()),
             pytest.param(
-                "DockerCompose",
+                "MultiContainer",
                 "host.docker.internal",
                 DOCKER_GATEWAY_IP,
-                marks=pytest.mark.use_containerized,
+                marks=pytest.mark.use_multicontainer,
+            ),
+            pytest.param(
+                "SingleContainer", "host.docker.internal", DOCKER_GATEWAY_IP, marks=pytest.mark.use_singlecontainer
             ),
         ],
-        ids=["desktop_local_mtls", "desktop_remote_mtls", "dockercompose_mtls"],
+        ids=["desktop_local_mtls", "desktop_remote_mtls", "multicontainer_mtls", "singlecontainer_mtls"],
         indirect=True,
     )
     @pytest.mark.parametrize("enable_insecure_product", [True], indirect=True)
@@ -261,9 +278,10 @@ class TestGrpcMtlsFallback:
     [
         ("Desktop", None, None),  # product_binding_host defaults to localhost in secure products
         ("Desktop", None, "0.0.0.0"),
-        pytest.param("DockerCompose", "host.docker.internal", "0.0.0.0", marks=pytest.mark.use_containerized),
+        pytest.param("MultiContainer", "host.docker.internal", "0.0.0.0", marks=pytest.mark.use_multicontainer),
+        pytest.param("SingleContainer", "host.docker.internal", "0.0.0.0", marks=pytest.mark.use_singlecontainer),
     ],
-    ids=["desktop_wnua_or_insecure", "desktop_insecure", "dockercompose_insecure"],
+    ids=["desktop_wnua_or_insecure", "desktop_insecure", "multicontainer_insecure", "singlecontainer_insecure"],
     indirect=True,
 )
 def test_grpc_product_with_secure_channel_pim(

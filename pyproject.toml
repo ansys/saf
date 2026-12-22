@@ -46,7 +46,6 @@ doc = [
   "docutils>=0.21; python_version>='3.12' and python_version<'4.0'",
   "nbsphinx>=0.9.8; python_version>='3.12'",
   "numpydoc>=1.10.0; python_version>='3.12'",
-  "rst2html>=2020.7.4; python_version>='3.12'",
   "rst2html5>=2.0.1; python_version>='3.12' and python_version<'4.0'",
   "ruamel-yaml>=0.19.1; python_version>='3.12'",
   "sphinx>=9.1; python_version>='3.12'",
@@ -132,7 +131,7 @@ tests-saf-desktop-orchestrator = [
 tests-saf-product-manager = [
   "ansys-saf-glow-engine[dash,hps,pim]>=2.1.0,<3.0.0",
   "grpcio-health-checking>=1.24.0,<2.0",
-  "gunicorn>=23.0.0,<24.0",                            # for launching UI server in DockerCompose
+  "gunicorn>=23.0.0,<24.0",                            # for launching UI server in containerized deployments
 ]
 
 [tool.setuptools]

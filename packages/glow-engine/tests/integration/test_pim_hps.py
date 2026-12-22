@@ -14,6 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -30,9 +31,31 @@ from ansys.saf.glow._core.instance.iinstance_system import (
 )
 from ansys.saf.glow._core.instance.manager import JOB_DEFAULT_MAX_RUNNING_TIME
 from ansys.saf.testing.solution.const import TestProductInstanceSystemType
-from tests.integration.conftest import assert_instance, assert_instance_deleted
+from tests.integration.conftest import assert_instance, assert_instance_deleted, get_instance_client
 
 MAX_EXECUTION_TIME = 60
+
+
+@pytest.mark.parametrize("instance_system_type", [pytest.param("PIM", marks=pytest.mark.use_pim)], indirect=True)
+def test_pim_http_product_can_store_state_in_test_directory(
+    product_instance_system: IProductInstanceSystem,
+    tmp_path: Path,
+) -> None:
+    try:
+        instance = product_instance_system.create_instance("custom-http-product", JOB_DEFAULT_MAX_RUNNING_TIME)
+        try:
+            assert instance.is_healthy()
+            client = get_instance_client(instance, "custom-http-product")
+            try:
+                state_file = tmp_path / "state.txt"
+                client.store_given_absolute_path(str(state_file))
+                assert state_file.read_text() == client.the_property
+            finally:
+                client.close()
+        finally:
+            instance.delete()
+    finally:
+        product_instance_system.close()
 
 
 @pytest.mark.parametrize(

@@ -28,7 +28,7 @@ services:
       - my-solution-external
       - my-solution-internal
     environment:
-      - GLOW_DEPLOYMENT=DockerCompose
+      - GLOW_DEPLOYMENT=MultiContainer
       - GLOW_PROJECT_FILES_DIRECTORY=/projects
       - GLOW_METHOD_EXECUTION_DIRECTORY=/transactions
       - GLOW_API_HOST=0.0.0.0
@@ -48,9 +48,18 @@ services:
       - ${LOCAL_PY_LIBS}:/site-packages/
       - ${LIBRARY_SRC_DIR}:/library/src/
       - ${SOLUTION_SRC_DIR}:/app/src/
-    # uvicorn does not consume GLOW_API_HOST and GLOW_API_PORT.
-    # TODO - configure workers via an environment variable
-    command: "--host 0.0.0.0 --port 50000 --workers ${GLOW_API_NUMBER_OF_WORKERS}"
+    # Uvicorn does not consume GLOW_API_HOST and GLOW_API_PORT.
+    entrypoint:
+      - python
+      - -m
+      - uvicorn
+      - ansys.saf.glow.api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "50000"
+      - --workers
+      - ${GLOW_API_NUMBER_OF_WORKERS}
 
   my-solution-ui:
     image: my-solution-e2e
@@ -63,7 +72,7 @@ services:
     networks:
       - my-solution-external
     environment:
-      - GLOW_DEPLOYMENT=DockerCompose
+      - GLOW_DEPLOYMENT=MultiContainer
       - GLOW_UI_PROJECT_FILES_DIRECTORY=/projects
       - GLOW_UI_HOST=0.0.0.0
       - GLOW_UI_PORT=50001

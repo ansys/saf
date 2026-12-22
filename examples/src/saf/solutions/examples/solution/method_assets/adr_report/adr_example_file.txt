@@ -1,0 +1,3 @@
+In your report, you can put additional files the reader can download.
+
+These files can be anything, such as logs or computation reports.

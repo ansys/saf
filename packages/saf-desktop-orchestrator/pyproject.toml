@@ -4,7 +4,7 @@ requires = [ "uv-build>=0.12.18,<1" ]
 
 [project]
 name = "ansys-saf-desktop-orchestrator"
-version = "1.15.dev0"
+version = "1.16.dev0"
 description = "Solution Application Framework (SAF) Desktop Orchestrator"
 readme = "README.rst"
 keywords = [

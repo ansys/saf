@@ -27,12 +27,11 @@ import tomlkit
 from ansys.saf.cli._solutions.backend_detection import SolutionBackend, parse_solution_backend
 from ansys.saf.cli._solutions.dependencies import DependencyManager
 from ansys.saf.cli._solutions.plugins import SafTemplate
-from ansys.saf.cli._utilities.conversion import namespace_to_path, to_class_name, to_module_name
+from ansys.saf.cli._utilities.conversion import to_class_name, to_module_name
 from ansys.saf.cli._utilities.solution_modules import (
     create_solution_environment,
     get_exec_from_solution_venv,
-    get_main_module,
-    resolve_solution_main_file,
+    resolve_solution_namespace_info,
 )
 
 WRONG_FRAMEWORK_ERROR_MSG = (
@@ -62,32 +61,11 @@ def _insert_step_line(pattern: re.Pattern[str], content: str, new_line: str) -> 
     return "\n".join(content_lines)
 
 
-def _resolve_solution_namespace_info(
-    solution_root_dir: Path,
-    solution_package_name: str | None = None,
-) -> tuple[str, str, str]:
-    """
-    Resolve namespace information from a solution's main.py file.
-    """
-    solution_main_file = resolve_solution_main_file(solution_root_dir)
-    main_module = get_main_module(solution_main_file)
-    resolved_solution_module = main_module.removesuffix(".main")
-    namespace, resolved_solution_package_name = resolved_solution_module.rsplit(".", 1)
-
-    # Trust the discovered module path; this supports both default and custom namespaces
-    if solution_package_name and solution_package_name != resolved_solution_package_name:
-        resolved_solution_package_name = solution_package_name
-
-    namespace_path = namespace_to_path(namespace)
-
-    return namespace, namespace_path, resolved_solution_package_name
-
-
 def step_name_exists(solution_root_dir: Path, solution_package_name: str, step_name: str) -> bool:
     """Return True if the step name already exists in the given solution."""
     step_module_name = to_module_name(step_name, "step")
 
-    _, namespace_path, resolved_solution_package_name = _resolve_solution_namespace_info(
+    _, namespace_path, resolved_solution_package_name = resolve_solution_namespace_info(
         solution_root_dir,
         solution_package_name,
     )
@@ -191,7 +169,7 @@ def add_step_to_solution(
 ) -> None:
     # see docs' glossary for a detailed explanation of every term used in the cookiecutter kwargs
 
-    namespace, namespace_path, resolved_solution_module_name = _resolve_solution_namespace_info(
+    namespace, namespace_path, resolved_solution_module_name = resolve_solution_namespace_info(
         solution_root_dir,
         solution_module_name,
     )

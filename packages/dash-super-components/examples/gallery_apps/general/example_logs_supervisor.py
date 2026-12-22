@@ -23,7 +23,7 @@ A minimal Dash app showing how to use the
 component to monitor log  messages produced by a long-running process.
 
 See the `LogsSupervisor
-<https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/logs-supervisor.html#ref_logs_supervisor>`_
+<https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/logs-supervisor.html#ref_logs_supervisor>`_
 page in the User Guide for the full reference documentation.
 
 This example generates a local file that a background thread keeps writing on
@@ -78,12 +78,12 @@ in the repository.
 # :class:`~dash_mantine_components.NotificationContainer` must be present in the layout for the
 # notifications to appear. This example uses the default notification container ID, but a custom ID
 # can be used instead, see the `LogsSupervisor
-# <https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/logs-supervisor.html#ref_logs_supervisor>`_
+# <https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/logs-supervisor.html#ref_logs_supervisor>`_
 # page for details.
 #
 # The optional ``REQUESTS_PATHNAME_PREFIX`` environment variable lets you test the app behind a
 # URL path prefix. See the `Adding external scripts with a URL path prefix
-# <https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/getting-started.html#ref_path_prefix>`_
+# <https://saf.ansys.com/version/stable/api/dash-super-components/getting-started.html#ref_path_prefix>`_
 # section of the Getting Started page for details.
 #
 # To generate the simulated log file, additional imports are needed for logging, file handling, and

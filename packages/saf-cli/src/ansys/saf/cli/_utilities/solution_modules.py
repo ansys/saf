@@ -20,6 +20,7 @@ from pathlib import Path
 import platform
 
 from ansys.saf.cli._database.manager import SolutionDatabaseManager
+from ansys.saf.cli._utilities.conversion import namespace_to_path
 
 
 def find_solution_root_dir(db_manager: SolutionDatabaseManager, solution: str) -> Path:
@@ -112,6 +113,25 @@ def get_main_module(solution_main_file: Path) -> str:
             The main module str (e.g., my_company.solutions.my_solution.main)
     """
     return ".".join(_get_solution_module_parts(solution_main_file))
+
+
+def resolve_solution_namespace_info(
+    solution_root_dir: Path,
+    solution_package_name: str | None = None,
+) -> tuple[str, str, str]:
+    """Return ``(namespace, namespace_path, package_name)`` from the solution's main file."""
+    solution_main_file = resolve_solution_main_file(solution_root_dir)
+    main_module = get_main_module(solution_main_file)
+    resolved_solution_module = main_module.removesuffix(".main")
+    namespace, resolved_solution_package_name = resolved_solution_module.rsplit(".", 1)
+
+    # Trust the discovered module path; this supports both default and custom namespaces
+    if solution_package_name and solution_package_name != resolved_solution_package_name:
+        resolved_solution_package_name = solution_package_name
+
+    namespace_path = namespace_to_path(namespace)
+
+    return namespace, namespace_path, resolved_solution_package_name
 
 
 def find_solution_display_name(solution_main_file: Path) -> str | None:

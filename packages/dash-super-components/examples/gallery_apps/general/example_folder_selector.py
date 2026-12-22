@@ -22,7 +22,7 @@ A minimal Dash app showing how to use the
 :class:`~ansys.solutions.dash_super_components.FolderSelector` component.
 
 See the `Folder Selector
-<https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/folder-selector.html#ref_folder_selector>`_
+<https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/folder-selector.html#ref_folder_selector>`_
 page in the User Guide for the full reference documentation.
 
 .. note::

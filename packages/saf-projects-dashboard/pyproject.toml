@@ -4,7 +4,7 @@ requires = [ "uv-build>=0.12.18,<1" ]
 
 [project]
 name = "ansys-saf-projects-dashboard"
-version = "0.3.dev0"
+version = "0.4.dev0"
 description = "Dash component for SAF-based solution applications to view and manage project instances."
 readme = "README.rst"
 keywords = [ "ansys", "dash", "dashboard", "glow", "projects", "saf" ]

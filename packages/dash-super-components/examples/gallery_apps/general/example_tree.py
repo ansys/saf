@@ -22,7 +22,7 @@ A minimal Dash app showing how to use the :class:`~ansys.solutions.dash_super_co
 component.
 
 See the `Tree
-<https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/tree.html#ref_tree>`_
+<https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/tree.html#ref_tree>`_
 page in the User Guide for the full reference documentation.
 
 .. note::
@@ -56,7 +56,7 @@ page in the User Guide for the full reference documentation.
 #
 # The optional ``REQUESTS_PATHNAME_PREFIX`` environment variable lets you test the
 # app behind a URL path prefix. See the `Adding external scripts with a URL path prefix
-# <https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/getting-started.html#ref_path_prefix>`_
+# <https://saf.ansys.com/version/stable/api/dash-super-components/getting-started.html#ref_path_prefix>`_
 # section of the Getting Started page for details.
 
 import os
@@ -84,7 +84,7 @@ add_super_components_assets(app)
 #
 # The ``items`` prop accepts a list of item dictionaries.
 # The full schema for each item dictionary is documented in the `Tree structure definition
-# <https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/tree.html#tree_item_definition_properties>`_
+# <https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/tree.html#tree_item_definition_properties>`_
 # section in the User Guide.
 #
 # The tree below models a three-stage CFD workflow with three levels of nesting:
@@ -97,7 +97,7 @@ add_super_components_assets(app)
 #   `Iconify <https://icon-sets.iconify.design/>`_ icon identifiers and require the app to have
 #   internet access to load the icons from the Iconify CDN. For alternatives that work in offline
 #   environments, see the ``Tree`` `Icons
-#   <https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/icons.html#ref_icons>`_
+#   <https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/icons.html#ref_icons>`_
 #   section in the User Guide.
 # * The **Geometry** node is preselected further below via ``selected_item``.
 

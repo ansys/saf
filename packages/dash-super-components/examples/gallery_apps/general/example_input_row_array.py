@@ -22,7 +22,7 @@ A minimal Dash app showing how to use the
 :class:`~ansys.solutions.dash_super_components.InputRowArray` component.
 
 See the `Input Row Array
-<https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/input-row-array.html#ref_input_row_array>`_
+<https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/input-row-array.html#ref_input_row_array>`_
 page in the User Guide for the full reference documentation.
 
 .. note::

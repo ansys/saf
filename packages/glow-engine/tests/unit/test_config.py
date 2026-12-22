@@ -21,6 +21,7 @@ import platform
 import re
 from typing import Any
 from unittest import mock
+import warnings
 
 from pydantic import PostgresDsn, ValidationError
 from pydantic_core import MultiHostUrl
@@ -48,7 +49,7 @@ from ansys.saf.glow._config.const import (
     ExecutorType,
     ProductInstanceSystemType,
 )
-from ansys.saf.glow._config.settings import Settings
+from ansys.saf.glow._config.settings import Settings, auth_disabled_from_environment
 from ansys.saf.glow._utilities.path_parser import parse_platform_specific_absolute_path
 from ansys.saf.testing.platform_specific import linux_only, windows_only
 from tests.mocks.solutions.minimal_solution import MinimalSolution
@@ -60,6 +61,31 @@ def clean_env():
     # Clean it up between tests
     with mock.patch.dict(os.environ, os.environ.copy()):
         yield
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("true", True),
+        ("false", False),
+        ("1", True),
+        ("0", False),
+        ("yes", True),
+        ("no", False),
+        ("on", True),
+        ("off", False),
+        ("y", True),
+        ("n", False),
+        ("t", True),
+        ("f", False),
+    ],
+)
+@pytest.mark.parametrize("uppercase", [False, True])
+def test_auth_disabled_boolean_values(monkeypatch: pytest.MonkeyPatch, value: str, expected: bool, uppercase: bool):
+    monkeypatch.setenv("GLOW_AUTH_DISABLED", value.upper() if uppercase else value)
+    settings = Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution", glow_ui_module=None)
+    assert settings.glow_auth_disabled is expected
+    assert auth_disabled_from_environment() is expected
 
 
 def test_default_settings(monkeypatch: pytest.MonkeyPatch):
@@ -280,6 +306,58 @@ def test_settings_invalid_logging_level():
             glow_solution_definition="tests.mocks.solutions.minimal_solution",
             glow_logging_level="FAKE_LEVEL",  # pyright: ignore[reportArgumentType]
         )
+
+
+@pytest.mark.parametrize(
+    ("deployment", "expected_deployment"),
+    [
+        ("Desktop", Deployment.Desktop),
+        ("MultiContainer", Deployment.MultiContainer),
+        ("SingleContainer", Deployment.SingleContainer),
+        ("Unknown", Deployment.Unknown),
+        pytest.param(
+            "DockerCompose",
+            Deployment.MultiContainer,
+            marks=pytest.mark.filterwarnings("ignore:GLOW_DEPLOYMENT=DockerCompose is deprecated:DeprecationWarning"),
+        ),
+    ],
+)
+def test_settings_deployment_from_env_var(
+    deployment: str,
+    expected_deployment: Deployment,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("GLOW_DEPLOYMENT", deployment)
+    settings = Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+    assert settings.glow_deployment is expected_deployment
+
+
+def test_legacy_deployment_warns_once_with_default_filter(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("GLOW_DEPLOYMENT", "DockerCompose")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("default", DeprecationWarning)
+        Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+        Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+    assert len(caught) == 1
+    assert caught[0].category is DeprecationWarning
+    assert "GLOW_DEPLOYMENT=DockerCompose is deprecated" in str(caught[0].message)
+
+
+def test_legacy_deployment_warning_can_be_filtered(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("GLOW_DEPLOYMENT", "DockerCompose")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.filterwarnings(
+            "ignore", message="GLOW_DEPLOYMENT=DockerCompose is deprecated", category=DeprecationWarning
+        )
+        settings = Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+    assert settings.glow_deployment is Deployment.MultiContainer
+    assert not caught
+
+
+def test_legacy_deployment_is_an_alias_of_multi_container():
+    assert Deployment.DockerCompose is Deployment.MultiContainer
+    assert Deployment["DockerCompose"] is Deployment.MultiContainer
+    assert [d.name for d in Deployment] == ["Desktop", "MultiContainer", "SingleContainer", "Unknown"]
 
 
 def test_settings_invalid_database_type():

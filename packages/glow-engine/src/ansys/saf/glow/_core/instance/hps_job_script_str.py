@@ -120,7 +120,7 @@ class GlowInstanceExecution(ApplicationExecution):
     def _get_random_free_port(self) -> int:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             try:
-                sock.bind(("", 0))
+                sock.bind(("127.0.0.1", 0))
                 return sock.getsockname()[1]
             except OSError as err:
                 raise OSError("no free ports") from err

@@ -68,7 +68,6 @@ dash_bootstrap_components = {version = "^1.2"} # required by solution_desktop_de
 dash-extensions = ">=0.1.13"
 dash-iconify = "^0.1"
 dash-mantine-components = "^2.6"
-dash-uploader = "^0.6"
 pandas = "^2.2.2"
 
 [tool.poetry.group.tests]

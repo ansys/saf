@@ -16,6 +16,7 @@
 
 import os
 from pathlib import Path
+import re
 import zipfile
 
 SOLUTION_EXT = ".saf"
@@ -27,6 +28,7 @@ def archive_solution(
     archive_name: str,
     archive_path: Path | None = None,
     archive_extension: str | None = None,
+    ignore_patterns: list[re.Pattern[str]] | None = None,
 ) -> None:
     """Archive a solution directory into a zip file.
 
@@ -43,6 +45,10 @@ def archive_solution(
         The path where the archive file will be saved. Default path: current working directory.
     archive_extension : str, optional
         The extension for the archive file, including the initial dot. Default extension: ".saf".
+    ignore_patterns : list[re.Pattern[str]], optional
+        The patterns of the paths to leave out of the archive. A file or directory is left out if its path relative
+        to ``solution_root_dir``, with forward slashes, fully matches one of the patterns. A directory is left out
+        with all its content. Default: only the directories in ``DEFAULT_EXCLUDED_DIRS`` are left out.
     """
     if archive_path and not archive_path.is_dir():
         raise NotADirectoryError(f"{archive_path} is not a valid directory.")
@@ -58,6 +64,9 @@ def archive_solution(
             with os.scandir(current_path) as entries:
                 for entry in entries:
                     entry_path = current_path / entry.name
+                    relative_path = entry_path.relative_to(solution_root_dir).as_posix()
+                    if any(pattern.fullmatch(relative_path) for pattern in ignore_patterns or []):
+                        continue
                     # Makes sure that the created .saf file is not part of the archive itself!
                     # (This typically happens when running "saf archive .").
                     if entry.is_file() and str(entry_path.resolve()) != zip_file.filename:

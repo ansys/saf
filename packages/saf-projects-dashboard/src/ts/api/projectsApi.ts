@@ -88,7 +88,10 @@ function appendFilterParams(filters?: ProjectsFilters): string | undefined {
   const conditions: string[] = [];
 
   if (filters.search?.trim()) {
-    const escapedSearch = filters.search.trim().replace(/"/g, '\\"');
+    const escapedSearch = filters.search
+      .trim()
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, '\\"');
     conditions.push(`display_name = "${escapedSearch}"`);
   }
 

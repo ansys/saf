@@ -4,7 +4,8 @@
   "author": "ANSYS, Inc.",
   "role": "Product supplier",
   "timestamp": "2026-11-18T14:10:39.183770Z",
-  "version": 1,
+  "version": 2,
+  "last_updated": "2026-12-01T07:51:04Z",
   "tooling": "Manually prepared from the SoupSieve Dependabot report and repository lockfiles.",
   "statements": [
     {
@@ -184,6 +185,38 @@
       ],
       "status": "fixed",
       "status_notes": "The recorded lock resolutions are SoupSieve 2.10 when python_full_version is below 3.11.5 and 4.1 from 3.11.5 onward. Both are at or above the first patched version 2.10."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://github.com/advisories/GHSA-3r7g-mq96-7hhc",
+        "name": "CVE-2026-134019",
+        "aliases": [
+          "GHSA-3r7g-mq96-7hhc"
+        ],
+        "description": "PyTables can execute attacker-controlled code when it automatically unpickles an attribute read from an untrusted HDF5 file."
+      },
+      "products": [
+        {
+          "identifiers": {
+            "purl": "pkg:pypi/ansys-saf-product-manager@0.7.dev0"
+          },
+          "subcomponents": [
+            {
+              "identifiers": {
+                "purl": "pkg:pypi/tables@3.10.2"
+              }
+            },
+            {
+              "identifiers": {
+                "purl": "pkg:pypi/tables@3.11.1"
+              }
+            }
+          ]
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "The aedt and all extras declare tables. The root uv.lock resolves 3.10.2 for Python 3.11-3.12 and 3.11.1 for Python 3.13 and later. These are alternative resolutions, not simultaneous requirements. No call path to the vulnerable PyTables HDF5 attribute-reading operation was found in the repository code and selected dependency paths reviewed. Users could nevertheless be exposed if their own solution code uses an installed affected PyTables version, directly or through pandas or another dependency, to read attacker-controlled HDF5 attributes. Actual installation and exhaustive indirect reachability remain unverified; dependency presence alone does not establish exploitability. Evidence checked 2026-12-01 against the advisory and repository checkout.",
+      "action_statement": "Verify runtime inventory and trace untrusted HDF5 inputs through product and dependency code; restrict untrusted HDF5 processing while investigating and assess upstream fixes or compatible mitigations."
     }
   ]
 }

@@ -148,6 +148,9 @@ The solution template creates a ready-to-develop solution that includes:
 * Setup scripts for environment configuration
 * UI components (if selected)
 
+It does not include Docker Compose deployment files. Add them later with :ref:`ug-add-deployment`. The generated
+``.github/workflows/build-image.yml`` workflow builds from ``deployments/Dockerfile`` when that file exists.
+
 
 .. _ug-scaffold-solution-structure:
 
@@ -155,6 +158,10 @@ Project structure
 ------------------
 
 The following diagram illustrates the structure of a scaffolded solution:
+
+The generated UV-based solution has a ``uv.lock`` file at its root. Existing Poetry-based
+solutions use ``poetry.lock`` instead. The template's internal ``lock_files/`` directory
+is not retained in the generated solution.
 
 .. code:: text
 
@@ -167,23 +174,13 @@ The following diagram illustrates the structure of a scaffolded solution:
   │   ├── labeler.yml             # Automatic PR labeling rules
   │   ├── labels.yml              # Repository label definitions
   │   └── workflows/              # CI/CD pipeline definitions
+  │       ├── build-image.yml     # Build container images when deployments/Dockerfile exists
   │       ├── build-release.yml   # Build installer and publish releases
   │       └── label.yml           # Label automation workflow
   │
   ├── .vscode/                    # VS Code workspace settings
   │   ├── extensions.json         # Recommended extensions for contributors
   │   └── launch.json             # Debug configurations for backend and frontend
-  │
-  ├── deployments/                # Deployment configurations for on-premise and containerized environments
-  │   ├── Dockerfile              # Container image definition for the solution
-  │   ├── distributed-deployment-template/
-  │   │   └── compose.yaml        # Docker Compose for distributed (multi-container) deployment
-  │   ├── standalone/
-  │   │   └── compose.yaml        # Docker Compose for standalone deployment
-  │   ├── standalone-with-hps/
-  │   │   └── compose.yaml        # Docker Compose with HPS job submission support
-  │   └── standalone-with-minerva/
-  │       └── compose.yaml        # Docker Compose with Minerva data management integration
   │
   ├── doc/                        # Sphinx documentation for the solution
   │   ├── .vale.ini               # Vale linter configuration for documentation style
@@ -197,8 +194,6 @@ The following diagram illustrates the structure of a scaffolded solution:
   │   └── styles/                 # Vale vocabulary and style rules
   │
   ├── examples/                   # Usage examples and demo scripts
-  │
-  ├── lock_files/                 # Pre-generated Poetry lock files per UI framework variant
   │
   ├── minerva/                    # Minerva integration configuration (CLI auth, OAuth certificates)
   │
@@ -249,9 +244,12 @@ The following diagram illustrates the structure of a scaffolded solution:
   ├── CONTRIBUTING.md             # Contribution guidelines
   ├── CONTRIBUTORS.md             # List of contributors
   ├── LICENSE.rst                 # License file
-  ├── pyproject.toml              # Poetry project configuration (dependencies, build, tools)
+  ├── pyproject.toml              # Project configuration (dependencies, build, tools)
   ├── README.md                   # Project overview and quick start
-  └── tox.ini                     # Tox environments for testing, linting, and doc builds
+  ├── tox.ini                     # Tox environments for testing, linting, and doc builds
+  └── uv.lock                     # Resolved dependencies for the UV-based solution
+
+To add Docker Compose deployment files, see :ref:`ug-add-deployment`.
 
 
 

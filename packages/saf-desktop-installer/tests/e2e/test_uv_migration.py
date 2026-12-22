@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 from threading import Thread
+from typing import Any
 from zipfile import ZipFile
 
 import pytest
@@ -36,6 +37,7 @@ from ansys.saf.desktop.installer._package.config import InstallerConfig
 from ansys.saf.desktop.installer._package.manage_dependencies import build_and_stage_solution_packages
 from ansys.saf.desktop.installer._package.solution import SolutionInfo
 from ansys.saf.desktop.installer.solution_desktop_deployment import installation
+from tests.e2e.conftest import WritePortableWheel
 
 PRIVATE_PACKAGE = "saf-uv-e2e-private-package"
 PRIVATE_PACKAGE_WHEEL = "saf_uv_e2e_private_package-0.1.0-py3-none-any.whl"
@@ -43,49 +45,22 @@ PRIVATE_INDEX_USERNAME = "e2e-user"
 PRIVATE_INDEX_PASSWORD = "e2e-password"
 
 
-def test_uv_offline_lock_uses_staged_transitive_wheels(tmp_path: Path) -> None:
+def test_uv_offline_lock_uses_staged_transitive_wheels(
+    tmp_path: Path,
+    uv_executable: str,
+    wheelhouse: Path,
+    write_portable_wheel: WritePortableWheel,
+    portable_offline_project: dict[str, Any],
+) -> None:
     """Resolve and install transitives without an index or unsupported-platform packages."""
-    uv = shutil.which("uv")
-    if uv is None:
-        pytest.skip("UV is required for the portable lock integration test.")
-    wheelhouse = tmp_path / "wheelhouse"
-    wheelhouse.mkdir()
     packages = []
     for name, dependency in (
         ("portable-parent", "portable-child==1.0"),
         ("portable-child", "unavailable-jsfetch ; sys_platform == 'emscripten'"),
     ):
-        distribution = f"{name.replace('-', '_')}-1.0"
-        with ZipFile(wheelhouse / f"{distribution}-py3-none-any.whl", "w") as wheel:
-            wheel.writestr(
-                f"{distribution}.dist-info/METADATA",
-                f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\nRequires-Dist: {dependency}\n",
-            )
-            wheel.writestr(
-                f"{distribution}.dist-info/WHEEL",
-                "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-            )
-            wheel.writestr(f"{distribution}.dist-info/RECORD", "")
+        write_portable_wheel(name, dependency)
         packages.append({"name": name, "version": "1.0", "source": {"registry": "https://pypi.org/simple"}})
-    project = {
-        "project": {
-            "name": "portable-test",
-            "version": "1.0",
-            "requires-python": ">=3.11",
-            "dependencies": ["portable-parent==1.0"],
-        },
-        "tool": {
-            "uv": {
-                "package": False,
-                "no-index": True,
-                "find-links": ["wheelhouse"],
-                "environments": [
-                    f"sys_platform == '{sys.platform}' and "
-                    f"python_version == '{sys.version_info.major}.{sys.version_info.minor}'",
-                ],
-            }
-        },
-    }
+    project = portable_offline_project
     manage_dependencies._rewrite_uv_local_sources(  # pyright: ignore[reportPrivateUsage]
         project,
         tmp_path,
@@ -96,7 +71,7 @@ def test_uv_offline_lock_uses_staged_transitive_wheels(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(tomlkit.dumps(project), encoding="utf-8")
     for action in ("lock", "sync"):
         command = [
-            uv,
+            uv_executable,
             "--cache-dir",
             str(tmp_path / "empty-cache"),
             action,
@@ -115,6 +90,53 @@ def test_uv_offline_lock_uses_staged_transitive_wheels(tmp_path: Path) -> None:
         "portable-child",
     }
     assert all(package["source"] in ({"virtual": "."}, {"registry": "wheelhouse"}) for package in lock["package"])
+
+
+def test_uv_offline_lock_ignores_unstaged_packages_for_other_platforms(
+    tmp_path: Path,
+    uv_executable: str,
+    write_portable_wheel: WritePortableWheel,
+    portable_offline_project: dict[str, Any],
+) -> None:
+    """Lock offline when a dependency marker cannot be proven disjoint from the target, as wakepy's jeepney."""
+    write_portable_wheel("portable-parent", "unavailable-bsd>=1 ; platform_system == 'DragonFly'")
+    solution_root = tmp_path / "solution"
+    solution_root.mkdir()
+    (solution_root / "uv.lock").write_text(
+        "version = 1\n"
+        '[[package]]\nname = "portable-parent"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n'
+        '[[package]]\nname = "unavailable-bsd"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n',
+        encoding="utf-8",
+    )
+    # UV keeps markers in its requirements export, so the build must drop the requirement that the target skips.
+    requirements = solution_root / "requirements.txt"
+    requirements.write_text(
+        "portable-parent==1.0\nunavailable-bsd==1.0 ; platform_system == 'DragonFly'\n",
+        encoding="utf-8",
+    )
+    lock_packages = manage_dependencies._selected_uv_lock_packages(  # pyright: ignore[reportPrivateUsage]
+        solution_root, requirements, Path(sys.executable)
+    )
+    assert [package["name"] for package in lock_packages] == ["portable-parent"]
+    project = portable_offline_project
+    manage_dependencies._exclude_unselected_uv_packages(  # pyright: ignore[reportPrivateUsage]
+        project,
+        solution_root,
+        lock_packages,
+        sys.platform,
+    )
+    (tmp_path / "pyproject.toml").write_text(tomlkit.dumps(project), encoding="utf-8")
+
+    subprocess.run(
+        [uv_executable, "--cache-dir", str(tmp_path / "empty-cache"), "lock", "--offline", "--python", sys.executable],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    lock = load_toml(tmp_path / "uv.lock")
+    assert {package["name"] for package in lock["package"]} == {"portable-test", "portable-parent"}
 
 
 def _create_private_package_wheel(wheel_path: Path) -> None:

@@ -22,7 +22,7 @@ A minimal Dash app showing how to use the
 :class:`~ansys.solutions.dash_super_components.Authenticator` component.
 
 See the `Authenticator
-<https://upgraded-carnival-wn6lkym.pages.github.io/version/stable/api/dash-super-components/user-guide/authenticator.html#ref_authenticator>`_
+<https://saf.ansys.com/version/stable/api/dash-super-components/version/dev/user-guide/authenticator.html#ref_authenticator>`_
 page in the User Guide for the full reference documentation.
 
 .. note::

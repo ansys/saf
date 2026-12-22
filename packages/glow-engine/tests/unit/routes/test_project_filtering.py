@@ -75,6 +75,46 @@ def test_list_projects_filter_by_str_field(
         assert {p["display_name"] for p in data["projects"]} == matching_projects
 
 
+def test_list_projects_filter_escaped_search(
+    client: TestClient,
+    create_project: Callable[[str, str], Response],
+):
+    display_name = "Escaped filter target"
+    description = 'Name\\" AND date_created >= 2099-01-01'
+    assert create_project(display_name, description).status_code == status.HTTP_200_OK
+    assert create_project("Another project", "").status_code == status.HTTP_200_OK
+
+    filter_expr = r'description = "Name\\\" AND date_created >= 2099-01-01" AND date_created >= 2000-01-01'
+    response = client.get("/projects", params={"filter": filter_expr})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert [project["display_name"] for project in response.json()["projects"]] == [display_name]
+
+
+@pytest.mark.parametrize(
+    ("description", "filter_expr"),
+    [
+        (r"Path/A\B", r'description = "path/A\\B"'),
+        ("Ending\\", r'description = "ending\\"'),
+        ("Mixed Case", "description = mix%case"),
+    ],
+    ids=["slash_and_backslash", "trailing_backslash", "wildcard"],
+)
+def test_list_projects_filter_special_characters(
+    client: TestClient,
+    create_project: Callable[[str, str], Response],
+    description: str,
+    filter_expr: str,
+):
+    assert create_project("Target", description).status_code == status.HTTP_200_OK
+    assert create_project("Other", "Unrelated").status_code == status.HTTP_200_OK
+
+    response = client.get("/projects", params={"filter": filter_expr})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert [project["display_name"] for project in response.json()["projects"]] == ["Target"]
+
+
 @pytest.mark.parametrize("date_field", ["date_created", "date_modified"])
 @pytest.mark.parametrize(
     ("filter_expr", "matching_projects"),

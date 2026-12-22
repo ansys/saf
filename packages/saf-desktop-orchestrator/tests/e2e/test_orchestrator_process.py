@@ -14,7 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from importlib.util import find_spec
 import os
 from pathlib import Path
 import platform
@@ -33,7 +32,6 @@ from ansys.saf.desktop.orchestrator._config.schema import (
     OTEL_EXPORTER_OTLP_ENDPOINT,
     SAF_DESKTOP_LOG_TO_FILES,
 )
-from ansys.saf.desktop.orchestrator._orchestration.launcher import PROJECTS_DASHBOARD_MODULE
 from ansys.saf.desktop.orchestrator._utilities.ip_utilities import get_random_free_port
 from ansys.saf.testing.common import find_exec_in_venv
 from ansys.saf.testing.platform_specific import windows_only
@@ -49,11 +47,6 @@ from tests.e2e.conftest import (
     MINIMAL_SOLUTION_WITH_DASH_UI,
     MINIMAL_STREAMLIT_SOLUTION,
     OrchestrateSolution,
-)
-
-pytestmark = pytest.mark.skipif(
-    find_spec("ansys.saf.aspire") is None,
-    reason="Install ansys-saf-aspire to run the tests in test_orchestrator_process.py module.",
 )
 
 
@@ -123,10 +116,6 @@ def test_run_orchestrator_with_module(
     assert process.get_log_file_path()
 
 
-@pytest.mark.skipif(
-    find_spec("ansys.saf.desktop.portal") is None,
-    reason="Install ansys-saf-desktop-portal to run the desktop portal E2E test.",
-)
 def test_run_orchestrator_with_desktop_portal(
     orchestrate_solution: OrchestrateSolution,
     isolated_desktop_portal_python: tuple[Path, Path],
@@ -160,10 +149,6 @@ def test_run_orchestrator_with_desktop_portal(
     assert not process.additional_services_running()
 
 
-@pytest.mark.skipif(
-    find_spec(PROJECTS_DASHBOARD_MODULE) is None,
-    reason="Install ansys-saf-projects-dashboard to run the Projects Dashboard E2E test.",
-)
 def test_run_orchestrator_with_projects_dashboard(orchestrate_solution: OrchestrateSolution):
     args = [
         "-m",
@@ -252,6 +237,75 @@ def test_run_orchestrator_with_no_ui(orchestrate_solution: OrchestrateSolution):
     # --no-ui prevents showing the splash screen window even if the solution has a UI module
     assert not process.find_msg_in_log_file("Splash screen started.")
     assert not process.find_msg_in_log_file("Splash screen stopped.")
+
+
+def test_run_orchestrator_with_no_ui_and_no_project(orchestrate_solution: OrchestrateSolution):
+    """
+    Test running a solution with --no-ui and --no-project and verify that the backend is up without any project.
+    """
+    args = [
+        "-m",
+        "ansys.saf.desktop.orchestrator",
+        "--solution-main-module-name",
+        MINIMAL_SOLUTION_WITH_DASH_UI + ".main",
+        "--no-ui",
+        "--no-project",
+    ]
+
+    process = orchestrate_solution(args=args)
+
+    assert process.api_running()
+    assert not process.ui_running()
+    assert not process.project_running()
+    assert process.find_msg_in_output("Project: no project created or selected")
+    assert not process.get_project_name()
+    assert not process.portal_running()
+    assert not process.projects_dashboard_started()
+
+
+def test_run_orchestrator_with_portal_and_no_project(orchestrate_solution: OrchestrateSolution):
+    """
+    Test that --no-project is accepted with --portal and behaves like --portal alone.
+    """
+    args = [
+        "-m",
+        "ansys.saf.desktop.orchestrator",
+        "--solution-main-module-name",
+        MINIMAL_SOLUTION_WITH_DASH_UI + ".main",
+        "--portal",
+        "--no-project",
+    ]
+    process = orchestrate_solution(args=args)
+
+    assert process.api_running()
+    assert process.ui_running(no_project=True)
+    assert process.find_msg_in_output("Project: no project created or selected")
+    assert process.projects_dashboard_running()
+
+
+@pytest.mark.parametrize(
+    ("extra_args", "expected_error"),
+    [
+        (["--no-ui", "--project-display-name", "my-project"], "A project display name cannot be specified when no"),
+        ([], "No project cannot be requested when the solution UI is enabled"),
+        (["--browser"], "No project cannot be requested when the solution UI is enabled"),
+    ],
+    ids=["with-project-display-name", "with-ui", "with-browser"],
+)
+def test_run_orchestrator_with_no_project_invalid_combinations(extra_args: list[str], expected_error: str):
+    python_exec = find_exec_in_venv(Path.cwd().parent.parent, "python")
+    args = [
+        python_exec,
+        "-m",
+        "ansys.saf.desktop.orchestrator",
+        "--solution-main-module-name",
+        MINIMAL_SOLUTION_WITH_DASH_UI + ".main",
+        "--no-project",
+        *extra_args,
+    ]
+    process = subprocess.run(args, text=True, capture_output=True)
+    assert process.returncode == 1
+    assert expected_error in process.stderr
 
 
 def test_run_orchestrator_with_browser(orchestrate_solution: OrchestrateSolution):
@@ -347,10 +401,6 @@ def test_run_orchestrator_with_project_display_name(
     assert any(project["display_name"] == random_project_name for project in list_projects.json()["projects"])
 
 
-@pytest.mark.skipif(
-    find_spec("ansys.saf.desktop.portal") is None,
-    reason="Install ansys-saf-desktop-portal to run the desktop portal E2E test.",
-)
 def test_run_orchestrator_with_custom_ports(
     orchestrate_solution: OrchestrateSolution,
     isolated_desktop_portal_python: tuple[Path, Path],

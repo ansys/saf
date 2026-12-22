@@ -225,7 +225,9 @@ Deployment
      - Permitted values:
 
        -  ``Desktop`` (default)
-       -  ``DockerCompose``
+       -  ``MultiContainer``
+       -  ``SingleContainer``
+       -  ``DockerCompose`` (legacy, read as ``MultiContainer``)
 
 API server
 ----------
@@ -486,7 +488,10 @@ Authentication
      - ``None``
 
    * - :envvar:`GLOW_AUTH_DISABLED`
-     - Disables API authorization when set to ``True``.
+     - Disables API and UI authentication when set to ``True``. Boolean values are
+       case-insensitive. Accepted values are ``true``/``false``, ``1``/``0``,
+       ``yes``/``no``, ``on``/``off``, ``y``/``n`` and ``t``/``f``. Invalid values
+       prevent startup.
      - ``True``
 
    * - :envvar:`GLOW_AUTH_REQUIRED_ROLES`
@@ -697,6 +702,12 @@ Logging
    * - Variable
      - Description
      - Default values
+
+   * - :envvar:`SAF_ARCHIVE_IGNORE_PATHS`
+     - Comma-separated regular expressions of paths to leave out of a ``saf archive`` run, with the same rules as
+       ``--ignore-paths``. ``saf archive`` loads this variable from the solution's ``.env`` file when ``--ignore-paths``
+       is not provided.
+     - ``None``
 
    * - :envvar:`SAF_DESKTOP_LOG_TO_FILES`
      - Specifies whether to log to files under ``$APPDATA/ansys/glow/<MySolution>/logs/`` and disable the OTel Dashboard.

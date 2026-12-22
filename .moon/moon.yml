@@ -192,6 +192,7 @@ tasks:
     toolchains:
       - "node"
     options:
+      cache: false
       runFromWorkspaceRoot: true
       # The Next.js build downloads web fonts; retry once on transient network failures.
       retryCount: 1

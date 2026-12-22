@@ -124,6 +124,74 @@ def only_for_ci(reason: str = "Only run on the CI."):
     return pytest.mark.skipif(not is_ci_run(), reason=reason)
 
 
+@pytest.fixture
+def uv_executable() -> str:
+    """Return the UV executable, skipping tests that need it when it is not installed."""
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.skip("UV is required for the portable lock integration test.")
+    return uv
+
+
+################################################# PORTABLE UV PROJECT #################################################
+
+
+class WritePortableWheel(Protocol):
+    def __call__(self, name: str, dependency: str) -> None: ...
+
+
+@pytest.fixture
+def wheelhouse(tmp_path: Path) -> Path:
+    """Return an empty ``wheelhouse`` folder next to the portable project."""
+    path = tmp_path / "wheelhouse"
+    path.mkdir()
+    return path
+
+
+@pytest.fixture
+def write_portable_wheel(wheelhouse: Path) -> WritePortableWheel:
+    """Return a function writing a minimal ``name`` 1.0 wheel that requires ``dependency`` into the wheelhouse."""
+
+    def write(name: str, dependency: str) -> None:
+        distribution = f"{name.replace('-', '_')}-1.0"
+        with zipfile.ZipFile(wheelhouse / f"{distribution}-py3-none-any.whl", "w") as wheel:
+            wheel.writestr(
+                f"{distribution}.dist-info/METADATA",
+                f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\nRequires-Dist: {dependency}\n",
+            )
+            wheel.writestr(
+                f"{distribution}.dist-info/WHEEL",
+                "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+            )
+            wheel.writestr(f"{distribution}.dist-info/RECORD", "")
+
+    return write
+
+
+@pytest.fixture
+def portable_offline_project() -> dict[str, Any]:
+    """Return a portable project that depends on ``portable-parent`` and locks offline for this interpreter."""
+    return {
+        "project": {
+            "name": "portable-test",
+            "version": "1.0",
+            "requires-python": ">=3.11",
+            "dependencies": ["portable-parent==1.0"],
+        },
+        "tool": {
+            "uv": {
+                "package": False,
+                "no-index": True,
+                "find-links": ["wheelhouse"],
+                "environments": [
+                    f"sys_platform == '{sys.platform}' and "
+                    f"python_version == '{sys.version_info.major}.{sys.version_info.minor}'",
+                ],
+            }
+        },
+    }
+
+
 ###################################################### UTILITIES ######################################################
 
 

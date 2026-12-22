@@ -22,10 +22,35 @@ import pytest
 
 from ansys.saf.cli._utilities.archiver import DEFAULT_EXCLUDED_DIRS, SOLUTION_EXT, archive_solution
 
+SOLUTION_FILES = [
+    "pyproject.toml",
+    "data/root.csv",
+    "src/data_utils.py",
+    "src/solution/main.py",
+    "src/solution/data/input.csv",
+    "deployments/Dockerfile",
+    "deployments/standalone/compose.yaml",
+    "deployments/standalone/data/projects/p1/result.vtu",
+    "deployments/standalone/data/projects/p1/nested/data/mesh.vtu",
+    "deployments/standalone-with-hps/data/projects/p2/result.vtu",
+    "deployments/standalone-with-hps/compose.yaml",
+    "deployments/distributed-deployment-template/.env",
+    "logs/run.log",
+    "deployments/standalone/logs/glow.log",
+]
+
 
 def _verify_archive_content(archive_path: Path, expected_files: list[str]):
     with ZipFile(archive_path, "r") as archive:
         assert sorted(expected_files) == sorted(archive.namelist())
+
+
+def _create_files(root_dir: Path, files: list[str]) -> Path:
+    for file in files:
+        file_path = root_dir / file
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        file_path.touch()
+    return root_dir
 
 
 @pytest.fixture
@@ -110,3 +135,96 @@ def test_archive_solution_excludes_invalid_directories(
     archive_solution(root_solution_dir, archive_name)
     assert expected_archive_path.is_file()
     _verify_archive_content(expected_archive_path, expected_files_in_archive)
+
+
+@pytest.mark.parametrize(
+    ("patterns", "expected_ignored_files"),
+    [
+        ([], []),
+        (["does-not-exist", ".*/missing/.*"], []),
+        (
+            ["deployments/standalone/data"],
+            [
+                "deployments/standalone/data/projects/p1/result.vtu",
+                "deployments/standalone/data/projects/p1/nested/data/mesh.vtu",
+            ],
+        ),
+        (
+            ["deployments/[^/]+/data"],
+            [
+                "deployments/standalone/data/projects/p1/result.vtu",
+                "deployments/standalone/data/projects/p1/nested/data/mesh.vtu",
+                "deployments/standalone-with-hps/data/projects/p2/result.vtu",
+            ],
+        ),
+        (
+            [".*/data"],
+            [
+                "src/solution/data/input.csv",
+                "deployments/standalone/data/projects/p1/result.vtu",
+                "deployments/standalone/data/projects/p1/nested/data/mesh.vtu",
+                "deployments/standalone-with-hps/data/projects/p2/result.vtu",
+            ],
+        ),
+        (["data"], ["data/root.csv"]),
+        (["(.*/)?data"], [file for file in SOLUTION_FILES if file.startswith("data/") or "/data/" in file]),
+        (
+            ["deployments/standalone/data/projects/p1/nested/data/mesh.vtu"],
+            ["deployments/standalone/data/projects/p1/nested/data/mesh.vtu"],
+        ),
+        ([r".*\.log"], ["logs/run.log", "deployments/standalone/logs/glow.log"]),
+        ([r".*\.vtu", "logs"], [file for file in SOLUTION_FILES if file.endswith(".vtu") or file.startswith("logs/")]),
+    ],
+)
+def test_archive_solution_with_ignore_patterns(
+    tmp_path: Path,
+    patterns: list[str],
+    expected_ignored_files: list[str],
+):
+    solution_dir = _create_files(tmp_path / "solution", SOLUTION_FILES)
+    archive_dir = tmp_path / "archives"
+    archive_dir.mkdir()
+    archive_solution(
+        solution_dir,
+        "archived_solution",
+        archive_path=archive_dir,
+        ignore_patterns=[re.compile(pattern) for pattern in patterns],
+    )
+    _verify_archive_content(
+        archive_dir / f"archived_solution{SOLUTION_EXT}",
+        [file for file in SOLUTION_FILES if file not in expected_ignored_files],
+    )
+
+
+def test_archive_solution_ignore_patterns_do_not_match_partial_names(tmp_path: Path):
+    solution_dir = _create_files(tmp_path / "solution", SOLUTION_FILES)
+    archive_dir = tmp_path / "archives"
+    archive_dir.mkdir()
+    archive_solution(
+        solution_dir,
+        "archived_solution",
+        archive_path=archive_dir,
+        ignore_patterns=[re.compile("src/data"), re.compile("deployments/standalone"), re.compile("standalone")],
+    )
+    expected_ignored_files = [file for file in SOLUTION_FILES if file.startswith("deployments/standalone/")]
+    _verify_archive_content(
+        archive_dir / f"archived_solution{SOLUTION_EXT}",
+        [file for file in SOLUTION_FILES if file not in expected_ignored_files],
+    )
+
+
+def test_archive_solution_ignore_patterns_with_default_excluded_dirs(tmp_path: Path):
+    excluded_files = [f"deployments/standalone/{dir_name}/file.txt" for dir_name in DEFAULT_EXCLUDED_DIRS]
+    solution_dir = _create_files(tmp_path / "solution", SOLUTION_FILES + excluded_files)
+    archive_dir = tmp_path / "archives"
+    archive_dir.mkdir()
+    archive_solution(
+        solution_dir,
+        "archived_solution",
+        archive_path=archive_dir,
+        ignore_patterns=[re.compile(".*/data")],
+    )
+    _verify_archive_content(
+        archive_dir / f"archived_solution{SOLUTION_EXT}",
+        [file for file in SOLUTION_FILES if "/data/" not in file],
+    )

@@ -20,7 +20,6 @@ from datetime import datetime
 import os
 from pathlib import Path
 import shutil
-from sphinx.builders.latex import LaTeXBuilder # pyright: ignore
 import subprocess
 import sys
 
@@ -31,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.absolute() / "src"))
 from ansys.bdm.api import __version__
 
 THIS_PATH = Path(__file__).parent.resolve()
+SAF_CUSTOM_CSS = Path(__file__).resolve().parents[4] / "doc" / "source" / "_static" / "css" / "custom.css"
 
 # ============================================================================
 # Project information
@@ -78,7 +78,7 @@ if os.getenv("DISABLE_INTERSPHINX", "false").lower() == "true":
 # LaTeX configuration
 # ============================================================================
 
-LaTeXBuilder.supported_image_types = ["image/png", "image/pdf", "image/svg+xml"]
+
 
 # ============================================================================
 # Link check
@@ -99,7 +99,8 @@ if switcher_version != "dev":
 html_theme = "ansys_sphinx_theme"
 html_short_title = html_title = "Blob Management API for Python"
 html_favicon = ansys_favicon
-html_static_path = ["_static"]
+html_static_path = ["_static", str(SAF_CUSTOM_CSS)]
+html_css_files = ["custom.css"]
 
 html_context = {
     "github_user": "ansys",

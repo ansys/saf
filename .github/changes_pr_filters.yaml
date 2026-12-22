@@ -116,3 +116,5 @@ saf-sdk:
 extension:
   - 'extension/**'
   - '.github/workflows/ci_cd_solutions_manager.yml'
+uv-lock:
+  - 'uv.lock'

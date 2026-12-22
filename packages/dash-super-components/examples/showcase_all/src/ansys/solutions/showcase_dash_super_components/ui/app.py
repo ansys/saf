@@ -48,8 +48,7 @@ dsc.configure(enable_beta_features=True)
 # Optional: Configure non-default notification container ID
 # dsc.configure(notification_container_id="custom-notification-container-id")
 
-# !IMPORTANT Keeping the import line here to adapt with dash_uploader config, moving the import
-# above will fail the dash uploader configuration
+# Keep the page import after dsc.configure(); the pages instantiate beta components.
 from ansys.solutions.showcase_dash_super_components.ui.pages.page import layout  # noqa: E402
 
 app.layout = layout

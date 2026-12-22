@@ -42,6 +42,11 @@ SOLUTIONS_MOCKS_DIR = MOCKS_DIR / "solutions"
 E2E_TESTS_DIR = TESTS_DIR / "e2e"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def mock_product_allowed_root(tmp_path_factory: pytest.TempPathFactory, monkeysession: pytest.MonkeyPatch) -> None:
+    monkeysession.setenv("SAF_MOCK_PRODUCT_ALLOWED_ROOT", str(tmp_path_factory.getbasetemp()))
+
+
 # =================================================== [Pytest parameters] ========================================== #
 
 

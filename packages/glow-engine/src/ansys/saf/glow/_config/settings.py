@@ -21,12 +21,15 @@ import os
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 import platform
 from typing import TYPE_CHECKING, Annotated, Literal
+import warnings
 
 from pydantic import (
     Discriminator,
     Field,
     PostgresDsn,
     Tag,
+    TypeAdapter,
+    ValidationError,
     ValidationInfo,
     field_validator,
     model_validator,
@@ -39,9 +42,11 @@ from ansys.saf.glow._config.const import (
     ANSYS_GRPC_CERTIFICATES,
     DEFAULT_DATABASE_FILE,
     DEFAULT_GLOW_API_NUMBER_OF_WORKERS,
+    DEFAULT_GLOW_AUTH_DISABLED,
     DEFAULT_GLOW_HPS_CLIENT_ID,
     GLOW_API_KEY,
     GLOW_API_KEY_FILE,
+    GLOW_AUTH_DISABLED,
     GLOW_PIM_SOCKET_PATH,
     GLOW_PRODUCT_INSTANCE_SYSTEM_HOST,
     GLOW_PRODUCT_INSTANCE_SYSTEM_PORT,
@@ -64,6 +69,14 @@ if TYPE_CHECKING:
     from typing import Self
 
     from ansys.saf.glow._core.solution import Solution
+
+
+def auth_disabled_from_environment() -> bool:
+    value = os.environ.get(GLOW_AUTH_DISABLED, DEFAULT_GLOW_AUTH_DISABLED)
+    try:
+        return TypeAdapter(bool).validate_python(value)
+    except ValidationError as exc:
+        raise ValueError(f"{GLOW_AUTH_DISABLED} must be a valid boolean value.") from exc
 
 
 class Settings(BaseSettings):
@@ -557,6 +570,18 @@ class Settings(BaseSettings):
             if project_path and not project_path.is_absolute():
                 raise ValueError(f"Project files directory should be an absolute path: {project_path}.")
         return self
+
+    @field_validator("glow_deployment", mode="before")
+    @classmethod
+    def normalize_legacy_deployment(cls, value: object) -> object:
+        if value == "DockerCompose":
+            warnings.warn(
+                "GLOW_DEPLOYMENT=DockerCompose is deprecated. Use MultiContainer instead.",
+                DeprecationWarning,
+                stacklevel=1,
+            )
+            return "MultiContainer"
+        return value
 
     @field_validator(
         "glow_project_files_directory",

@@ -103,9 +103,9 @@ Create the solution definition.
   ``instance_created`` tracks whether an optiSLang instance is currently running, and
   ``evaluate_design_example`` stores the downloaded project file.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/optislang_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :lines: 37-41
     :dedent:
 
@@ -117,29 +117,29 @@ Create the solution definition.
   * The ``evaluate_design`` and ``refine_design`` transactions are decorated with ``@instance`` to indicate they operate on the existing product instance, and call the optiSLang API to evaluate and refine a design, respectively.
   * All four long-running transactions pass ``enable_termination_event=True`` so the frontend can track their completion status.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/optislang_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.download_example_file
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/optislang_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.launch_optislang
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/optislang_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.evaluate_design
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/optislang_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.refine_design
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/optislang_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/optislang_step.py
     :language: python
-    :caption: solution/instance_management/optislang_step.py
+    :caption: solution/steps/instance_management/optislang_step.py
     :pyobject: OptislangStep.shutdown_optislang
 
 

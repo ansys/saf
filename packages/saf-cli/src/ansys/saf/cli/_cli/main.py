@@ -25,7 +25,6 @@ import shutil
 import subprocess
 import sys
 import traceback
-import warnings
 import webbrowser
 
 import click
@@ -46,6 +45,7 @@ from ansys.saf.cli._config.const import (
     GLOW_UI_MODULE,
     GLOW_UI_PORT,
     PORTAL_UI_PORT,
+    SAF_ARCHIVE_IGNORE_PATHS,
     SAF_CLI_EXTERNAL_URL,
     SAF_DESKTOP_LOG_TO_FILES,
     UI_FRAMEWORKS,
@@ -56,6 +56,14 @@ from ansys.saf.cli._solutions.add_step import (
     add_step_to_solution,
     check_template_cli_compatibility,
     step_name_exists,
+)
+from ansys.saf.cli._solutions.backend_detection import enable_backend_deprecation_warnings
+from ansys.saf.cli._solutions.deployment import (
+    BACKUP_SUFFIX,
+    DEFAULT_DEPLOYMENT_TYPE,
+    DEPLOYMENT_TYPES,
+    DeploymentType,
+    add_deployment_to_solution,
 )
 from ansys.saf.cli._solutions.environment import InstallError, setup_environment
 from ansys.saf.cli._solutions.plugins import list_available_templates, resolve_template
@@ -105,6 +113,33 @@ def _validate_namespace_root(_ctx: click.Context, _param: click.Parameter, value
             )
 
     return value
+
+
+def _compile_ignore_patterns(value: str) -> list[re.Pattern[str]]:
+    patterns: list[re.Pattern[str]] = []
+    for pattern in value.split(","):
+        pattern = pattern.strip()
+        if not pattern:
+            continue
+        try:
+            patterns.append(re.compile(pattern))
+        except re.error as e:
+            raise ValueError(f"'{pattern}' is not a valid regular expression: {e}.") from None
+    return patterns
+
+
+def _resolve_archive_ignore_patterns(
+    ctx: click.Context,
+    solution_root_dir: Path,
+    ignore_paths: str | None,
+) -> list[re.Pattern[str]]:
+    if ctx.get_parameter_source("ignore_paths") == click.core.ParameterSource.COMMANDLINE:
+        return _compile_ignore_patterns(ignore_paths or "")
+
+    env_file = solution_root_dir / ".env"
+    if env_file.is_file():
+        load_dotenv(env_file, override=False)
+    return _compile_ignore_patterns(os.environ.get(SAF_ARCHIVE_IGNORE_PATHS, ""))
 
 
 def _set_env_var_if_not_none(name: str, value: int | bool | str | None = None, env: dict[str, str] | None = None):
@@ -189,11 +224,7 @@ def _generic_exception_handler(e: Exception):
 @click.pass_context
 def saf(ctx: click.Context, version: bool):
     """Utility script for solutions."""
-    warnings.filterwarnings(
-        "default",
-        message=r"^(?:\x1b\[[0-9;]*m)?Poetry-based solutions are deprecated\.",
-        category=DeprecationWarning,
-    )
+    enable_backend_deprecation_warnings()
     try:
         if version:
             click.secho(importlib.metadata.version("ansys-saf-cli"), fg="cyan")
@@ -445,6 +476,15 @@ def templates(steps: bool, solutions: bool, verbose: bool):
     help="Display name of the project to open or create. This option cannot be used if Portal is running.",
 )
 @click.option(
+    "--no-project",
+    is_flag=True,
+    default=False,
+    help=(
+        "Do not create or select a project at startup, e.g. to run the backend and MCP server only. "
+        "Requires --no-ui or --portal. Cannot be combined with --project."
+    ),
+)
+@click.option(
     "--env-file",
     type=click.Path(exists=True, file_okay=True, path_type=Path),
     help="Load environment variables from this file. [default: .env in the solution root directory]",
@@ -475,6 +515,7 @@ def run(
     solution_api_port: int | None,
     solution_ui_port: int | None,
     project: str | None,
+    no_project: bool,
     env_file: Path | None,
     no_automatic_project_migration: bool,
     log_to_files: bool,
@@ -514,6 +555,7 @@ def run(
         cmd += ["--browser"] if browser else []
         cmd += ["--streamlit-ui"] if streamlit_ui else []
         cmd += ["--project-display-name", project] if project else []
+        cmd += ["--no-project"] if no_project else []
         cmd += ["--env-file", env_file.resolve().as_posix()] if env_file else []
         cmd += ["--no-automatic-project-migration"] if no_automatic_project_migration else []
         cmd += ["--log-to-files"] if log_to_files else []
@@ -583,11 +625,26 @@ def execute(solution: str, command: str, cwd: Path | None, env_file: Path | None
     type=str,
     help="The extension of the archive file to create. If not provided, .saf will be used.",
 )
+@click.option(
+    "--ignore-paths",
+    "ignore_paths",
+    default=None,
+    type=str,
+    help=(
+        "Comma-separated regular expressions of paths to leave out of the archive. A pattern must match the whole "
+        "path of a file or directory relative to the solution root directory, with forward slashes. "
+        r"For example: 'deployments/.*/data,.*\.log'. If not provided, patterns from "
+        f"{SAF_ARCHIVE_IGNORE_PATHS} in the solution's .env file are used when present."
+    ),
+)
+@click.pass_context
 def archive(
+    ctx: click.Context,
     solution: str,
     filename: str | None,
     path: Path | None,
     extension: str | None,
+    ignore_paths: str | None,
 ):
     """Create a .saf archive from the given solution.
 
@@ -598,12 +655,16 @@ def archive(
     """
     try:
         stored_solution, _ = _resolve_input_solution(solution)
+        ignore_patterns = _resolve_archive_ignore_patterns(ctx, stored_solution.root_dir, ignore_paths)
 
+        if extension:
+            extension = extension if extension.startswith(".") else f".{extension}"
         archive_solution(
             solution_root_dir=stored_solution.root_dir,
             archive_name=filename or stored_solution.name,
             archive_path=Path(path) if path else None,
             archive_extension=extension,
+            ignore_patterns=ignore_patterns,
         )
     except Exception as e:
         _generic_exception_handler(e)
@@ -826,6 +887,50 @@ def add_step(
                 ui_framework,
                 saf_step_template,
             )
+    except Exception as e:
+        _generic_exception_handler(e)
+
+
+@saf.command(short_help="Add Docker deployment files to an existing solution.")
+@click.argument("solution", type=str, default="")
+@click.option(
+    "--type",
+    "deployment_type",
+    prompt="What is the deployment type?",
+    default=DEFAULT_DEPLOYMENT_TYPE,
+    type=click.Choice(DEPLOYMENT_TYPES),
+    show_choices=True,
+    help="single-container runs the API and UI in one container; multi-container runs them in separate containers.",
+)
+@click.option(
+    "--ui-framework",
+    type=click.Choice(UI_FRAMEWORKS),
+    prompt=UI_PROMPT,
+    show_choices=False,
+    default=DEFAULT_UI_FRAMEWORK,
+    help="Type of solution UI.",
+)
+def add_deployment(solution: str, deployment_type: DeploymentType, ui_framework: str):
+    """Add Docker deployment files to an existing solution.
+
+    SOLUTION: The name of a registered Solution, or the path to a solution directory (relative or absolute).
+    When specifying a path, it must point to the root dir of the solution, which contains the src directory. If left
+    empty, the current working directory is assumed to be the root dir of a solution. When using a path or left empty,
+    if the resolved directory is a valid solution directory, the solution is registered in the database.
+    """
+    try:
+        stored_solution, _ = _resolve_input_solution(solution)
+        planned = add_deployment_to_solution(
+            stored_solution.name,
+            stored_solution.root_dir,
+            deployment_type,
+            ui_framework,
+        )
+        for file in planned:
+            note = f" (previous version moved to {BACKUP_SUFFIX})" if file.action == "replaced" else ""
+            click.secho(f"{file.relative_path}: {file.action}{note}")
+    except click.ClickException:
+        raise
     except Exception as e:
         _generic_exception_handler(e)
 

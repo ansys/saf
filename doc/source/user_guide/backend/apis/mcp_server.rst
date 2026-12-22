@@ -29,6 +29,8 @@ The following steps assume you are using SAF CLI to manage your solution. For di
 
 1. Add the ``core-mcp`` extra to the ``ansys-saf-sdk`` dependency in your solution's ``pyproject.toml``. Afterwards, update your lock file and install the new dependencies:
 
+   For Poetry-based solutions:
+
    .. code-block:: toml
 
     ansys-saf-sdk = {version = "^0.2.0", extras = ["core-mcp"]}
@@ -38,17 +40,34 @@ The following steps assume you are using SAF CLI to manage your solution. For di
     saf execute my_solution "poetry lock"
     saf install my_solution
 
+   For UV-based solutions, update the existing SDK entry in ``[project].dependencies``.
+   Keep its version constraint and any other extras. For example:
+
+   .. code-block:: toml
+
+    [project]
+    dependencies = [
+        "ansys-saf-sdk[core-mcp]>=0.4.0,<1.0.0",
+    ]
+
+   From the solution root, run:
+
+   .. code-block:: console
+
+    uv lock
+    saf install my_solution
+
 2. In your solution's ``.env`` file, enable MCP by setting:
 
    .. code-block:: text
 
     GLOW_MCP_DISABLED=False
 
-3. Run your solution. No need to launch the UI:
+3. Run your solution. No need to launch the UI or to create a project:
 
    .. code-block:: console
 
-    saf run --no-ui
+    saf run --no-ui --no-project
 
 4. Check the GLOW API logs and confirm that MCP is mounted. Look for an ``INFO`` line similar to:
 

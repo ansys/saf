@@ -307,6 +307,8 @@ tasks:
       - "--package"
       - "$projectAlias"
       - "--all-extras"
+      - "--group"
+      - "tests"
       - "python"
       - "-m"
       - "pytest"

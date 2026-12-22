@@ -87,9 +87,7 @@ directly on ``ansys/saf`` without creating a fork.
        cd saf
 
 #. Create a branch from an up-to-date ``main`` using the required
-  ``<issue-number>/<brief-description>`` format. For example,
-  ``123/add-export-command``. Branches that do not follow this convention are
-  rejected:
+   ``<issue-number>/<brief-description>`` format. For example, ``123/add-export-command``. Branches that do not follow this convention are rejected:
 
    .. code-block:: bash
 
@@ -143,8 +141,8 @@ pull-request from your fork to ``ansys/saf`` to have them reviewed and merged.
        git remote add upstream git@github.com:ansys/saf.git
 
 #. Create a branch from an up-to-date ``upstream/main`` using the required
-  ``<issue-number>/<brief-description>`` format. Branches that do not follow
-  this convention are rejected:
+   ``<issue-number>/<brief-description>`` format. Branches that do not follow
+   this convention are rejected:
 
    .. code-block:: bash
 

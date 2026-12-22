@@ -46,12 +46,17 @@ When you complete this example, you can expect the following output in the solut
 :material-outlined:`task;1.25em;sd-text-primary` Prerequisites
 =========================================================================
 
-To mimic the creation of files, you need the `pillow <https://pypi.org/project/pillow/>`_ Python imaging library. Install the library using the following command:
+To mimic the creation of files, you need the `pillow <https://pypi.org/project/pillow/>`_ Python imaging library. For a Poetry-based solution, install it with:
 
 .. code-block:: bash
 
    poetry add pillow
 
+For a UV-based solution, run this command from the solution root:
+
+.. code-block:: bash
+
+   uv add pillow
 
 
 .. _saf-ex-display-images-solution:
@@ -80,9 +85,9 @@ Create the solution definition.
 
   Declare a ``result_files`` field to hold the handle of each generated image.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :lines: 73
     :dedent:
 
@@ -100,9 +105,9 @@ Create the solution definition.
   through ``self.storage_scope.store()``, and collects the returned handles in the
   ``result_files`` field.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/basic_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/basic_step.py
     :language: python
-    :caption: solution/basic_step.py
+    :caption: solution/steps/basic_step.py
     :pyobject: BasicStep.create_images
     :dedent:
 

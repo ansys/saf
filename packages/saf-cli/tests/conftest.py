@@ -99,6 +99,10 @@ def prepare_poetry_solution(solution_dir: Path, poetry_version: str = "2.5.1") -
     tool = configuration.setdefault("tool", {})
     tool.pop("uv", None)
     tool.pop("setuptools", None)
+    poetry_dependencies = dependencies(project.get("dependencies", []))
+    if "ansys-saf-sdk" in poetry_dependencies:
+        # Published GLOW 2.5.0 imports an OpenTelemetry SDK module removed in 1.46.
+        poetry_dependencies["opentelemetry-sdk"] = {"version": ">=1.39,<1.46"}
     tool["poetry"] = {
         "name": project["name"],
         "version": project["version"],
@@ -107,7 +111,7 @@ def prepare_poetry_solution(solution_dir: Path, poetry_version: str = "2.5.1") -
         "packages": [{"include": namespace_root, "from": "src"}],
         "dependencies": {
             "python": project["requires-python"],
-            **dependencies(project.get("dependencies", [])),
+            **poetry_dependencies,
         },
         "group": {
             name: {"optional": True, "dependencies": dependencies(requirements)}

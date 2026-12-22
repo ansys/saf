@@ -177,6 +177,59 @@ def test_saf_run_with_portal(
 
 @pytest.mark.use_session_solution
 @pytest.mark.parametrize("session_solution_ui_framework", ["dash"], indirect=True)
+@pytest.mark.parametrize("mode", ["--no-ui", "--portal"])
+def test_saf_run_without_project(
+    session_solution: SolutionRegistry,
+    run_solution: RunSolution,
+    tmp_path: Path,
+    mode: str,
+):
+    """Run without creating a project in headless and portal modes."""
+    env = os.environ.copy()
+    env["GLOW_DATABASE_LOCATION"] = str(tmp_path / "glow.db")
+    p = run_solution([session_solution.name, "--no-project", mode], env=env)
+
+    assert p.find_msg_in_output("Project: no project created or selected")
+    response = httpx2.get(p.get_api_docs_url().replace("/docs", "/projects"))
+    assert response.status_code == 200
+    assert response.json()["projects"] == []
+    if mode == "--no-ui":
+        assert p.find_msg_in_output("Solution UI: not launched")
+    else:
+        assert httpx2.get(p.get_portal_url()).status_code == 200
+
+
+@pytest.mark.use_session_solution
+@pytest.mark.parametrize("session_solution_ui_framework", ["dash"], indirect=True)
+def test_saf_run_without_project_with_ui_fails(
+    session_solution: SolutionRegistry,
+    run_solution: RunSolution,
+):
+    """Reject running the solution UI without a project or portal."""
+    p = run_solution([session_solution.name, "--no-project"], wait_for_healthy=False)
+
+    assert p.return_code == 1
+    assert p.find_msg_in_output("No project cannot be requested when the solution UI is enabled")
+
+
+@pytest.mark.use_session_solution
+@pytest.mark.parametrize("session_solution_ui_framework", ["dash"], indirect=True)
+def test_saf_run_with_project_and_no_project_fails(
+    session_solution: SolutionRegistry,
+    run_solution: RunSolution,
+):
+    """Report the orchestrator error when both project options are used."""
+    p = run_solution(
+        [session_solution.name, "--no-ui", "--project", "my_project", "--no-project"],
+        wait_for_healthy=False,
+    )
+
+    assert p.return_code == 1
+    assert p.find_msg_in_output("A project display name cannot be specified when no project is requested.")
+
+
+@pytest.mark.use_session_solution
+@pytest.mark.parametrize("session_solution_ui_framework", ["dash"], indirect=True)
 def test_saf_run_with_portal_opens_projects_dashboard(
     session_solution: SolutionRegistry,
     run_solution: RunSolution,

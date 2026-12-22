@@ -94,9 +94,9 @@ Create the solution definition.
 
   ``instance_created`` tracks whether an AEDT instance is currently running.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/aedt_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :lines: 29-32
     :dedent:
 
@@ -107,24 +107,24 @@ Create the solution definition.
   * The ``add_rectangle`` and ``analyze_design`` transactions are decorated with ``@instance`` to indicate they operate on the existing product instance, and call the AEDT API to add a rectangle to the design and to analyze it, respectively.
   * All four long-running transactions pass ``enable_termination_event=True`` so the frontend can track their completion status.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/aedt_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :pyobject: Maxwell2DSetupVerificationStep.launch_aedt
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/aedt_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :pyobject: Maxwell2DSetupVerificationStep.add_rectangle
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/aedt_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :pyobject: Maxwell2DSetupVerificationStep.analyze_design
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/aedt_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/aedt_step.py
     :language: python
-    :caption: solution/instance_management/aedt_step.py
+    :caption: solution/steps/instance_management/aedt_step.py
     :pyobject: Maxwell2DSetupVerificationStep.shutdown_aedt
 
 

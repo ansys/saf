@@ -20,7 +20,9 @@
 # ///
 """Test the Dependabot report with uv run tests/test_retrieve_dependabot_alerts.py."""
 
+from datetime import UTC, datetime
 import importlib.util
+import json
 from pathlib import Path
 import sys
 
@@ -62,6 +64,66 @@ def test_overall_suggested_patches_returns_highest_version_per_package() -> None
     )
 
     assert suggestions == [("PIP", "mcp", "1.10.0")]
+
+
+def test_creation_window_includes_boundary_and_handles_timezone_offsets() -> None:
+    now = datetime(2026, 12, 2, 6, tzinfo=UTC)
+    alerts = [
+        {**_alert(1, "mcp", "1.0"), "createdAt": "2026-12-01T06:00:00Z"},
+        {**_alert(2, "mcp", "1.0"), "createdAt": "2026-12-01T07:00:00+01:00"},
+        {**_alert(3, "mcp", "1.0"), "createdAt": "2026-12-01T05:59:59Z"},
+        {**_alert(4, "mcp", "1.0"), "createdAt": "2026-12-02T06:00:01Z"},
+    ]
+    assert [alert["number"] for alert in retrieve_dependabot_alerts._filter_created_within(alerts, 24, now=now)] == [
+        1,
+        2,
+    ]
+
+
+def test_creation_window_rejects_naive_timestamp() -> None:
+    now = datetime(2026, 12, 2, 6, tzinfo=UTC)
+    alerts = [{**_alert(1, "mcp", "1.0"), "createdAt": "2026-12-01T06:00:00"}]
+    with pytest.raises(ValueError, match="without a timezone"):
+        retrieve_dependabot_alerts._filter_created_within(alerts, 24, now=now)
+
+
+def test_main_filters_alerts_before_github_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    github_output = tmp_path / "github_output"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(github_output))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "retrieve_dependabot_alerts.py",
+            "--output",
+            "report.md",
+            "--output-json",
+            "alerts.json",
+            "--created-within-hours",
+            "24",
+        ],
+    )
+    monkeypatch.setattr(retrieve_dependabot_alerts, "_get_github_token", lambda: "token")
+    monkeypatch.setattr(
+        retrieve_dependabot_alerts,
+        "_list_alerts",
+        lambda *_args: [
+            {**_alert(1, "recent", "1.0"), "createdAt": datetime.now(UTC).isoformat()},
+            {**_alert(2, "old", "1.0"), "createdAt": "2000-01-01T00:00:00Z"},
+        ],
+    )
+    retrieve_dependabot_alerts.main()
+    assert github_output.read_text(encoding="utf-8") == "packages=recent\npatches=recent>=1.0\n"
+    assert "created within 24 hours" in (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert [item["number"] for item in json.loads((tmp_path / "alerts.json").read_text(encoding="utf-8"))] == [1]
+
+
+@pytest.mark.parametrize("hours", ["0", "-1", "1.5"])
+def test_creation_window_rejects_invalid_hours(monkeypatch: pytest.MonkeyPatch, hours: str) -> None:
+    monkeypatch.setattr(sys, "argv", ["retrieve_dependabot_alerts.py", "--created-within-hours", hours])
+    with pytest.raises(SystemExit):
+        retrieve_dependabot_alerts.parse_args()
 
 
 def test_main_returns_overall_suggested_patches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

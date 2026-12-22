@@ -103,9 +103,9 @@ Create the solution definition.
   ``instance_created`` tracks whether a Mechanical instance is currently running, and
   ``output_handle`` stores the downloaded ``solve.out`` file.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mechanical_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :lines: 33-35
     :dedent:
 
@@ -118,34 +118,34 @@ Create the solution definition.
   * ``download_output_file`` is decorated with ``@instance`` and downloads the ``solve.out`` file produced by the solve, storing it in an ``EntityHandle`` field.
   * The ``launch_mechanical``, ``run_script``, ``download_output_file``, and ``shutdown_mechanical`` transactions pass ``enable_termination_event=True`` so the frontend can track their completion status.
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mechanical_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.launch_mechanical
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mechanical_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.upload_example_file_to_mechanical
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mechanical_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.initialize_variable_workflow
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mechanical_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.run_script
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mechanical_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.download_output_file
 
-  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/instance_management/mechanical_step.py
+  .. literalinclude:: ../../../../examples/src/saf/solutions/examples/solution/steps/instance_management/mechanical_step.py
     :language: python
-    :caption: solution/instance_management/mechanical_step.py
+    :caption: solution/steps/instance_management/mechanical_step.py
     :pyobject: MechanicalStep.shutdown_mechanical
 
 

@@ -46,7 +46,15 @@ if __name__ == "__main__":
         action="store_true",
         help="Whether to run Portal. If set, the portal UI will open instead of the solution UI.",
     )
-    parser.add_argument("--no-ui", action="store_true", help="Whether to run the UI server.")
+    parser.add_argument("--no-ui", action="store_true", help="Run the solution without the UI server.")
+    parser.add_argument(
+        "--no-project",
+        action="store_true",
+        help=(
+            "Do not create or select a project at startup. Requires --no-ui or --portal and cannot be used "
+            "with --project-display-name."
+        ),
+    )
     parser.add_argument(
         "--browser",
         action="store_true",
@@ -96,6 +104,7 @@ if __name__ == "__main__":
         browser=args.browser,
         streamlit_ui=args.streamlit_ui,
         input_project_display_name=args.project_display_name,
+        no_project=args.no_project,
         env_file=env_file,
         enable_automatic_project_migration=not args.no_automatic_project_migration,
         log_to_files=args.log_to_files,

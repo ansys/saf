@@ -29,6 +29,7 @@ GLOW_UI_MODULE = "GLOW_UI_MODULE"
 # Env vars for solution scaffolding
 _root_path = Path(__file__).resolve().parent.parent
 SOLUTION_TEMPLATE_PATH = _root_path / "_solutions" / "templates" / "solution"
+DEPLOYMENTS_TEMPLATE_PATH = _root_path / "_solutions" / "templates" / "deployments"
 DEFAULT_SOLUTION_NAME = "my_solution"
 DEFAULT_SOLUTION_DISPLAY_NAME = "My Solution"
 DEFAULT_UI_FRAMEWORK = "dash"
@@ -42,4 +43,5 @@ WORKSPACE_CLEAR_OPTIONS = ["hard", "soft"]
 
 # Others
 SAF_CLI_EXTERNAL_URL = "https://ansys.github.io/saf-cli-documentation"
+SAF_ARCHIVE_IGNORE_PATHS = "SAF_ARCHIVE_IGNORE_PATHS"
 SAF_DESKTOP_LOG_TO_FILES = "SAF_DESKTOP_LOG_TO_FILES"

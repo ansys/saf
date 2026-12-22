@@ -50,6 +50,7 @@ from ansys.saf.cli._config.const import (
     SAF_DESKTOP_LOG_TO_FILES,
 )
 from ansys.saf.cli._database.models import SolutionRegistry
+from ansys.saf.cli._solutions.deployment import PlannedFile
 from ansys.saf.cli._solutions.plugins import SafTemplate
 from ansys.saf.cli._utilities.solution_modules import get_solution_venv_bin_dir
 from tests.conftest import _generate_plugin, get_template_path, get_template_plugin_path
@@ -3142,4 +3143,52 @@ def test_saf_derives_glow_modules_when_not_in_env_file(
         mocked_subprocess=mocked_subprocess,
         mocked_solution_module=mocked_solution_module,
         mocked_solution_env=mocked_solution_env,
+    )
+
+
+@pytest.fixture
+def mocked_add_deployment() -> Generator[MagicMock, None, None]:
+    planned = [
+        PlannedFile("deployments/Dockerfile", "", Path("Dockerfile"), "created"),
+        PlannedFile("deployments/standalone/compose.yaml", "", Path("compose.yaml"), "replaced"),
+        PlannedFile("deployments/standalone/.env", "", Path(".env"), "unchanged"),
+    ]
+    with patch("ansys.saf.cli._cli.main.add_deployment_to_solution", return_value=planned) as mock_add_deployment:
+        yield mock_add_deployment
+
+
+@pytest.mark.parametrize("ui_framework", ["dash", "none"])
+@pytest.mark.parametrize("deployment_type", ["single-container", "multi-container"])
+def test_add_deployment(
+    mocked_stored_solution: SolutionRegistry,
+    mocked_add_deployment: MagicMock,
+    deployment_type: str,
+    ui_framework: str,
+):
+    result = CliRunner().invoke(saf, ["add-deployment", "--type", deployment_type, "--ui-framework", ui_framework])
+
+    assert result.exit_code == 0
+    mocked_add_deployment.assert_called_once_with(
+        mocked_stored_solution.name,
+        mocked_stored_solution.root_dir,
+        deployment_type,
+        ui_framework,
+    )
+    assert "deployments/Dockerfile: created\n" in result.output
+    assert "deployments/standalone/compose.yaml: replaced (previous version moved to .bak)\n" in result.output
+    assert "deployments/standalone/.env: unchanged\n" in result.output
+
+
+def test_add_deployment_defaults_to_single_container_and_dash(
+    mocked_stored_solution: SolutionRegistry,
+    mocked_add_deployment: MagicMock,
+):
+    result = CliRunner().invoke(saf, ["add-deployment"], input="\n\n")
+
+    assert result.exit_code == 0
+    mocked_add_deployment.assert_called_once_with(
+        mocked_stored_solution.name,
+        mocked_stored_solution.root_dir,
+        "single-container",
+        "dash",
     )

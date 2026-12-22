@@ -411,3 +411,36 @@ def test_rollback_requires_snapshot(
 
     with pytest.raises(RuntimeError, match="Cannot rollback before taking a snapshot"):
         manager._rollback_newly_created_files_and_empty_dirs()
+
+
+def _fail_after_writing(tmp_path: Path, new_files: list[Path]) -> None:
+    manager = BackupManager(
+        tmp_path, "test_solution", "saf.solutions", files_to_backup=[(path, tmp_path) for path in new_files]
+    )
+
+    def _write_and_fail() -> None:
+        with manager:
+            for new_file in new_files:
+                _create_file(new_file, "new content")
+            raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        _write_and_fail()
+
+
+def test_rollback_removes_new_parent_dirs(tmp_path: Path):
+    deployments = tmp_path / "deployments"
+
+    _fail_after_writing(tmp_path, [deployments / "Dockerfile", deployments / "standalone" / "compose.yaml"])
+
+    assert not deployments.exists()
+
+
+def test_rollback_keeps_preexisting_parent_dirs(tmp_path: Path):
+    deployments = tmp_path / "deployments"
+    (deployments / "standalone").mkdir(parents=True)
+
+    _fail_after_writing(tmp_path, [deployments / "standalone" / "compose.yaml", deployments / "external" / ".env"])
+
+    assert sorted(path.name for path in deployments.iterdir()) == ["standalone"]
+    assert not any((deployments / "standalone").iterdir())

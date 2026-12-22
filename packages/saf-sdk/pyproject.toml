@@ -105,5 +105,16 @@ all = [
   "ansys-saf-desktop-orchestrator==1.15.0",
 ]
 
+[dependency-groups]
+test = [
+  "packaging>=24,<27",
+  "pytest>=9.0.3,<10",
+]
+
 [tool.setuptools]
 py-modules = [ ]
+
+[tool.pytest]
+addopts = [ "--strict-config", "--strict-markers", "--import-mode=importlib" ]
+norecursedirs = [ ".venv", "dist", "tmp*", ".git" ]
+testpaths = [ "tests" ]

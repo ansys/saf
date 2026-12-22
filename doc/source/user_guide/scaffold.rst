@@ -148,6 +148,9 @@ The solution template creates a ready-to-develop solution that includes:
 * Setup scripts for environment configuration
 * UI components (if selected)
 
+It does not include Docker Compose deployment files. Add them later with :ref:`ug-add-deployment`. The generated
+``.github/workflows/build-image.yml`` workflow builds from ``deployments/Dockerfile`` when that file exists.
+
 
 .. _ug-scaffold-solution-structure:
 
@@ -171,23 +174,13 @@ is not retained in the generated solution.
   │   ├── labeler.yml             # Automatic PR labeling rules
   │   ├── labels.yml              # Repository label definitions
   │   └── workflows/              # CI/CD pipeline definitions
+  │       ├── build-image.yml     # Build container images when deployments/Dockerfile exists
   │       ├── build-release.yml   # Build installer and publish releases
   │       └── label.yml           # Label automation workflow
   │
   ├── .vscode/                    # VS Code workspace settings
   │   ├── extensions.json         # Recommended extensions for contributors
   │   └── launch.json             # Debug configurations for backend and frontend
-  │
-  ├── deployments/                # Deployment configurations for on-premise and containerized environments
-  │   ├── Dockerfile              # Container image definition for the solution
-  │   ├── distributed-deployment-template/
-  │   │   └── compose.yaml        # Docker Compose for distributed (multi-container) deployment
-  │   ├── standalone/
-  │   │   └── compose.yaml        # Docker Compose for standalone deployment
-  │   ├── standalone-with-hps/
-  │   │   └── compose.yaml        # Docker Compose with HPS job submission support
-  │   └── standalone-with-minerva/
-  │       └── compose.yaml        # Docker Compose with Minerva data management integration
   │
   ├── doc/                        # Sphinx documentation for the solution
   │   ├── .vale.ini               # Vale linter configuration for documentation style
@@ -255,6 +248,8 @@ is not retained in the generated solution.
   ├── README.md                   # Project overview and quick start
   ├── tox.ini                     # Tox environments for testing, linting, and doc builds
   └── uv.lock                     # Resolved dependencies for the UV-based solution
+
+To add Docker Compose deployment files, see :ref:`ug-add-deployment`.
 
 
 

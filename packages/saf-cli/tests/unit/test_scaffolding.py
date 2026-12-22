@@ -92,7 +92,6 @@ def test_create_solution(tmp_path: Path, ui_framework: str, namespace: str):
     expected_solution_package_name = "my-solution-without-ui"
     expected_solution_definition_class_name = "MySolutionWithoutUiSolution"
     expected_version = "0.0.0"
-    expected_docker_name = "my-solution-without-ui_0-0-0"
     saf_executable = Path(sys.executable).parent / ("saf.exe" if platform.system() == "Windows" else "saf")
     expected_saf_cli_version = subprocess.check_output([saf_executable, "--version"], text=True).strip()
 
@@ -138,11 +137,7 @@ def test_create_solution(tmp_path: Path, ui_framework: str, namespace: str):
     assert "[tool.uv]" in pyproject_content
     assert f'[saf-cli-version]\nsaf-cli-version = "{expected_saf_cli_version}"' in pyproject_content
 
-    dockerfile_content = (tmp_path / solution_name / "deployments" / "Dockerfile").read_text()
-    assert "uv==0.13.4" in dockerfile_content
-    assert "COPY ../../pyproject.toml ../../uv.lock /app/" in dockerfile_content
-    assert "RUN uv sync --frozen --no-default-groups" in dockerfile_content
-    assert "poetry" not in dockerfile_content.lower()
+    assert not (tmp_path / solution_name / "deployments").exists()
 
     lock = tomllib.loads((tmp_path / solution_name / "uv.lock").read_text(encoding="utf-8"))
     solution_packages = [package for package in lock["package"] if package["source"] == {"editable": "."}]
@@ -150,36 +145,6 @@ def test_create_solution(tmp_path: Path, ui_framework: str, namespace: str):
     assert solution_packages[0]["name"] == f"{namespace_to_pkg_name(namespace)}-{expected_solution_package_name}"
     assert solution_packages[0]["version"] == expected_version
     assert solution_packages[0]["dependencies"] == [{"name": "ansys-saf-sdk"}]
-
-    # Check content of docker-compose.yaml and .env
-    for configuration in [
-        "standalone",
-        "standalone-with-hps",
-        "distributed-deployment-template",
-        "external",
-    ]:
-        deployment_dir = tmp_path / solution_name / "deployments" / configuration
-
-        # APP_NAME in .env should be set to the docker name
-        env_content = (deployment_dir / ".env").read_text()
-        assert f"APP_NAME={expected_docker_name}" in env_content
-
-        docker_compose_content = (deployment_dir / "compose.yaml").read_text()
-        # compose project name uses the APP_NAME env var
-        assert "name: ${APP_NAME}" in docker_compose_content
-        if configuration == "external":
-            assert "build:" not in docker_compose_content
-            assert "pull_policy: never" in docker_compose_content
-        else:
-            assert "dockerfile: deployments/Dockerfile" in docker_compose_content
-        # service names are now generic (no docker-name prefix)
-        if configuration != "distributed-deployment-template":
-            assert "postgresql:" in docker_compose_content
-        assert "  api:" in docker_compose_content
-        if ui_framework != "none":
-            assert "  ui:" in docker_compose_content
-        else:
-            assert "  ui:" not in docker_compose_content
 
 
 def _scaffold_pyproject(tmp_path: Path, ui_framework: str) -> dict[str, Any]:

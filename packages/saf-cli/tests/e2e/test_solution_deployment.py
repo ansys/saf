@@ -15,6 +15,7 @@
 # limitations under the License.
 
 from collections.abc import Generator
+from enum import Enum
 from pathlib import Path
 import re
 import subprocess
@@ -31,9 +32,11 @@ from ansys.saf.testing.selenium import (
     wait_for_element_and_click,
     wait_for_expected_property,
 )
+from tests.conftest import prepare_poetry_solution
 from tests.e2e.conftest import (
     InstallSolution,
     NewSolution,
+    add_deployment,
     add_hps_extra_to_solution,
     check_solution_launched_correctly,
     check_ui_is_functional,
@@ -86,6 +89,13 @@ def _run_docker_command(command: list[str], cwd: Path) -> None:
         )
 
 
+# For each GLOW deployment tested: the saf add-deployment --type value, and the services running the solution.
+DEPLOYMENTS = {
+    "SingleContainer": ("single-container", ("app",)),
+    "MultiContainer": ("multi-container", ("api", "ui")),
+}
+
+
 @pytest.fixture
 def deployment_ui_path_prefix(request: pytest.FixtureRequest) -> str:
     """Path prefix under which the solution UI is served, as done behind a reverse proxy."""
@@ -101,12 +111,13 @@ def setup_deployment(
     tmp_path: Path,
     session_solution_namespace: str,
     deployment_ui_path_prefix: str,
+    deployment_type: Enum,
 ) -> Generator[tuple[str | None, str | None], None, None]:
     """Creates a new solution, starts Docker Compose, yields ports, then tears down."""
 
     # Create a new solution
     param = cast("tuple[bool, str] | str", request.param)
-    result_via_file, deployment_type = param if isinstance(param, tuple) else (False, param)
+    result_via_file, template = param if isinstance(param, tuple) else (False, param)
     solution_name = "my_solution"
     new_solution(
         ["--solution-name", solution_name, "--namespace", session_solution_namespace],
@@ -114,9 +125,10 @@ def setup_deployment(
         cwd=tmp_path,
     )
     solution_dir = tmp_path / solution_name
+    add_deployment(solution_name, DEPLOYMENTS[deployment_type.value][0])
     configure_docker_extra_packages(solution_dir)
-    compose_file = Path(solution_dir / "deployments" / deployment_type / "compose.yaml")
-    env_path = solution_dir / "deployments" / deployment_type / ".env"
+    compose_file = Path(solution_dir / "deployments" / template / "compose.yaml")
+    env_path = solution_dir / "deployments" / template / ".env"
 
     if not compose_file.exists():
         raise FileNotFoundError(f"Docker Compose file not found: {compose_file}")
@@ -134,11 +146,11 @@ def setup_deployment(
     if result_via_file:
         monkeypatch.setenv("MACHINE_IP", "host.docker.internal")
         configure_solution_to_store_result_in_file(solution_dir, solution_name, session_solution_namespace)
-        if deployment_type == "standalone-with-hps":
+        if template == "standalone-with-hps":
             # Install the selected groups before adding the HPS extra.
             install_solution([solution_name, "-d", "desktop"])
             add_hps_extra_to_solution(solution_dir, solution_name)
-    elif deployment_type == "standalone-with-hps":
+    elif template == "standalone-with-hps":
         # ensure that HPS hostname is reachable from the solution container
         monkeypatch.setenv("MACHINE_IP", "host.docker.internal")
         # Install the selected groups before configuring HPS.
@@ -156,11 +168,11 @@ def setup_deployment(
         subprocess.run(["docker", "compose", "-f", str(compose_file), "down", "-v"], check=True, cwd=compose_dir)
 
 
-@pytest.mark.parametrize("deployment_type", ["DockerCompose"], indirect=True)
-@pytest.mark.usefixtures("deployment_type")
+@pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)
 @pytest.mark.parametrize("setup_deployment", ["standalone"], indirect=True)
 def test_solution_standalone_deployment(
     setup_deployment: tuple[str, str],
+    deployment_type: Enum,
     selenium_webdriver: WebDriver,
     tmp_path: Path,
 ):
@@ -170,7 +182,7 @@ def test_solution_standalone_deployment(
 
     api_port, ui_port = setup_deployment
     compose = tmp_path / "my_solution" / "deployments" / "standalone" / "compose.yaml"
-    for service in ("api", "ui"):
+    for service in DEPLOYMENTS[deployment_type.value][1]:
         subprocess.run(
             ["docker", "compose", "-f", str(compose), "exec", "-T", service, "uv", "lock", "--check", "--offline"],
             check=True,
@@ -182,10 +194,59 @@ def test_solution_standalone_deployment(
     check_otel(selenium_webdriver)
 
 
-@pytest.mark.parametrize("deployment_type", ["DockerCompose"], indirect=True)
-@pytest.mark.usefixtures("deployment_type")
+@pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)
+def test_poetry_solution_standalone_deployment(
+    new_solution: NewSolution,
+    install_solution: InstallSolution,
+    deployment_type: Enum,
+    selenium_webdriver: WebDriver,
+    tmp_path: Path,
+):
+    """A Poetry-based solution builds and runs from the Dockerfile written by ``saf add-deployment``."""
+    solution_name = "poetry_solution"
+    new_solution(["--solution-name", solution_name, "--namespace", "saf.solutions"], input_str="\n\n", cwd=tmp_path)
+    solution_dir = tmp_path / solution_name
+    prepare_poetry_solution(solution_dir)
+    # Lock and install with Poetry, as a Poetry-based solution is when a deployment is added to it.
+    install_solution([solution_name, "-d", "desktop"])
+    add_deployment(solution_name, DEPLOYMENTS[deployment_type.value][0])
+    configure_docker_extra_packages(solution_dir)
+    compose_file = solution_dir / "deployments" / "standalone" / "compose.yaml"
+    api_port, ui_port = get_solution_container_ports(compose_file.parent / ".env")
+    assert api_port is not None
+    assert ui_port is not None
+
+    _run_docker_command(
+        ["docker", "compose", "-f", str(compose_file), "up", "--detach", "--build", "--wait", "--wait-timeout", "300"],
+        compose_file.parent,
+    )
+    try:
+        for service in DEPLOYMENTS[deployment_type.value][1]:
+            _run_docker_command(
+                [
+                    "docker",
+                    "compose",
+                    "-f",
+                    str(compose_file),
+                    "exec",
+                    "--no-TTY",
+                    service,
+                    "poetry",
+                    "check",
+                    "--lock",
+                ],
+                compose_file.parent,
+            )
+        project_ui_url = check_solution_launched_correctly(api_port, ui_port)
+        check_ui_is_functional(selenium_webdriver, project_ui_url=project_ui_url)
+    finally:
+        _run_docker_command(["docker", "compose", "-f", str(compose_file), "down", "--volumes"], compose_file.parent)
+
+
+@pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)
 def test_uv_solution_compose_variants_build_and_start(
     new_solution: NewSolution,
+    deployment_type: Enum,
     tmp_path: Path,
 ):
     """Build and start every generated Compose variant from the same UV-locked solution."""
@@ -196,6 +257,8 @@ def test_uv_solution_compose_variants_build_and_start(
         cwd=tmp_path,
     )
     solution_root = tmp_path / solution_name
+    container_type, services = DEPLOYMENTS[deployment_type.value]
+    add_deployment(solution_name, container_type)
     configure_docker_extra_packages(solution_root)
 
     standalone_dir = solution_root / "deployments" / "standalone"
@@ -250,7 +313,7 @@ def test_uv_solution_compose_variants_build_and_start(
                 "      retries: 20\n"
                 "    networks:\n"
                 "      - external-network\n"
-                "  api:\n"
+                f"  {services[0]}:\n"
                 "    depends_on:\n"
                 "      postgresql:\n"
                 "        condition: service_healthy\n",
@@ -260,7 +323,7 @@ def test_uv_solution_compose_variants_build_and_start(
         network_created = False
         try:
             if variant == "external":
-                for service in ("api", "ui"):
+                for service in services:
                     image = f"{app_name}-{service}"
                     _run_docker_command(
                         ["docker", "image", "tag", image, f"{image}:{app_image_version}"],
@@ -274,7 +337,7 @@ def test_uv_solution_compose_variants_build_and_start(
                 network_created = True
             _run_docker_command(up_command, deployment_dir)
 
-            for service in ("api", "ui"):
+            for service in services:
                 _run_docker_command(
                     [
                         *compose_command,
@@ -297,8 +360,7 @@ def test_uv_solution_compose_variants_build_and_start(
                 _run_docker_command(["docker", "network", "rm", external_network], deployment_dir)
 
 
-@pytest.mark.parametrize("deployment_type", ["DockerCompose"], indirect=True)
-@pytest.mark.usefixtures("deployment_type")
+@pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)
 @pytest.mark.parametrize("deployment_ui_path_prefix", ["/my-solution/"], indirect=True)
 @pytest.mark.parametrize("setup_deployment", ["standalone"], indirect=True)
 def test_solution_standalone_deployment_with_ui_path_prefix(
@@ -338,8 +400,7 @@ def test_solution_standalone_deployment_with_ui_path_prefix(
     assert selenium_webdriver.current_url == f"{project_ui_url}/first-step"
 
 
-@pytest.mark.parametrize("deployment_type", ["DockerCompose"], indirect=True)
-@pytest.mark.usefixtures("deployment_type")
+@pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)
 @pytest.mark.parametrize("instance_system_type", [pytest.param("HPS", marks=pytest.mark.use_hps)], indirect=True)
 @pytest.mark.parametrize("setup_deployment", ["standalone-with-hps"], indirect=True)
 def test_solution_standalone_deployment_with_hps(
@@ -357,8 +418,7 @@ def test_solution_standalone_deployment_with_hps(
     check_otel(selenium_webdriver)
 
 
-@pytest.mark.parametrize("deployment_type", ["DockerCompose"], indirect=True)
-@pytest.mark.usefixtures("deployment_type")
+@pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)
 @pytest.mark.parametrize(
     "setup_deployment",
     [(True, "standalone")],
@@ -377,8 +437,7 @@ def test_solution_standalone_deployment_using_get_data_with_url_substitution(
     )
 
 
-@pytest.mark.parametrize("deployment_type", ["DockerCompose"], indirect=True)
-@pytest.mark.usefixtures("deployment_type")
+@pytest.mark.parametrize("deployment_type", list(DEPLOYMENTS), indirect=True)
 @pytest.mark.parametrize("instance_system_type", [pytest.param("HPS", marks=pytest.mark.use_hps)], indirect=True)
 @pytest.mark.usefixtures("instance_system_type")
 @pytest.mark.parametrize("setup_deployment", [(True, "standalone-with-hps")], indirect=True)

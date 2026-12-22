@@ -1,10 +1,17 @@
 # Deployment Options
 
-The solution template provides several deployment options, each designed for specific use cases and environments. All deployments use Docker Compose for containerization.
+All deployments use Docker Compose.
+
+`saf add-deployment --type` selects one of these variants:
+
+- `single-container` (default): the API and the UI run in one `<APP_NAME>-app` container.
+- `multi-container`: the API and the UI run in separate `<APP_NAME>-api` and `<APP_NAME>-ui` containers.
+
+Both variants use this `Dockerfile`. The `compose.yaml` in each folder is the variant you chose.
 
 | Deployment | Builds images locally? | Notes |
 |------------|-----------------------|-------|
-| `standalone/` | Yes | Single-host deployment; builds `solution_api` and `solution_ui` from `Dockerfile`. |
+| `standalone/` | Yes | Single-host deployment. Builds the solution images from `Dockerfile`. |
 | `standalone-with-hps/` | Yes | Same as `standalone/` plus HPS integration. |
 | `distributed-deployment-template/` | Yes | Multi-host deployment behind Traefik. |
 | `external/` | **No** | Consumes pre-built images already present in the local Docker registry. Intended for environments without access to the private PyPI source used to build the images. See below. |
@@ -13,8 +20,8 @@ The solution template provides several deployment options, each designed for spe
 
 The `external/` recipe does not build any image. It expects the following images to be already loaded in the local Docker registry:
 
-- `<APP_NAME>-api:<APP_IMAGE_VERSION>`
-- `<APP_NAME>-ui:<APP_IMAGE_VERSION>` (only when a UI framework is enabled)
+- `single-container`: `<APP_NAME>-app:<APP_IMAGE_VERSION>`
+- `multi-container`: `<APP_NAME>-api:<APP_IMAGE_VERSION>` and, only when a UI framework is enabled, `<APP_NAME>-ui:<APP_IMAGE_VERSION>`
 
 `APP_NAME` and `APP_IMAGE_VERSION` are defined in [`external/.env`](./external/.env).
 

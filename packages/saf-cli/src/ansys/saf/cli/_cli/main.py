@@ -58,6 +58,13 @@ from ansys.saf.cli._solutions.add_step import (
     step_name_exists,
 )
 from ansys.saf.cli._solutions.backend_detection import enable_backend_deprecation_warnings
+from ansys.saf.cli._solutions.deployment import (
+    BACKUP_SUFFIX,
+    DEFAULT_DEPLOYMENT_TYPE,
+    DEPLOYMENT_TYPES,
+    DeploymentType,
+    add_deployment_to_solution,
+)
 from ansys.saf.cli._solutions.environment import InstallError, setup_environment
 from ansys.saf.cli._solutions.plugins import list_available_templates, resolve_template
 from ansys.saf.cli._solutions.scaffolding import create_solution
@@ -880,6 +887,50 @@ def add_step(
                 ui_framework,
                 saf_step_template,
             )
+    except Exception as e:
+        _generic_exception_handler(e)
+
+
+@saf.command(short_help="Add Docker deployment files to an existing solution.")
+@click.argument("solution", type=str, default="")
+@click.option(
+    "--type",
+    "deployment_type",
+    prompt="What is the deployment type?",
+    default=DEFAULT_DEPLOYMENT_TYPE,
+    type=click.Choice(DEPLOYMENT_TYPES),
+    show_choices=True,
+    help="single-container runs the API and UI in one container; multi-container runs them in separate containers.",
+)
+@click.option(
+    "--ui-framework",
+    type=click.Choice(UI_FRAMEWORKS),
+    prompt=UI_PROMPT,
+    show_choices=False,
+    default=DEFAULT_UI_FRAMEWORK,
+    help="Type of solution UI.",
+)
+def add_deployment(solution: str, deployment_type: DeploymentType, ui_framework: str):
+    """Add Docker deployment files to an existing solution.
+
+    SOLUTION: The name of a registered Solution, or the path to a solution directory (relative or absolute).
+    When specifying a path, it must point to the root dir of the solution, which contains the src directory. If left
+    empty, the current working directory is assumed to be the root dir of a solution. When using a path or left empty,
+    if the resolved directory is a valid solution directory, the solution is registered in the database.
+    """
+    try:
+        stored_solution, _ = _resolve_input_solution(solution)
+        planned = add_deployment_to_solution(
+            stored_solution.name,
+            stored_solution.root_dir,
+            deployment_type,
+            ui_framework,
+        )
+        for file in planned:
+            note = f" (previous version moved to {BACKUP_SUFFIX})" if file.action == "replaced" else ""
+            click.secho(f"{file.relative_path}: {file.action}{note}")
+    except click.ClickException:
+        raise
     except Exception as e:
         _generic_exception_handler(e)
 

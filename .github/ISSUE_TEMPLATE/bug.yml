@@ -114,7 +114,8 @@ body:
     id: other-configuration
     attributes:
       label: '⚙️ Other relevant configuration'
-      description: Any other relevant configuration (environment variables, settings...). Remove sensitive data.
+      description: Any other relevant configuration (environment variables, settings...).
+        Remove sensitive data.
     validations:
       required: false
 
@@ -167,7 +168,8 @@ body:
     id: fixed-in
     attributes:
       label: '🩹 Fixed in'
-      description: Give the version of the package (ansys-saf-sdk, ansys-saf-cli...) the bug has been fixed.
+      description: Give the version of the package (ansys-saf-sdk, ansys-saf-cli...)
+        the bug has been fixed.
       placeholder:
     validations:
       required: false

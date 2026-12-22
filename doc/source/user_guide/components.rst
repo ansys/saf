@@ -134,6 +134,7 @@ scaffolding to packaging.
   - ``saf run``—launch the solution locally (API + UI + ...). Uses the ``ansys-saf-desktop-orchestrator`` package under the hood.
   - ``saf build``—generate a standalone desktop installer. Uses the ``ansys-saf-desktop-installer`` package under the hood.
   - ``saf add-step``—add a new step from a template plugin. Uses the ``ansys-saf-templates`` package under the hood.
+  - ``saf add-deployment``—add Docker deployment files to an existing solution
   - ``saf execute``—run arbitrary commands inside the solution's environment
   - ``saf archive``—create a ``.saf`` source archive
 

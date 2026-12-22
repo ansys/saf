@@ -33,7 +33,7 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT_HTTP}
       - OTEL_RESOURCE_ATTRIBUTES=service.name.override=${APP_NAME}-api
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:50000/health" ]
+      test: ["CMD", "curl", "-f", "http://localhost:50000/health"]
       interval: 5s
       retries: 20
     volumes:
@@ -88,7 +88,7 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT_HTTP}
       - OTEL_RESOURCE_ATTRIBUTES=service.name.override=${APP_NAME}-ui
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:50001/health" ]
+      test: ["CMD", "curl", "-f", "http://localhost:50001/health"]
       interval: 5s
       retries: 20
     volumes:

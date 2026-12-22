@@ -133,17 +133,6 @@ EXPECTED_SOLUTION_TEMPLATE_STRUCTURE = [
     # .vscode
     ".vscode/extensions.json",
     ".vscode/launch.json",
-    # deployments
-    "deployments/Dockerfile",
-    "deployments/README.md",
-    "deployments/distributed-deployment-template/.env",
-    "deployments/distributed-deployment-template/compose.yaml",
-    "deployments/external/.env",
-    "deployments/external/compose.yaml",
-    "deployments/standalone/.env",
-    "deployments/standalone/compose.yaml",
-    "deployments/standalone-with-hps/.env",
-    "deployments/standalone-with-hps/compose.yaml",
     # doc
     "doc/source/_static/css/custom.css",
     "doc/source/conf.py",
@@ -282,6 +271,38 @@ def check_agents_file(
     assert ("--ui-framework dash" in content) == is_dash
     assert ("Dash" in content) == is_dash
     assert ("without a bundled UI framework" in content) != is_dash
+
+
+################################################# Solution Deployment #################################################
+
+# Complete expected file structure written by saf add-deployment, for both deployment types.
+# This list must be kept in sync with the deployment template at:
+#   src/ansys/saf/cli/_solutions/templates/deployments/{{cookiecutter.__solution_name}}/deployments/
+EXPECTED_DEPLOYMENT_STRUCTURE = [
+    "deployments/Dockerfile",
+    "deployments/README.md",
+    "deployments/healthcheck.sh",
+    "deployments/supervisord.conf",
+    "deployments/distributed-deployment-template/.env",
+    "deployments/distributed-deployment-template/compose.yaml",
+    "deployments/external/.env",
+    "deployments/external/compose.yaml",
+    "deployments/standalone/.env",
+    "deployments/standalone/compose.yaml",
+    "deployments/standalone-with-hps/.env",
+    "deployments/standalone-with-hps/compose.yaml",
+]
+
+
+def check_deployment_structure(solution_root_dir: Path, expected_backups: set[str] | None = None) -> None:
+    """Check that deployments/ has exactly EXPECTED_DEPLOYMENT_STRUCTURE, plus a .bak for each expected_backups path."""
+    deployments_dir = solution_root_dir / "deployments"
+    assert deployments_dir.is_dir()
+    expected_files = set(EXPECTED_DEPLOYMENT_STRUCTURE) | {f"{path}.bak" for path in expected_backups or set()}
+    actual_files = {
+        file.relative_to(solution_root_dir).as_posix() for file in deployments_dir.rglob("*") if file.is_file()
+    }
+    assert expected_files == actual_files
 
 
 ################################################ Solution Installation ################################################

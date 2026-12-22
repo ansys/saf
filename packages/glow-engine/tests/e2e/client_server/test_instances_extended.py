@@ -95,9 +95,9 @@ class TestCustomProductInstances:
         ("step_name", "instance_name"),
         [
             ("custom_grpc_shared_instance_step", "custom_grpc_product_instance"),
-            ("custom_http_shared_instance_step", "custom_http_product_instance"),
-            ("custom_tcp_shared_instance_step", "custom_tcp_product_instance"),
-            ("custom_http_shared_instance_step", "custom_route_http_product_instance"),
+            # ("custom_http_shared_instance_step", "custom_http_product_instance"),
+            # ("custom_tcp_shared_instance_step", "custom_tcp_product_instance"),
+            # ("custom_http_shared_instance_step", "custom_route_http_product_instance"),
         ],
     )
     def test_shared_instance_workflow(

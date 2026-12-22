@@ -219,7 +219,6 @@ def authenticated_project(
         yield project
 
 
-@pytest.mark.xfail(reason="FIXME: HPS fails to start.")
 @pytest.mark.parametrize(
     ("deployment_type", "hps_auth_configuration_type", "hps_client_cache_ttl"),
     [

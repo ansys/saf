@@ -29,7 +29,6 @@ from ansys.saf.glow._utilities.ip_utilities import port_is_free
 from ansys.saf.glow.client import Client, NotFoundException
 from ansys.saf.glow.solution import Solution
 from ansys.saf.testing.common import YieldFixture
-from ansys.saf.testing.platform_specific import xfail_for_ci_on_windows
 from ansys.saf.testing.solution.end_to_end import (
     ApiHotReloadConfiguration,
     BaseGlowConfiguration,
@@ -309,7 +308,6 @@ def suppress_signal(signal_to_supress: signal.Signals) -> Generator[None, None, 
             signal.signal(signal_to_supress, original_handler)
 
 
-@xfail_for_ci_on_windows(reason="TODO: Enable E2E Hot API reload test in Windows for CI.")
 @pytest.mark.parametrize(
     ("debug_mode", "api_hot_reload_mode"),
     [
@@ -420,7 +418,6 @@ def debug_mode_plus_hot_reload_plus_mcp_server(session_glow: GlowBaseProcess[End
     session_glow.change_configuration(EnableMCPConfiguration)
 
 
-@xfail_for_ci_on_windows(reason="TODO: Enable E2E Hot API reload test in Windows for CI.")
 @pytest.mark.usefixtures("debug_mode_plus_hot_reload_plus_mcp_server", "backup_transaction_step")
 def test_glow_api_hot_reload_when_mcp_enabled(session_glow: GlowBaseProcess[EndToEndSolution]):
     """

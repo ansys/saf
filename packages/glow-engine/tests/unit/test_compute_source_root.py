@@ -26,7 +26,6 @@ from ansys.saf.glow._utilities.compute_source_root import compute_source_root
 import ansys.saf.glow.solution  # references __init__.py
 
 
-@pytest.mark.xfail(reason="recent flakiness")
 @pytest.mark.parametrize(
     "module",
     [

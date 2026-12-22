@@ -1079,14 +1079,59 @@ Step 5: Update SAF and project workflows
    ``tests`` (in addition to the project's main dependencies). If Poetry installs
    other groups by default, add them to the UV command or configure the same UV
    defaults. Review lock, publish, and source-management commands separately.
-#. Apply the command mappings above consistently across all project automation.
-   In particular:
+#. Apply the command mappings above consistently across project automation:
 
-   * **CI workflows:** replace Poetry-specific setup and commands with the
-     corresponding UV commands from the table above. Update dependency
-     installation, command execution, lockfile checks, build steps, cache
-     keys, and references from ``poetry.lock`` to ``uv.lock``. Preserve the
-     same Python versions and dependency groups.
+   * **CI workflows:** replace Poetry-specific commands with the corresponding
+     UV commands from the table above and update action inputs that select the
+     dependency manager. SAF's ``saf-build`` action supports both Poetry and UV;
+     use ``use-uv: true`` for a UV workflow and remove Poetry-only inputs such as
+     ``poetry-version`` and the Poetry version variable. Update test actions in
+     the same way, preserve the existing Python versions and dependency groups,
+     and update cache keys and references from ``poetry.lock`` to ``uv.lock``.
+
+     The following example shows the corresponding CI configuration:
+
+     .. grid:: 2
+        :gutter: 3
+
+        .. grid-item-card:: Poetry
+
+           .. code-block:: yaml
+
+              env:
+                POETRY_VERSION: "2.5.1"
+
+              - name: Build
+                uses: ansys/saf-devops/saf-build@v1
+                with:
+                  python-version: ${{ env.MAIN_PYTHON_VERSION }}
+                  poetry-version: ${{ env.POETRY_VERSION }}
+                  dependencies-source: "build-system"
+
+              - name: Run tests
+                uses: ansys/actions/tests-pytest@v11
+                with:
+                  python-version: ${{ matrix.python-version }}
+                  group-dependencies-name: "tests,ui"
+
+        .. grid-item-card:: UV
+
+           .. code-block:: yaml
+
+              - name: Build
+                uses: ansys/saf-devops/saf-build@v1
+                with:
+                  python-version: ${{ env.MAIN_PYTHON_VERSION }}
+                  use-uv: true
+                  dependencies-source: "build-system"
+
+              - name: Run tests
+                uses: ansys/actions/tests-pytest@v11
+                with:
+                  python-version: ${{ matrix.python-version }}
+                  use-uv: true
+                  optional-dependencies-name: ""
+                  group-dependencies-name: "tests,ui"
 
    * **Container and Docker files:** replace Poetry installation and
      configuration with UV setup. Copy ``uv.lock`` instead of ``poetry.lock``,

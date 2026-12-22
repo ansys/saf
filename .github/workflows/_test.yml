@@ -348,8 +348,10 @@ jobs:
           docker-version: ${{ matrix.docker-version }}
           dot-net-version: '8.0.8'
           hps-version: ${{ (matrix.install-hps == 'true' && env.USE_MOON == 'false')
-            && 'v1.2.217' || '' }}
+            && 'v1.5.12' || '' }}
           working-directory: ${{ needs.configure-tests.outputs.working-directory }}
+          # Sources: HPS 1.5.12 Compose and Dockerfiles; saf-testing E2E and optional Keycloak Dockerfiles;
+          # saf-cli deployment templates (PostgreSQL, Python 3.12, and Aspire Dashboard).
           images-to-pull: >
             [
                 {
@@ -357,60 +359,91 @@ jobs:
                     "private_image": "postgres:16.0"
                 },
                 {
-                    "image": "bitnamilegacy/postgresql:17",
-                    "private_image": "postgres:17"
+                    "image": "postgres:18.4",
+                    "private_image": "postgres:18.4"
                 },
                 {
                     "image": "eqalpha/keydb:alpine_x86_64_v6.3.3",
                     "private_image": "keydb:alpine_x86_64_v6.3.3"
                 },
                 {
-                    "image": "influxdb:1.8.10",
-                    "private_image": "influxdb:1.8.10"
+                    "image": "influxdb:1.8.10-alpine",
+                    "private_image": "influxdb:1.8.10-alpine"
                 },
                 {
                     "image": "quay.io/keycloak/keycloak:26.1.3",
                     "private_image": "keycloak:26.1.3"
                 },
                 {
-                    "image": "openfga/openfga:v1.8.16",
-                    "private_image": "openfga:v1.8.16"
+                    "image": "quay.io/keycloak/keycloak:26.3.5",
+                    "private_image": "keycloak:26.3.5"
                 },
                 {
-                    "image": "traefik:v3.3",
-                    "private_image": "traefik:v3.3"
+                    "image": "openfga/openfga:v1.16.0",
+                    "private_image": "openfga:v1.16.0"
+                },
+                {
+                    "image": "traefik:v3.7.1",
+                    "private_image": "traefik:v3.7.1"
+                },
+                {
+                    "image": "python:3.13-slim-bookworm",
+                    "private_image": "python:3.13-slim-bookworm"
+                },
+                {
+                    "image": "debian:bookworm-slim",
+                    "private_image": "debian:bookworm-slim"
+                },
+                {
+                    "image": "alpine:3.23.4",
+                    "private_image": "alpine:3.23.4"
+                },
+                {
+                    "image": "nginx:stable-alpine3.23-slim",
+                    "private_image": "nginx:stable-alpine3.23-slim"
+                },
+                {
+                    "image": "mcr.microsoft.com/dotnet/aspire-dashboard:9.1.0",
+                    "private_image": "aspire-dashboard:9.1.0"
+                },
+                {
+                    "image": "python:3.12-slim",
+                    "private_image": "python:3.12-slim"
+                },
+                {
+                    "image": "python:${{ inputs.python-version }}-slim",
+                    "private_image": "python:${{ inputs.python-version }}-slim"
                 }
             ]
 
-      - name: Allow legacy Docker API clients for HPS
-        # HPS bundles Traefik v3.3, whose Docker provider uses API 1.24. Docker 29+ rejects
-        # it by default, so Traefik cannot route HPS services (for example, Keycloak).
-        if: ${{ matrix.install-hps == 'true' && runner.os == 'Linux' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          min_api_version=$(docker version --format '{{.Server.MinAPIVersion}}')
-          if [ "$(printf '%s\n' "$min_api_version" 1.24 | sort -V | tail -n 1)" = "1.24" ]; then
-            echo "Docker already accepts API 1.24 (minimum: $min_api_version)."
-            exit 0
-          fi
-          daemon_config=/etc/docker/daemon.json
-          if sudo test -s "$daemon_config"; then
-            sudo cat "$daemon_config" > /tmp/daemon.json
-          else
-            echo '{}' > /tmp/daemon.json
-          fi
-          jq '. + {"min-api-version": "1.24"}' /tmp/daemon.json | sudo tee "$daemon_config" > /dev/null
-          rm /tmp/daemon.json
-          sudo systemctl restart docker
-          timeout 60 bash -c 'until docker info > /dev/null 2>&1; do sleep 1; done'
-          docker version --format 'Server API {{.Server.APIVersion}} (min {{.Server.MinAPIVersion}})'
+      # - name: Allow legacy Docker API clients for HPS
+      #   # Docker 29+ rejects clients using API 1.24 by default.
+      #   if: ${{ matrix.install-hps == 'true' && runner.os == 'Linux' }}
+      #   shell: bash
+      #   run: |
+      #     set -euo pipefail
+      #     min_api_version=$(docker version --format '{{.Server.MinAPIVersion}}')
+      #     if [ "$(printf '%s\n' "$min_api_version" 1.24 | sort -V | tail -n 1)" = "1.24" ]; then
+      #       echo "Docker already accepts API 1.24 (minimum: $min_api_version)."
+      #       exit 0
+      #     fi
+      #     daemon_config=/etc/docker/daemon.json
+      #     if sudo test -s "$daemon_config"; then
+      #       sudo cat "$daemon_config" > /tmp/daemon.json
+      #     else
+      #       echo '{}' > /tmp/daemon.json
+      #     fi
+      #     jq '. + {"min-api-version": "1.24"}' /tmp/daemon.json | sudo tee "$daemon_config" > /dev/null
+      #     rm /tmp/daemon.json
+      #     sudo systemctl restart docker
+      #     timeout 60 bash -c 'until docker info > /dev/null 2>&1; do sleep 1; done'
+      #     docker version --format 'Server API {{.Server.APIVersion}} (min {{.Server.MinAPIVersion}})'
 
       - name: Install HPS (Moon)
         if: ${{ env.USE_MOON == 'true' && matrix.install-hps == 'true' }}
         uses: $/.github/actions/install-hps
         with:
-          hps-version: 'v1.2.217'
+          hps-version: 'v1.5.12'
           package: ${{ inputs.library-name }}
 
       - name: Install dependencies

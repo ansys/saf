@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from typing import Any
 
 import click
 import httpx2
@@ -35,7 +36,7 @@ from ansys.saf.testing._solution.deployment import is_containerized_deployment
 
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 
-HPS_DEPLOYMENTS_VERSION = "v1.2.217"
+HPS_DEPLOYMENTS_VERSION = "v1.5.12"
 DEST_ROOT_DIR = Path.cwd() / "hps_deployment" / HPS_DEPLOYMENTS_VERSION
 
 HPS_DEPLOYMENTS_REPOSITORY = str(os.getenv("HPS_DEPLOYMENTS_REPOSITORY"))
@@ -147,9 +148,7 @@ def _assign_execution_rights(exe: Path):
         subprocess.run(cmd, check=True)
 
 
-def configuring_keycloak():  # noqa: C901
-    print("Configuring HPS Keycloak...")
-
+def _configure_keycloak_action_tokens(keycloak_config_data: dict[str, Any]) -> None:
     # To use the HPS client with a refresh token, we need to replace the keycloak service with
     # the image keycloak-action-token:26.3.5.
 
@@ -177,13 +176,20 @@ def configuring_keycloak():  # noqa: C901
     with HPS_DEPLOYMENTS_COMPOSE.open("w", encoding="utf-8") as docker_compose_file:
         yaml.safe_dump(docker_compose_content, docker_compose_file, sort_keys=False, indent=2)
 
-    keycloak_config = HPS_DEPLOYMENTS_DIRECTORY / "config" / "keycloak" / "realm.json"
-    if not keycloak_config.is_file():
-        raise RuntimeError(f"keycloak config doesn't exist at {keycloak_config}")
+    # Add the client role "manage-job-access-token" to enable the usage of action tokens.
+    users = keycloak_config_data["users"]
+    found = False
+    for u in users:
+        service_account_client_id = u.get("serviceAccountClientId", None)
+        if service_account_client_id and service_account_client_id == "rep-impersonation":
+            u["clientRoles"]["rep-impersonation"].append("manage-job-access-token")
+            found = True
+            break
+    if not found:
+        raise RuntimeError("invalid keycloak config. Couldn't find rep-impersonation client service account.")
 
-    with keycloak_config.open("r") as f:
-        keycloak_config_data = json.load(f)
 
+def _configure_keycloak_test_redirects(keycloak_config_data: dict[str, Any]) -> None:
     # Add testing URI to valid redirect URIs.
     clients = keycloak_config_data["clients"]
     found = False
@@ -196,9 +202,12 @@ def configuring_keycloak():  # noqa: C901
     if not found:
         raise RuntimeError("invalid keycloak config. Couldn't find rep-jms-web client.")
 
+
+def _configure_keycloak_glow_audience(keycloak_config_data: dict[str, Any]) -> None:
     # The GLOW Client needs to have a token that also includes "rep-jms-web" as audience in order to be validated
     # properly when accessing GLOW's API. That is why we need to add a new protocol mapper to the KeyCloak
     # rep-impersonation client.
+    clients = keycloak_config_data["clients"]
     found = False
     for c in clients:
         if c["clientId"] == "rep-impersonation":
@@ -223,17 +232,20 @@ def configuring_keycloak():  # noqa: C901
     if not found:
         raise RuntimeError("invalid keycloak config. Couldn't find rep-impersonation client.")
 
-    # Add the client role "manage-job-access-token" to enable the usage of action tokens.
-    users = keycloak_config_data["users"]
-    found = False
-    for u in users:
-        service_account_client_id = u.get("serviceAccountClientId", None)
-        if service_account_client_id and service_account_client_id == "rep-impersonation":
-            u["clientRoles"]["rep-impersonation"].append("manage-job-access-token")
-            found = True
-            break
-    if not found:
-        raise RuntimeError("invalid keycloak config. Couldn't find rep-impersonation client service account.")
+
+def configuring_keycloak():
+    print("Configuring HPS Keycloak...")
+
+    keycloak_config = HPS_DEPLOYMENTS_DIRECTORY / "config" / "keycloak" / "realm.json"
+    if not keycloak_config.is_file():
+        raise RuntimeError(f"keycloak config doesn't exist at {keycloak_config}")
+
+    with keycloak_config.open("r") as f:
+        keycloak_config_data = json.load(f)
+
+    # _configure_keycloak_action_tokens(keycloak_config_data)
+    _configure_keycloak_test_redirects(keycloak_config_data)
+    # _configure_keycloak_glow_audience(keycloak_config_data)
 
     with keycloak_config.open("w") as f:
         json.dump(keycloak_config_data, f, indent=4)
@@ -491,11 +503,6 @@ def configuring_scalar(
     scaling_config_data["compute_resource_sets"][0]["backend"]["evaluator_exe"] = str(HPS_EVALUATOR_EXECUTABLE_PATH)
 
     scaling_config_data["compute_resource_sets"][0]["available_resources"]["platform"] = platform.system().lower()
-    # There is a bug when shutting down instances where the evaluator is not liberated even if the job is aborted,
-    # thus we accumulate zombie instances until we reach this num_instances/cores maximum and then every future
-    # test/job will fail due to no evaluator available. Reduce this number to 1-4 once the bug is fixed.
-    scaling_config_data["compute_resource_sets"][0]["available_resources"]["num_cores"] = 100
-    scaling_config_data["compute_resource_sets"][0]["available_resources"]["num_instances"] = 100
 
     available_applications = scaling_config_data["compute_resource_sets"][0]["available_applications"]
 
@@ -517,23 +524,6 @@ def configuring_scalar(
     generated_scaling_config.unlink()
 
 
-def update_postgres_image():
-    """
-    Update the postgres service image in the docker-compose.yaml file.
-    The old image 'bitnami/postgresql:17' is no longer available, so we must use 'bitnamilegacy/postgresql:17' instead.
-
-    TODO: Remove this function once HPS is upgraded to version 1.3.300 or later, where this workaround will no longer
-    be necessary.
-    """
-
-    old_image = "bitnami/postgresql:17"
-    new_image = "bitnamilegacy/postgresql:17"
-    content = HPS_DEPLOYMENTS_COMPOSE.read_text()
-    if f"image: {old_image}" in content:
-        content = content.replace(f"image: {old_image}", f"image: {new_image}")
-        HPS_DEPLOYMENTS_COMPOSE.write_text(content)
-
-
 @cli.command()
 def install_hps():
     """Install HPS."""
@@ -550,7 +540,6 @@ def install_hps():
     configuring_keycloak()
     configuring_hps_deployment()
     configuring_scalar()
-    update_postgres_image()
 
 
 @cli.command()

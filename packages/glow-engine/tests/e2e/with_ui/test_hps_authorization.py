@@ -168,8 +168,8 @@ def token_to_obtain_hps_access_and_refresh_tokens(
         deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer)
         and hps_auth_configuration_type is HpsTokenPassThroughAuth
     ):
-        # The values of client_id and client_secret are included by default in the HPS deployment v1.2.217. They can be
-        # found in the file hps_deployment/v1.2.217/docker-compose-customer/config/keycloak/realm.json as the last item
+        # The values of client_id and client_secret are included by default in the HPS deployment v1.5.12. They can be
+        # found in the file hps_deployment/v1.5.12/docker-compose-customer/config/keycloak/realm.json as the last item
         # of the list under the "clients" key.
         body = {
             "client_id": "rep-impersonation",

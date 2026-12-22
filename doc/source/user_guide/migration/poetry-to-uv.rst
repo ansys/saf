@@ -1083,8 +1083,9 @@ Step 5: Update SAF and project workflows
 
    * **CI workflows:** replace Poetry-specific commands with the corresponding
      UV commands from the table above and update action inputs that select the
-     dependency manager. SAF's ``saf-build`` action supports both Poetry and UV;
-     use ``use-uv: true`` for a UV workflow and remove Poetry-only inputs such as
+     dependency manager. The ``saf-build`` action supports both Poetry and UV
+     starting from version ``v1.5.0``, so use ``v1.5.0`` or later. Set
+     ``use-uv: true`` for a UV workflow and remove Poetry-only inputs such as
      ``poetry-version`` and the Poetry version variable. Update test actions in
      the same way, preserve the existing Python versions and dependency groups,
      and update cache keys and references from ``poetry.lock`` to ``uv.lock``.
@@ -1102,14 +1103,14 @@ Step 5: Update SAF and project workflows
                 POETRY_VERSION: "2.5.1"
 
               - name: Build
-                uses: ansys/saf-devops/saf-build@v1
+                uses: ansys/saf-devops/saf-build@v1.5.0
                 with:
                   python-version: ${{ env.MAIN_PYTHON_VERSION }}
                   poetry-version: ${{ env.POETRY_VERSION }}
                   dependencies-source: "build-system"
 
               - name: Run tests
-                uses: ansys/actions/tests-pytest@v11
+                uses: ansys/actions/tests-pytest@v11.0.0
                 with:
                   python-version: ${{ matrix.python-version }}
                   group-dependencies-name: "tests,ui"
@@ -1119,14 +1120,14 @@ Step 5: Update SAF and project workflows
            .. code-block:: yaml
 
               - name: Build
-                uses: ansys/saf-devops/saf-build@v1
+                uses: ansys/saf-devops/saf-build@v1.5.0
                 with:
                   python-version: ${{ env.MAIN_PYTHON_VERSION }}
                   use-uv: true
                   dependencies-source: "build-system"
 
               - name: Run tests
-                uses: ansys/actions/tests-pytest@v11
+                uses: ansys/actions/tests-pytest@v11.0.0
                 with:
                   python-version: ${{ matrix.python-version }}
                   use-uv: true

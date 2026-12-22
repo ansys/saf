@@ -22,6 +22,7 @@ from datetime import datetime
 from pathlib import Path
 import re
 import shutil
+import sys
 
 import toml
 from ansys_sphinx_theme import ansys_favicon, get_version_match  # pyright: ignore[reportMissingImports]
@@ -46,6 +47,8 @@ if not configuration_file.exists():
 
 configuration = toml.load(configuration_file)
 
+sys.path.insert(0, str(Path(__file__).parent / "_ext"))
+
 project_name = configuration["project"]["name"]
 version = configuration["project"]["version"]
 copyright = f"©{datetime.now().year} ANSYS, Inc. All rights reserved."
@@ -65,6 +68,7 @@ extensions = [
     "sphinx.ext.graphviz",
     "sphinxcontrib.mermaid",
     "sphinx_gallery.gen_gallery",
+    "saf_blog",
 ]
 
 # ---------------------------------------------------------------------------
@@ -97,6 +101,7 @@ html_css_files = [
     "css/custom.css",
     "css/carousel.css",
     "css/landing_page_banner.css",
+    "css/blog.css",
     "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css",
     "https://fonts.googleapis.com/icon?family=Material+Icons",
 ]
@@ -104,6 +109,7 @@ html_js_files = [
     "js/sidebar-always-expanded.js",
     "js/sdI_button_ref_tooltips.js",
     "js/primary-sidebar-sticky-offset.js",
+    "js/blog.js",
 ]
 templates_path = ["_templates"]
 source_suffix = ".rst"
@@ -134,7 +140,6 @@ exclude_patterns = [
     "deployment/desktop/obfuscate_solution.rst",
     "about/**",
     "toc_tree.rst",
-    "blog/recent_posts.rst",
 ]
 
 todo_include_todos = os.environ.get("SAF_DOCS_INCLUDE_TODOS", "0") == "1"
@@ -156,7 +161,7 @@ html_theme_options = {
     "show_source_button": False,
     "use_edit_page_button": False,
     "check_switcher": False,
-    "header_links_before_dropdown": 7,
+    "header_links_before_dropdown": 8,
     # "additional_breadcrumbs": [
     #     ("PyAnsys", "https://docs.pyansys.com/"),
     # ],
@@ -193,7 +198,7 @@ html_theme_options = {
         "user_guide/frontend/dash/dash_templates/index": [],
         "user_guide/best_practices/index": [],
         "user_guide/migration/index": [],
-        "blog/index": [],
+        "blog": [],
         "api/index": [],
         "technology_radar/index": [],
     },
@@ -202,6 +207,7 @@ html_theme_options = {
 
 html_sidebars = {
     "index": [],
+    "blog": ["blog_sidebar.html"],
 }
 
 if str(os.getenv("DISABLE_GITHUB_URL_LINK")).lower() != "true":

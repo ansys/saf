@@ -1,0 +1,19 @@
+{# Copyright (C) 2026 ANSYS, Inc. and/or its affiliates.
+   SPDX-License-Identifier: Apache-2.0 #}
+<form id="blog-filters" class="ast-sidebar-widget" aria-label="Blog filters" hidden>
+  <h2>Filters</h2>
+  {% for field, filter in blog_filters.items() %}
+  {% if filter['values'] %}
+  <details open>
+    <summary>{{ filter.title | e }}</summary>
+    <fieldset>
+      <legend class="visually-hidden">{{ filter.title | e }}</legend>
+      {% for value in filter['values'] %}
+      <label><input type="checkbox" name="{{ field | e }}" value="{{ value | e }}"> {{ value | e }}</label>
+      {% endfor %}
+    </fieldset>
+  </details>
+  {% endif %}
+  {% endfor %}
+  <button type="reset" class="sd-btn sd-btn-outline-primary">Clear filters</button>
+</form>

@@ -470,6 +470,7 @@ def configuring_scalar(
         raise RuntimeError(f"scalar executable doesn't exist at {HPS_SCALING_EXECUTABLE_PATH}")
 
     _assign_execution_rights(HPS_SCALING_EXECUTABLE_PATH)
+    _assign_execution_rights(HPS_EVALUATOR_EXECUTABLE_PATH)
 
     subprocess.check_output(
         [
@@ -486,27 +487,29 @@ def configuring_scalar(
     with generated_scaling_config.open("r") as f:
         scaling_config_data = json.load(f)
 
-    _assign_execution_rights(HPS_EVALUATOR_EXECUTABLE_PATH)
-
+    # For faster testing, speeding up picking up jobs
     scaling_config_data["main_loop_interval"] = 5
 
+    # Required when HPS is not on localhost
     if hps_external_name:
         scaling_config_data["services"]["rep_url"] = f"https://{hps_external_name}:8443/hps"
         scaling_config_data["services"]["otel_exporter_url"] = f"https://{hps_external_name}:4317"
         scaling_config_data["services"]["monitor_url"] = f"grpcs://{hps_external_name}:8443"
 
+    # Required for scaler login
     scaling_config_data["credentials"]["username"] = "repadmin"
     scaling_config_data["credentials"]["password"] = "repadmin"
     scaling_config_data["credentials"]["client_id"] = "rep-cli"
+    # Required for passing login credentials to the evaluator
+    scaling_config_data["enable_impersonation"] = False
 
+    # Configure evaluator
     scaling_config_data["compute_resource_sets"][0]["backend"]["shared_dir"] = tempfile.mkdtemp(prefix="hps_")
     scaling_config_data["compute_resource_sets"][0]["backend"]["evaluator_exe"] = str(HPS_EVALUATOR_EXECUTABLE_PATH)
-
     scaling_config_data["compute_resource_sets"][0]["available_resources"]["platform"] = platform.system().lower()
 
-    available_applications = scaling_config_data["compute_resource_sets"][0]["available_applications"]
-
     # Add custom applications to HPS Scaling configuration
+    available_applications = scaling_config_data["compute_resource_sets"][0]["available_applications"]
     _add_local_python_as_hps_application(available_applications)
     _add_mechanical_as_hps_application(available_applications)
     _add_aedt_as_hps_application(available_applications)

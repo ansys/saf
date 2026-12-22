@@ -91,9 +91,10 @@ def setup_environment(
     hps_client_cache_ttl: float | None,
 ):
     with pytest.MonkeyPatch().context() as mp:
-        # most hps env var from glow are needed for the client, so let's add them.
-        for env_name, env_value in hps_auth_configuration_type(deployment_type).env_vars_to_configure.env_vars.items():
-            if env_value:
+        # Add shared HPS settings to the test process; API/UI-only paths may not exist on the host.
+        auth_env_vars = hps_auth_configuration_type(deployment_type).env_vars_to_configure
+        for env_name, env_value in auth_env_vars.env_vars.items():
+            if env_value and env_name not in auth_env_vars.only_api and env_name not in auth_env_vars.only_ui:
                 mp.setenv(env_name, env_value)
 
         mp.setenv("GLOW_HPS_HOST", hps_host)
@@ -129,12 +130,10 @@ def exit_module(session_glow: GlowBaseProcess[EndToEndSolution]):
 
 @pytest.fixture(scope="session")
 def install_hps_certificates(certificates_directory: Path):
-    # In order to be able to use verified https connection from within docker and the client,
-    # we need to copy the content of the ca.crt into the caroot used by python (i.e. the certifi module)
+    ssl_cert_file = os.environ.get("SSL_CERT_FILE")
     cacert_pem = Path(certifi.where())
     cacert_pem_bk = cacert_pem.with_suffix(".bk")
     if cacert_pem_bk.exists():
-        # previous test run did not clean up properly
         shutil.move(cacert_pem_bk, cacert_pem)
     shutil.copy(cacert_pem, cacert_pem_bk)
     hps_ca_cert = certificates_directory / "ca.crt"
@@ -143,18 +142,20 @@ def install_hps_certificates(certificates_directory: Path):
     if cert_content not in cacert_pem_content:
         cacert_pem.write_text(cacert_pem_content + "\n" + cert_content)
 
-    # By default, traefik is using HPS_DEPLOYMENTS / "config" / "certificates" / "server_docker.localhost.crt"
-    # This is defined in HPS_DEPLOYMENTS / "config" / "traefik" / "dynamic" / "tls_setup.yml"
-    # Since we want to use  self generated certificate issued to hpst_host, we need to modify tls_setup.yml
-    # to reference the self generated certificates.
+    # The configure_hps_deployment_traefik_tls_setup fixture selects server.crt in tls_setup.yml.
     server_crt = certificates_directory / "server.crt"
     server_key = certificates_directory / "server.key"
     shutil.copy(server_crt, HPS_CERTIFICATES_DIR)
     shutil.copy(server_key, HPS_CERTIFICATES_DIR)
+    os.environ["SSL_CERT_FILE"] = str(cacert_pem)
     yield
     (HPS_CERTIFICATES_DIR / "server.crt").unlink(missing_ok=True)
     (HPS_CERTIFICATES_DIR / "server.key").unlink(missing_ok=True)
     shutil.move(cacert_pem_bk, cacert_pem)
+    if ssl_cert_file is None:
+        del os.environ["SSL_CERT_FILE"]
+    else:
+        os.environ["SSL_CERT_FILE"] = ssl_cert_file
 
 
 @pytest.fixture

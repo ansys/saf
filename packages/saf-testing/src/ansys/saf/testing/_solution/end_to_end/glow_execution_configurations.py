@@ -582,18 +582,21 @@ class HpsTokenPassThroughAuth(HpsAuthConfiguration):
 
     @property
     def env_vars_to_configure(self) -> EnvVars:
-        return EnvVars(
-            env_vars={
-                "GLOW_HPS_CLIENT_ID": "rep-impersonation",
-                "GLOW_HPS_KC_REALM": "rep",
-                "GLOW_HPS_KC_RELATIVE_PATH": "auth",
-                "GLOW_AUTH_ISSUER_URL": f"https://{self._hps_host}:8443/hps/auth/realms/rep",
-                "GLOW_AUTH_DISABLED": "False",
-                "GLOW_AUTH_CLIENT_ID": "rep-jms-web",
-                "GLOW_HPS_HOST": f"{self._hps_host}",
-                "GLOW_HPS_PORT": "8443",
-            },
-        )
+        env_vars: dict[str, str | None] = {
+            "GLOW_HPS_CLIENT_ID": "rep-impersonation",
+            "GLOW_HPS_KC_REALM": "rep",
+            "GLOW_HPS_KC_RELATIVE_PATH": "auth",
+            "GLOW_AUTH_ISSUER_URL": f"https://{self._hps_host}:8443/hps/auth/realms/rep",
+            "GLOW_AUTH_DISABLED": "False",
+            "GLOW_AUTH_CLIENT_ID": "rep-jms-web",
+            "GLOW_HPS_HOST": self._hps_host,
+            "GLOW_HPS_PORT": "8443",
+        }
+        only_api = []
+        if is_containerized_deployment(self._deployment_type):
+            env_vars["SSL_CERT_FILE"] = "/certs/ca.crt"
+            only_api.append("SSL_CERT_FILE")
+        return EnvVars(env_vars=env_vars, only_api=only_api)
 
 
 # ================================================= [TRANSACTIONS] ================================================= #

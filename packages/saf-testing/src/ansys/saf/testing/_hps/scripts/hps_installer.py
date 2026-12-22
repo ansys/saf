@@ -245,7 +245,7 @@ def configuring_keycloak():
 
     # _configure_keycloak_action_tokens(keycloak_config_data)
     _configure_keycloak_test_redirects(keycloak_config_data)
-    # _configure_keycloak_glow_audience(keycloak_config_data)
+    _configure_keycloak_glow_audience(keycloak_config_data)
 
     with keycloak_config.open("w") as f:
         json.dump(keycloak_config_data, f, indent=4)

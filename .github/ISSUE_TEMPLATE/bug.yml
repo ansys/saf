@@ -12,7 +12,7 @@ body:
         ## ⚠️ Warning
         **Please do not share:**
         - Sensitive customer information or data
-        - Links to Ansys/Synopsys or any internal websites
+        - Links to internal websites
         - Confidential or proprietary information
 
         This is a public repository and all information submitted will be visible to everyone.
@@ -39,37 +39,116 @@ body:
     validations:
       required: true
 
-  - type: textarea
-    id: installed-packages
+  - type: dropdown
+    id: os
     attributes:
-      label: '📦 Installed packages and configuration'
-      description: |
-        Include the OS, affected SAF package versions, Python version (`python --version`),
-        and pip version (`python -m pip --version`), if applicable. Remove sensitive data.
-      placeholder: |
-        OS:
-        SAF packages and versions:
-        Python version:
-        pip version:
-        Other relevant configuration:
+      label: '💻 Operating system'
+      options:
+        - Windows
+        - Linux
+        - Other
     validations:
       required: true
 
   - type: input
-    id: support-ticket-ID
+    id: os-version
     attributes:
-      label: '📦 Support ticket ID'
-      description: Give the CRM ticket ID if it's not an internal defect.
-      placeholder:
+      label: '💻 Operating system version'
+      placeholder: Windows 11 23H2, Ubuntu 22.04...
     validations:
       required: false
 
   - type: input
-    id: found-in
+    id: python-version
     attributes:
-      label: '🐞 Found in'
-      description: Give the version number the bug has been found.
-      placeholder:
+      label: '🐍 Python version'
+      description: Output of `python --version`.
+      placeholder: 3.12.4
+    validations:
+      required: true
+
+  - type: dropdown
+    id: package-manager
+    attributes:
+      label: '📦 Package manager'
+      options:
+        - pip
+        - uv
+        - poetry
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: package-manager-version
+    attributes:
+      label: '📦 Package manager version'
+      description: Output of `pip --version`, `uv --version`, or `poetry --version`.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: deployment-mode
+    attributes:
+      label: '🚀 Deployment mode'
+      options:
+        - Desktop
+        - Docker
+        - Kubernetes
+        - Other / Not applicable
+    validations:
+      required: true
+
+  - type: textarea
+    id: installed-packages
+    attributes:
+      label: '📦 Installed packages'
+      description: |
+        List the installed packages and their versions, for example the output of
+        `uv pip list` or `pip list`. Remove sensitive data.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: other-configuration
+    attributes:
+      label: '⚙️ Other relevant configuration'
+      description: Any other relevant configuration (environment variables, settings...). Remove sensitive data.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: found-in-package
+    attributes:
+      label: '🐞 Found in package'
+      description: Select the package in which the bug has been found.
+      options:
+        - ansys-saf-sdk
+        - ansys-saf-cli
+        - ansys-saf-glow-engine
+        - ansys-saf-templates
+        - ansys-saf-testing
+        - ansys-saf-product-configuration
+        - ansys-saf-product-manager
+        - ansys-saf-projects-dashboard
+        - ansys-saf-desktop-installer
+        - ansys-saf-desktop-orchestrator
+        - ansys-solutions-dash-super-components
+        - ansys-bdm-api
+        - ansys-bdm-shared-volume
+        - ansys-iam-oidc
+        - solutions-manager (VS Code extension)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: found-in-version
+    attributes:
+      label: '🐞 Found in version'
+      description: Give the version of the package in which the bug has been found.
+      placeholder: 0.8.0
     validations:
       required: true
 
@@ -88,7 +167,7 @@ body:
     id: fixed-in
     attributes:
       label: '🩹 Fixed in'
-      description: Give the version number the bug has been fixed.
+      description: Give the version of the package (ansys-saf-sdk, ansys-saf-cli...) the bug has been fixed.
       placeholder:
     validations:
       required: false

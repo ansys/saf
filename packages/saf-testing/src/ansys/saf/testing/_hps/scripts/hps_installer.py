@@ -42,7 +42,6 @@ DEST_ROOT_DIR = Path.cwd() / "hps_deployment" / HPS_DEPLOYMENTS_VERSION
 HPS_DEPLOYMENTS_REPOSITORY = str(os.getenv("HPS_DEPLOYMENTS_REPOSITORY"))
 HPS_DEPLOYMENTS_ARTIFACT_NAME = "docker-compose-customer.tar.gz"
 HPS_DEPLOYMENTS_DIRECTORY = DEST_ROOT_DIR / HPS_DEPLOYMENTS_ARTIFACT_NAME.removesuffix(".tar.gz")
-HPS_DEPLOYMENTS_COMPOSE = HPS_DEPLOYMENTS_DIRECTORY / "docker-compose.yaml"
 HPS_DEPLOYMENTS_CONFIG = HPS_DEPLOYMENTS_DIRECTORY / ".env"
 
 # Evaluator and scalers should be fetched from the rep-deployments release, they are verified to work together.
@@ -155,25 +154,38 @@ def _configure_keycloak_action_tokens(keycloak_config_data: dict[str, Any]) -> N
     # Add environment variables related to this keycloak image
     keycloak_config_path = Path(__file__).parent / "keycloak" / ".env"
     print("Configuring HPS Deployment with new keycloak environment variables")
-    with HPS_DEPLOYMENTS_CONFIG.open("a") as config:
-        config.write("\n" + keycloak_config_path.read_text())
+    keycloak_environment = keycloak_config_path.read_text()
+    environment_files = [HPS_DEPLOYMENTS_CONFIG]
+    hps_config_backup = HPS_DEPLOYMENTS_CONFIG.with_suffix(".bak")
+    if hps_config_backup.is_file():
+        environment_files.append(hps_config_backup)
+    for environment_file in environment_files:
+        with environment_file.open("a+") as config:
+            config.seek(0)
+            if keycloak_environment not in config.read():
+                config.write("\n" + keycloak_environment)
 
-    # Build the new keycloak image
+    # Build the action-token provider image using the same tag as the HPS Keycloak override.
     keycloak_dockerfile = Path(__file__).parent / "keycloak" / "Dockerfile"
-    cmd = ["docker", "build", "-t", "keycloak-action-token:26.3.5", "."]
+    keycloak_service_path = Path(__file__).parent / "keycloak" / "service.yaml"
+    with keycloak_service_path.open("r") as keycloak_service_file:
+        keycloak_service_content = yaml.safe_load(keycloak_service_file)
+    keycloak_service = keycloak_service_content["keycloak"]
+    cmd = ["docker", "build", "-t", keycloak_service["image"], "."]
     try:
         subprocess.run(cmd, cwd=keycloak_dockerfile.parent, check=True)
     except subprocess.CalledProcessError as e:
         raise RuntimeError(f"Could not build the new Keycloak image: {e}") from None
 
-    # Update the keycloak service in the docker compose yaml.
-    with HPS_DEPLOYMENTS_COMPOSE.open("r") as docker_compose_file:
+    # HPS includes Keycloak from a separate compose file, so update that service directly instead of
+    # adding a conflicting keycloak service to the root compose file.
+    hps_keycloak_compose = HPS_DEPLOYMENTS_DIRECTORY / "config" / "keycloak" / "keycloak-compose.yaml"
+    with hps_keycloak_compose.open("r") as docker_compose_file:
         docker_compose_content = yaml.safe_load(docker_compose_file)
-    keycloak_service_path = Path(__file__).parent / "keycloak" / "service.yaml"
-    with keycloak_service_path.open("r") as keycloak_service_file:
-        keycloak_service_content = yaml.safe_load(keycloak_service_file)
-    docker_compose_content["services"].update(keycloak_service_content)
-    with HPS_DEPLOYMENTS_COMPOSE.open("w", encoding="utf-8") as docker_compose_file:
+    hps_keycloak_service = docker_compose_content["services"]["keycloak"]
+    hps_keycloak_service.update({key: value for key, value in keycloak_service.items() if key != "environment"})
+    hps_keycloak_service.setdefault("environment", {}).update(keycloak_service.get("environment", {}))
+    with hps_keycloak_compose.open("w", encoding="utf-8") as docker_compose_file:
         yaml.safe_dump(docker_compose_content, docker_compose_file, sort_keys=False, indent=2)
 
     # Add the client role "manage-job-access-token" to enable the usage of action tokens.
@@ -182,7 +194,9 @@ def _configure_keycloak_action_tokens(keycloak_config_data: dict[str, Any]) -> N
     for u in users:
         service_account_client_id = u.get("serviceAccountClientId", None)
         if service_account_client_id and service_account_client_id == "rep-impersonation":
-            u["clientRoles"]["rep-impersonation"].append("manage-job-access-token")
+            roles = u["clientRoles"]["rep-impersonation"]
+            if "manage-job-access-token" not in roles:
+                roles.append("manage-job-access-token")
             found = True
             break
     if not found:
@@ -211,22 +225,23 @@ def _configure_keycloak_glow_audience(keycloak_config_data: dict[str, Any]) -> N
     found = False
     for c in clients:
         if c["clientId"] == "rep-impersonation":
-            c["protocolMappers"].append(
-                {
-                    "name": "rep-jms-aud",
-                    "id": "673d45eb-6d07-424f-8eac-3ccf765edac4",
-                    "protocol": "openid-connect",
-                    "protocolMapper": "oidc-audience-mapper",
-                    "consentRequired": False,
-                    "config": {
-                        "included.client.audience": "rep-jms-web",
-                        "access.token.claim": "true",
-                        "id.token.claim": "true",
-                        "introspection.token.claim": "true",
-                        "lightweight.claim": "true",
+            if not any(mapper.get("name") == "rep-jms-aud" for mapper in c["protocolMappers"]):
+                c["protocolMappers"].append(
+                    {
+                        "name": "rep-jms-aud",
+                        "id": "673d45eb-6d07-424f-8eac-3ccf765edac4",
+                        "protocol": "openid-connect",
+                        "protocolMapper": "oidc-audience-mapper",
+                        "consentRequired": False,
+                        "config": {
+                            "included.client.audience": "rep-jms-web",
+                            "access.token.claim": "true",
+                            "id.token.claim": "true",
+                            "introspection.token.claim": "true",
+                            "lightweight.claim": "true",
+                        },
                     },
-                },
-            )
+                )
             found = True
             break
     if not found:
@@ -243,7 +258,7 @@ def configuring_keycloak():
     with keycloak_config.open("r") as f:
         keycloak_config_data = json.load(f)
 
-    # _configure_keycloak_action_tokens(keycloak_config_data)
+    _configure_keycloak_action_tokens(keycloak_config_data)
     _configure_keycloak_test_redirects(keycloak_config_data)
     _configure_keycloak_glow_audience(keycloak_config_data)
 

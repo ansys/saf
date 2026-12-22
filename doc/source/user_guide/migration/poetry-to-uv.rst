@@ -29,22 +29,25 @@ and installation methods. For example:
    # Linux
    curl -LsSf https://astral.sh/uv/install.sh | sh
 
-Open a new terminal if needed, then confirm UV is available:
+Before migrating, use UV version ``0.12.0`` or later. Check the UV version with:
 
 .. code-block:: console
 
    uv --version
 
-Before migrating, use SAF CLI version ``4.5.0`` or later, which supports UV.
-Check the CLI version with:
+Use SAF CLI version ``4.5.0`` or later, which supports UV. Check the SAF CLI
+version with:
 
 .. code-block:: console
 
    saf --version
 
-If you also build desktop installers for the migrated solution, use SAF
-desktop installer version ``1.20.0`` or later. Check the SAF release notes for
-any updated minimum-version requirements.
+For solutions using ``ansys-saf-sdk``, update the dependency to version ``0.8.0``
+or later as part of the migration, while preserving the extras used by the solution,
+such as ``desktop``, ``ui``, or ``build``. If the solution has not yet been upgraded
+to this SDK version, you can still migrate it to UV and use SAF desktop
+installer version ``1.20.0`` or later when building desktop installers. Check
+the SAF release notes for any updated minimum-version requirements.
 
 Before choosing an automated or manual approach, keep unchanged backups
 outside the solution root until the migrated solution passes validation. Back
@@ -1076,9 +1079,43 @@ Step 5: Update SAF and project workflows
    ``tests`` (in addition to the project's main dependencies). If Poetry installs
    other groups by default, add them to the UV command or configure the same UV
    defaults. Review lock, publish, and source-management commands separately.
-#. If present, update CI, scripts, containers, and onboarding instructions to
-   use the selected UV workflows. Ensure they install the same dependency
-   groups and use the same Python versions as before.
+#. Apply the command mappings above consistently across all project automation.
+   In particular:
+
+   * **CI workflows:** replace Poetry-specific setup and commands with the
+     corresponding UV commands from the table above. Update dependency
+     installation, command execution, lockfile checks, build steps, cache
+     keys, and references from ``poetry.lock`` to ``uv.lock``. Preserve the
+     same Python versions and dependency groups.
+
+   * **Container and Docker files:** replace Poetry installation and
+     configuration with UV setup. Copy ``uv.lock`` instead of ``poetry.lock``,
+     use the corresponding UV dependency-sync command from the table, and
+     replace ``poetry run`` commands with ``uv run`` equivalents.
+
+   * **Pre-commit and quality checks:** remove or replace Poetry-specific hooks,
+     such as Poetry validation hooks, and update exclusions and checks that
+     reference ``poetry.lock``. Use ``uv.lock`` and validate it with
+     ``uv lock --check``.
+
+   * **Scripts and developer tooling:** search Makefiles, shell scripts,
+     tox/nox configuration, release scripts, test scripts, and build helpers
+     for Poetry commands. Replace each command using the equivalent from the
+     table and preserve the original dependency groups and Python versions.
+
+   * **Documentation and onboarding:** update README files, contributor
+     documentation, setup instructions, and examples from Poetry to UV. Keep
+     historical references in changelogs unchanged.
+
+   * **SAF workflows:** after updating the project automation, follow the SAF
+     installation and packaging validation steps below. Confirm that SAF reports
+     ``uv`` as the dependency manager and test desktop or offline packaging
+     when applicable.
+
+   Make these changes in context rather than using a global text replacement.
+   A successful ``uv lock`` or ``uv sync`` does not verify that CI, packaging,
+   containers, and developer workflows have been migrated.
+
 
 Use SAF CLI and desktop installer versions that support UV. Then install the
 solution:

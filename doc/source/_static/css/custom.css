@@ -1325,10 +1325,8 @@ html.saf-redirect-page div.bd-article-container {
 
 /* ====================================== HEADER NAV ROW: BREADCRUMBS ====================================== */
 
-/* Hide the theme's in-article breadcrumbs; rendered in the header nav row instead */
-body:not(.page-index) .bd-header-article {
-    display: none !important;
-}
+/* The root docs hide the theme's in-article breadcrumbs in _templates/layout.html because
+   they render breadcrumbs in the header nav row. Package docs keep the in-article breadcrumbs. */
 
 /* Full-width row sitting between the header bar and the page grid. Sticky so it
    stays visible while scrolling; "top" is set by JS (primary-sidebar-sticky-offset.js)

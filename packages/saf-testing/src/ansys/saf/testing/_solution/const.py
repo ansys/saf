@@ -21,4 +21,5 @@ class TestProductInstanceSystemType(Enum):
 
     PIM = "PIM"
     HPS = "HPS"
+    HPSLite = "HPSLite"
     _MOCK = "_MOCK"

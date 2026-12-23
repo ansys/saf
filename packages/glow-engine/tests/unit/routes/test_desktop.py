@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 import pytest
 import pytest_mock
 
-from ansys.saf.glow._config.const import DatabaseType, ProductInstanceSystemType
+from ansys.saf.glow._config.const import DatabaseType, HpsType, ProductInstanceSystemType
 from ansys.saf.glow._config.settings import Settings
 from ansys.saf.glow._hps_auth.interactive_authenticator import HpsInteractiveAuthenticator
 from ansys.saf.glow._server.hps_auth_info import HpsAuthInfo
@@ -505,3 +505,20 @@ def test_hps_custom_params_used_on_token_refresh(
         client_id="custom_client",
         refresh_token="initial_refresh",
     )
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [{"glow_hps_type": HpsType.HPSLite, "glow_hps_url": "http://127.0.0.1:60551", "glow_hps_api_key": "key"}],
+    ids=["hps-lite"],
+    indirect=["settings"],
+)
+def test_get_hps_auth_info_for_hps_lite_does_not_ask_for_interactive_authentication(
+    settings: Settings,
+    client: TestClient,
+    mocker: pytest_mock.MockerFixture,
+):
+    mocked_interactive_auth = mocker.patch.object(HpsInteractiveAuthenticator, "acquire_token")
+    response = client.get("/desktop:hps-auth-info")
+    assert response.status_code == 200
+    mocked_interactive_auth.assert_not_called()

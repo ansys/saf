@@ -60,7 +60,12 @@ def test_pim_http_product_can_store_state_in_test_directory(
 
 @pytest.mark.parametrize(
     "instance_system_type",
-    [pytest.param("PIM", marks=pytest.mark.use_pim), pytest.param("HPS", marks=pytest.mark.use_hps), "_MOCK"],
+    [
+        pytest.param("PIM", marks=pytest.mark.use_pim),
+        pytest.param("HPS", marks=pytest.mark.use_hps),
+        pytest.param("HPSLite", marks=pytest.mark.use_hps_lite),
+        "_MOCK",
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize("product_name", ["custom-grpc-product", "custom-http-product", "custom-tcp-product"])
@@ -139,7 +144,7 @@ class TestProductInstanceSystem:
             match instance_system_type:
                 case TestProductInstanceSystemType._MOCK:  # pyright: ignore[reportPrivateUsage]
                     expected_exception = FileNotFoundError
-                case TestProductInstanceSystemType.HPS:
+                case TestProductInstanceSystemType.HPS | TestProductInstanceSystemType.HPSLite:
                     expected_exception = RuntimeError
                 case TestProductInstanceSystemType.PIM:
                     expected_exception = grpc.RpcError
@@ -169,7 +174,10 @@ class TestProductInstanceSystem:
         self,
         product_instance_system: IProductInstanceSystem,
         product_name: str,
+        instance_system_type: TestProductInstanceSystemType,
     ):
+        if instance_system_type == TestProductInstanceSystemType.HPSLite:
+            pytest.xfail("HpsLite runs one job definition at a time, and each instance has its own.")
         instance1 = product_instance_system.create_instance(
             product_name,
             JOB_DEFAULT_MAX_RUNNING_TIME,
@@ -196,7 +204,7 @@ class TestProductInstanceSystem:
         instance_system_type: TestProductInstanceSystemType,
         product_name: str,
     ):
-        if instance_system_type != TestProductInstanceSystemType.HPS:
+        if instance_system_type not in (TestProductInstanceSystemType.HPS, TestProductInstanceSystemType.HPSLite):
             pytest.skip(f"{instance_system_type.value} doesn't support max_execution_time yet.")
         original_task_definition_init = TaskDefinition.__init__  # type: ignore
 
@@ -221,7 +229,12 @@ class TestProductInstanceSystem:
 
 @pytest.mark.parametrize(
     "instance_system_type",
-    [pytest.param("PIM", marks=pytest.mark.use_pim), pytest.param("HPS", marks=pytest.mark.use_hps), "_MOCK"],
+    [
+        pytest.param("PIM", marks=pytest.mark.use_pim),
+        pytest.param("HPS", marks=pytest.mark.use_hps),
+        pytest.param("HPSLite", marks=pytest.mark.use_hps_lite),
+        "_MOCK",
+    ],
     indirect=True,
 )
 class TestProductInstanceSystemWrongInputs:
@@ -250,7 +263,7 @@ class TestProductInstanceSystemWrongInputs:
                     "The product instance system does not support custom-grpc-product in version 0. "
                     "Available versions: 1, 2, 222."
                 )
-            case TestProductInstanceSystemType.HPS:
+            case TestProductInstanceSystemType.HPS | TestProductInstanceSystemType.HPSLite:
                 expected_error_class = TimeoutError
                 expected_error_msg = "Timed out waiting for instance instances/custom-grpc-product"
             case TestProductInstanceSystemType.PIM:

@@ -13,21 +13,35 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 import json
 from enum import Enum
+import os
 from pathlib import Path
 import platform
 import shutil
-from typing import Any
+import time
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlparse
 
 import pytest
 
 from ansys.saf.testing._hps.process.hps_deployment_process import HpsDeploymentProcess
 from ansys.saf.testing._hps.process.hps_scaler_process import HpsScalerProcess
-from ansys.saf.testing._hps.scripts.hps_installer import HPS_DEPLOYMENTS_DIRECTORY, get_hps_external_name
+from ansys.saf.testing._hps.scripts.hps_installer import (
+    HPS_DEPLOYMENTS_DIRECTORY,
+    get_hps_applications,
+    get_hps_external_name,
+    get_installed_hps_lite_executable,
+)
 from ansys.saf.testing._pytest.pytest import is_marker_within_collected_tests
 from ansys.saf.testing._solution.const import TestProductInstanceSystemType
+
+if TYPE_CHECKING:
+    from ansys.hps.client import HpsLiteStatus  # pyright: ignore[reportMissingTypeStubs]
+
+HPS_LITE_PATH_ENV = "HPS_LITE_PATH"
+HPS_LITE_EVALUATOR_TIMEOUT = 60
 
 KEYCLOAK_CONFIG_FILE = HPS_DEPLOYMENTS_DIRECTORY / "config" / "keycloak" / "realm.json"
 KEYCLOAK_CONFIG_BACKUP_FILE = KEYCLOAK_CONFIG_FILE.with_suffix(".bak")
@@ -225,3 +239,116 @@ def hps_port(
 @pytest.fixture(scope="session")
 def hps_host(deployment_type: Enum) -> str:
     return get_hps_external_name(deployment_type)
+
+
+@pytest.fixture(scope="session")
+def is_hps_lite_enabled(request: pytest.FixtureRequest) -> bool:
+    return "not use_hps_lite" not in request.config.option.markexpr
+
+
+@pytest.fixture(scope="session")
+def hps_lite_executable() -> Path:
+    """The HpsLite executable: ``HPS_LITE_PATH`` if set, otherwise where ``moon run <project>:install-hps-lite``
+    puts it. Skips the test when there is none."""
+    executable = Path(os.environ[HPS_LITE_PATH_ENV]) if os.environ.get(HPS_LITE_PATH_ENV) else None
+    executable = executable or get_installed_hps_lite_executable()
+    if not executable.is_file():
+        pytest.skip(
+            f"HpsLite not found at {executable}. Run 'moon run <project>:install-hps-lite' or set HPS_LITE_PATH."
+        )
+    return executable
+
+
+def _wait_until(condition: Callable[[], bool], error: str) -> None:
+    deadline = time.monotonic() + HPS_LITE_EVALUATOR_TIMEOUT
+    while not condition():
+        if time.monotonic() >= deadline:
+            raise TimeoutError(error)
+        time.sleep(1)
+
+
+@pytest.fixture(scope="session")
+def hps_lite(
+    request: pytest.FixtureRequest,
+    hps_lite_executable: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Generator["HpsLiteStatus"]:
+    """Start an HpsLite with its own data directory, offer the test applications on its evaluator and stop it at the
+    end of the session. Yields its status (``url`` and ``api_key``).
+
+    The evaluator gets the same applications and environment as the Docker HPS scaler (see ``hps_scaler``): this
+    Python, the SAF Product Environment when a ``python_in_saf_product_environment`` fixture exists, and the installed
+    products. Tests that submit jobs also need ``hps_lite_env``.
+    """
+    from ansys.hps.client import HpsLite  # pyright: ignore[reportMissingTypeStubs]
+    from ansys.hps.client.rms import RmsApi  # pyright: ignore[reportMissingTypeStubs]
+    from ansys.hps.client.rms.models import (  # pyright: ignore[reportMissingTypeStubs]
+        ApplicationInfo,
+        EvaluatorConfigurationUpdate,
+    )
+
+    try:
+        saf_product_environment, python_in_saf_product_environment = request.getfixturevalue(
+            "python_in_saf_product_environment",
+        )
+    except pytest.FixtureLookupError:
+        saf_product_environment = None
+        python_in_saf_product_environment = None
+
+    launcher = HpsLite(executable=hps_lite_executable, data_dir=tmp_path_factory.mktemp("hps-lite"))
+    # The evaluator inherits this environment; GLOW's job scripts read it, as with the Docker HPS scaler.
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setenv("PYTHONPATH", str(request.config.rootpath))
+        if saf_product_environment is not None:
+            monkeypatch.setenv("SAF_PRODUCT_ENVIRONMENT", str(saf_product_environment))
+        status = launcher.run()
+    try:
+        rms = RmsApi(launcher.client())
+        _wait_until(
+            lambda: bool(rms.get_evaluators_count()),
+            "HpsLite started but its local evaluator did not register.",
+        )
+        evaluator_id = rms.get_evaluators()[0].id
+        test_applications = [
+            ApplicationInfo.model_validate(app) for app in get_hps_applications(python_in_saf_product_environment)
+        ]
+        test_keys = {(app.name, app.version) for app in test_applications}
+        applications = rms.get_evaluator_configuration(evaluator_id).applications or []
+        # Replace any auto-detected application with the same name and version.
+        applications = [app for app in applications if (app.name, app.version) not in test_keys]
+        rms.update_evaluator_configuration(
+            evaluator_id,
+            EvaluatorConfigurationUpdate.model_validate({"applications": [*applications, *test_applications]}),
+        )
+        _wait_until(
+            lambda: (
+                test_keys
+                <= {(app.name, app.version) for app in rms.get_evaluator_configuration(evaluator_id).applications or []}
+            ),
+            "The HpsLite evaluator did not apply the test applications.",
+        )
+        yield status
+    finally:
+        launcher.stop()
+
+
+@pytest.fixture(scope="session")
+def session_hps_lite(
+    request: pytest.FixtureRequest,
+    instance_system_type: TestProductInstanceSystemType | None,
+) -> "HpsLiteStatus | None":
+    """The HpsLite when the product instance system under test is HpsLite, started on first use, otherwise None.
+    The same as ``session_pim`` is for PIM."""
+    if instance_system_type != TestProductInstanceSystemType.HPSLite:
+        return None
+    return request.getfixturevalue("hps_lite")
+
+
+@pytest.fixture
+def hps_lite_env(hps_lite: "HpsLiteStatus", monkeypatch: pytest.MonkeyPatch) -> str:
+    """Point GLOW at the HpsLite for the test (``GLOW_HPS_*`` settings, for submitting HPS jobs). Returns its URL."""
+    url = urlparse(hps_lite.url)
+    monkeypatch.setenv("GLOW_HPS_TYPE", "HPSLite")
+    monkeypatch.setenv("GLOW_HPS_URL", f"{url.scheme}://{url.hostname}:{url.port}")
+    monkeypatch.setenv("GLOW_HPS_API_KEY", hps_lite.api_key or "")
+    return hps_lite.url

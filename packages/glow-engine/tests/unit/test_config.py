@@ -34,8 +34,12 @@ from ansys.saf.glow._config.const import (
     GLOW_API_KEY,
     GLOW_API_KEY_FILE,
     GLOW_DATABASE_LOCATION,
+    GLOW_DEPLOYMENT,
+    GLOW_HPS_API_KEY,
     GLOW_HPS_HOST,
     GLOW_HPS_PORT,
+    GLOW_HPS_TYPE,
+    GLOW_HPS_URL,
     GLOW_MCP_TRANSPORT_MODE,
     GLOW_PIM_SOCKET_PATH,
     GLOW_PRODUCT_INSTANCE_SYSTEM,
@@ -47,6 +51,7 @@ from ansys.saf.glow._config.const import (
     DatabaseType,
     Deployment,
     ExecutorType,
+    HpsType,
     ProductInstanceSystemType,
 )
 from ansys.saf.glow._config.settings import Settings, auth_disabled_from_environment
@@ -133,6 +138,9 @@ def test_default_settings(monkeypatch: pytest.MonkeyPatch):
         "glow_auth_service_account_client_id": None,
         "glow_auth_service_account_client_secret": None,
         "glow_hps_host": "127.0.0.1",
+        "glow_hps_url": None,
+        "glow_hps_type": HpsType.HPS,
+        "glow_hps_api_key": None,
         "glow_hps_password": "",
         "glow_hps_port": None,
         "glow_hps_username": "",
@@ -950,3 +958,64 @@ def test_mcp_invalid_transport_mode(monkeypatch: pytest.MonkeyPatch):
         Settings(
             glow_solution_definition="tests.mocks.solutions.minimal_solution",
         )
+
+
+def _hps_settings(**kwargs: str) -> Settings:
+    return Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution", **kwargs)  # pyright: ignore[reportArgumentType]
+
+
+def test_hps_url_takes_precedence_over_host_and_port(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(GLOW_HPS_HOST, "ignored")
+    monkeypatch.setenv(GLOW_HPS_PORT, "1")
+    monkeypatch.setenv(GLOW_HPS_URL, "https://hps.example.com:8443/")
+    assert _hps_settings().computed_glow_hps_url == "https://hps.example.com:8443/hps"
+
+
+def test_hps_lite_type_uses_http_for_host_and_port(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(GLOW_HPS_TYPE, "HPSLite")
+    monkeypatch.setenv(GLOW_HPS_HOST, "127.0.0.1")
+    monkeypatch.setenv(GLOW_HPS_PORT, "60551")
+    settings = _hps_settings()
+    assert settings.computed_glow_hps_type == HpsType.HPSLite
+    assert settings.computed_glow_hps_url == "http://127.0.0.1:60551/hps"
+
+
+def test_hps_instance_system_uses_https_by_default(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(GLOW_PRODUCT_INSTANCE_SYSTEM, "HPS")
+    monkeypatch.setenv(GLOW_HPS_HOST, "localhost")
+    monkeypatch.setenv(GLOW_HPS_PORT, "8443")
+    settings = _hps_settings()
+    assert settings.computed_glow_hps_type == HpsType.HPS
+    assert settings.computed_glow_product_instance_system_uri == "https://localhost:8443/hps"
+
+
+def test_hps_lite_instance_system_implies_hps_lite_server(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(GLOW_PRODUCT_INSTANCE_SYSTEM, "HPSLite")
+    monkeypatch.setenv(GLOW_HPS_URL, "http://127.0.0.1:60551")
+    monkeypatch.setenv(GLOW_HPS_API_KEY, "key")
+    settings = _hps_settings()
+    assert settings.glow_product_instance_system == ProductInstanceSystemType.HPSLite
+    assert settings.computed_glow_hps_type == HpsType.HPSLite
+    assert settings.computed_glow_hps_url == "http://127.0.0.1:60551/hps"
+    assert settings.computed_glow_product_instance_system_uri == "http://127.0.0.1:60551/hps"
+
+
+def test_hps_lite_instance_system_with_its_own_host_and_port(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(GLOW_PRODUCT_INSTANCE_SYSTEM, "HPSLite")
+    monkeypatch.setenv(GLOW_PRODUCT_INSTANCE_SYSTEM_HOST, "127.0.0.1")
+    monkeypatch.setenv(GLOW_PRODUCT_INSTANCE_SYSTEM_PORT, "60551")
+    assert _hps_settings().computed_glow_product_instance_system_uri == "http://127.0.0.1:60551/hps"
+
+
+def test_hps_api_key_requires_hps_lite(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(GLOW_HPS_API_KEY, "key")
+    with pytest.raises(ValueError, match="GLOW_HPS_API_KEY requires GLOW_HPS_TYPE=HPSLite"):
+        _hps_settings()
+
+
+@pytest.mark.parametrize("deployment", ["MultiContainer", "SingleContainer"])
+def test_hps_lite_requires_desktop(monkeypatch: pytest.MonkeyPatch, deployment: str):
+    monkeypatch.setenv(GLOW_HPS_TYPE, "HPSLite")
+    monkeypatch.setenv(GLOW_DEPLOYMENT, deployment)
+    with pytest.raises(ValueError, match="HPSLite can only be used with GLOW_DEPLOYMENT=Desktop"):
+        _hps_settings()

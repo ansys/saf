@@ -38,6 +38,7 @@ from ansys.saf.glow._config.const import (
     GLOW_AUTH_CLIENT_ID,
     GLOW_AUTH_ISSUER_URL,
     GLOW_AUTH_REQUIRED_ROLES,
+    HPS_INSTANCE_SYSTEMS,
     LOCALHOST_HOSTS,
     DatabaseType,
     Deployment,
@@ -242,7 +243,7 @@ async def get_instance_system_factory(
     hps_authenticator: Annotated[IHpsAuthenticator | None, Depends(get_hps_authenticator)],
 ) -> IProductInstanceSystemFactory:
     if settings.computed_glow_product_instance_system_uri:
-        if settings.glow_product_instance_system == ProductInstanceSystemType.HPS and hps_authenticator:
+        if settings.glow_product_instance_system in HPS_INSTANCE_SYSTEMS and hps_authenticator:
             # deliberate conditional import because REP/HPS is an optional dependency
             from ansys.saf.glow._core.instance.hps_system import HpsSystemFactory
 

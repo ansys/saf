@@ -45,6 +45,9 @@ GLOW_PRODUCT_INSTANCE_SYSTEM_PLATFORM = "GLOW_PRODUCT_INSTANCE_SYSTEM_PLATFORM"
 GLOW_UI_HOST = "GLOW_UI_HOST"
 GLOW_UI_PORT = "GLOW_UI_PORT"
 GLOW_HPS_HOST = "GLOW_HPS_HOST"
+GLOW_HPS_URL = "GLOW_HPS_URL"
+GLOW_HPS_TYPE = "GLOW_HPS_TYPE"
+GLOW_HPS_API_KEY = "GLOW_HPS_API_KEY"
 GLOW_HPS_PORT = "GLOW_HPS_PORT"
 GLOW_HPS_USERNAME = "GLOW_HPS_USERNAME"
 GLOW_HPS_PASSWORD = "GLOW_HPS_PASSWORD"  # noqa: S105 #nosec
@@ -140,7 +143,18 @@ class DatabaseType(Enum):
 class ProductInstanceSystemType(Enum):
     PIM = "PIM"
     HPS = "HPS"
+    HPSLite = "HPSLite"
     _MOCK = "_MOCK"
+
+
+HPS_INSTANCE_SYSTEMS = (ProductInstanceSystemType.HPS, ProductInstanceSystemType.HPSLite)
+
+
+class HpsType(Enum):
+    """Kinds of HPS server GLOW can connect to."""
+
+    HPS = "HPS"
+    HPSLite = "HPSLite"
 
 
 class ExecutorType(Enum):

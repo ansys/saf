@@ -47,13 +47,19 @@ from ansys.saf.glow._config.const import (
     GLOW_API_KEY,
     GLOW_API_KEY_FILE,
     GLOW_AUTH_DISABLED,
+    GLOW_HPS_API_KEY,
+    GLOW_HPS_PASSWORD,
+    GLOW_HPS_TYPE,
+    GLOW_HPS_USERNAME,
     GLOW_PIM_SOCKET_PATH,
     GLOW_PRODUCT_INSTANCE_SYSTEM_HOST,
     GLOW_PRODUCT_INSTANCE_SYSTEM_PORT,
+    HPS_INSTANCE_SYSTEMS,
     LOCALHOST_HOSTS,
     DatabaseType,
     Deployment,
     ExecutorType,
+    HpsType,
     LoggingLevel,
     ProductInstanceSystemType,
 )
@@ -139,7 +145,10 @@ class Settings(BaseSettings):
     )
     glow_product_instance_system: ProductInstanceSystemType = Field(
         default=ProductInstanceSystemType.PIM,
-        description="The product instance management system to be used: PIM, HPS. By default, PIM is used.",
+        description=(
+            "The product instance management system to be used: PIM, HPS, HPSLite. By default, PIM is used. "
+            "HPSLite is HPS served by a local HpsLite, as if GLOW_HPS_TYPE were HPSLite."
+        ),
     )
     glow_product_instance_system_project_files_directory: str | None = Field(
         default=None,
@@ -167,6 +176,25 @@ class Settings(BaseSettings):
     glow_hps_port: int | None = Field(
         default=None,
         description="The port where the HPS where the application to submit jobs to HPS will be running.",
+    )
+    glow_hps_url: str | None = Field(
+        default=None,
+        description=(
+            "The base URL of the HPS server, for example http://127.0.0.1:8080 (GLOW adds /hps). "
+            "If set, it takes precedence over GLOW_HPS_HOST and GLOW_HPS_PORT for submitting jobs and, unless the "
+            "product instance system has its own host and port, for managing product instances."
+        ),
+    )
+    glow_hps_type: HpsType = Field(
+        default=HpsType.HPS,
+        description=(
+            "The kind of HPS server: HPS (a full HPS deployment) or HPSLite (a local HpsLite, which serves plain HTTP "
+            "and authenticates with an API key). It applies to jobs and to product instances."
+        ),
+    )
+    glow_hps_api_key: str | None = Field(
+        default=None,
+        description="HPS API key for API-key authentication. Only HPSLite supports it, and only on Desktop.",
     )
     glow_hps_username: str = Field(
         default="",
@@ -480,7 +508,7 @@ class Settings(BaseSettings):
     def computed_glow_product_instance_system_host(self) -> str:
         if self.glow_product_instance_system_port:
             return self.glow_product_instance_system_host
-        elif self.glow_product_instance_system == ProductInstanceSystemType.HPS and self.glow_hps_port:
+        elif self.glow_product_instance_system in HPS_INSTANCE_SYSTEMS and self.glow_hps_port:
             return self.glow_hps_host
         else:
             return ""
@@ -489,18 +517,20 @@ class Settings(BaseSettings):
     def computed_glow_product_instance_system_port(self) -> int | None:
         if self.glow_product_instance_system_port:
             return self.glow_product_instance_system_port
-        elif self.glow_product_instance_system == ProductInstanceSystemType.HPS and self.glow_hps_port:
+        elif self.glow_product_instance_system in HPS_INSTANCE_SYSTEMS and self.glow_hps_port:
             return self.glow_hps_port
         else:
             return None
 
     @property
     def computed_glow_product_instance_system_uri(self) -> str | None:
-        if self.glow_product_instance_system == ProductInstanceSystemType.HPS:
-            if self.computed_glow_product_instance_system_host and self.computed_glow_product_instance_system_port:
-                return f"https://{self.computed_glow_product_instance_system_host}:{self.computed_glow_product_instance_system_port}/hps"
-            else:
-                return None
+        if self.glow_product_instance_system in HPS_INSTANCE_SYSTEMS:
+            if self.glow_product_instance_system_port:
+                return (
+                    f"{self.computed_glow_hps_scheme}://{self.glow_product_instance_system_host}"
+                    f":{self.glow_product_instance_system_port}/hps"
+                )
+            return self.computed_glow_hps_url
         elif self.glow_product_instance_system == ProductInstanceSystemType.PIM:
             if self.computed_glow_product_instance_system_host and self.computed_glow_product_instance_system_port:
                 # covers:
@@ -520,10 +550,7 @@ class Settings(BaseSettings):
     def computed_glow_hps_host(self) -> str:
         if self.glow_hps_port:
             return self.glow_hps_host
-        elif (
-            self.glow_product_instance_system == ProductInstanceSystemType.HPS
-            and self.glow_product_instance_system_port
-        ):
+        elif self.glow_product_instance_system in HPS_INSTANCE_SYSTEMS and self.glow_product_instance_system_port:
             return self.glow_product_instance_system_host
         else:
             return ""
@@ -532,18 +559,32 @@ class Settings(BaseSettings):
     def computed_glow_hps_port(self) -> int | None:
         if self.glow_hps_port:
             return self.glow_hps_port
-        elif (
-            self.glow_product_instance_system == ProductInstanceSystemType.HPS
-            and self.glow_product_instance_system_port
-        ):
+        elif self.glow_product_instance_system in HPS_INSTANCE_SYSTEMS and self.glow_product_instance_system_port:
             return self.glow_product_instance_system_port
         else:
             return None
 
     @property
+    def computed_glow_hps_type(self) -> HpsType:
+        """HPSLite as the product instance system means the HPS server is a HpsLite, as does GLOW_HPS_TYPE."""
+        if (
+            self.glow_hps_type == HpsType.HPSLite
+            or self.glow_product_instance_system == ProductInstanceSystemType.HPSLite
+        ):
+            return HpsType.HPSLite
+        return HpsType.HPS
+
+    @property
+    def computed_glow_hps_scheme(self) -> str:
+        """HpsLite serves plain HTTP; a full HPS is served over HTTPS."""
+        return "http" if self.computed_glow_hps_type == HpsType.HPSLite else "https"
+
+    @property
     def computed_glow_hps_url(self) -> str | None:
+        if self.glow_hps_url:
+            return f"{self.glow_hps_url.rstrip('/')}/hps"
         if self.computed_glow_hps_host and self.computed_glow_hps_port:
-            return f"https://{self.computed_glow_hps_host}:{self.computed_glow_hps_port}/hps"
+            return f"{self.computed_glow_hps_scheme}://{self.computed_glow_hps_host}:{self.computed_glow_hps_port}/hps"
         return None
 
     @property
@@ -553,6 +594,19 @@ class Settings(BaseSettings):
             if self.glow_external_api_url is None
             else self.glow_external_api_url
         )
+
+    @model_validator(mode="after")
+    def validate_hps_lite(self) -> Self:
+        hps_lite = self.computed_glow_hps_type == HpsType.HPSLite
+        if hps_lite and self.glow_deployment != Deployment.Desktop:
+            raise ValueError("HPSLite can only be used with GLOW_DEPLOYMENT=Desktop.")
+        if self.glow_hps_api_key and not hps_lite:
+            raise ValueError(f"{GLOW_HPS_API_KEY} requires {GLOW_HPS_TYPE}=HPSLite: only HpsLite supports API keys.")
+        if hps_lite and (self.glow_hps_username or self.glow_hps_password):
+            raise ValueError(
+                f"HPSLite only supports API-key authentication: do not set {GLOW_HPS_USERNAME} or {GLOW_HPS_PASSWORD}."
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_product_instance_system_directory(self) -> Self:

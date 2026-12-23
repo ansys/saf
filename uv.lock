@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11, <3.15"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -557,8 +557,8 @@ wheels = [
 
 [[package]]
 name = "ansys-hps-client"
-version = "0.13.0"
-source = { registry = "https://pypi.org/simple" }
+version = "0.14.dev0"
+source = { path = "vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl" }
 dependencies = [
     { name = "ansys-hps-data-transfer-client" },
     { name = "backoff" },
@@ -570,29 +570,61 @@ dependencies = [
     { name = "requests" },
     { name = "websocket-client" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/17/ed/e37591f6a5ffb67f89e6008073f720076aa70e4d4a6af094964d52e90169/ansys_hps_client-0.13.0.tar.gz", hash = "sha256:9ffb2f427df3c447cff71ff94597d73e5b4a5b5c5f446c06dcf6e75cc35f5ff1", size = 79899, upload-time = "2026-08-10T13:04:26.11Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4d/f9/385de6e60dd262a8e32f253bfe5c1f545d6726443914ddb6ddb1236e94ba/ansys_hps_client-0.13.0-py3-none-any.whl", hash = "sha256:fbfa8ab55f34e08f9dbc661c2b8e3723be0d8d70e8c395d1c54ed07f1c64c5c9", size = 162378, upload-time = "2026-08-10T13:04:24.682Z" },
+    { filename = "ansys_hps_client-0.14.dev0-py3-none-any.whl", hash = "sha256:43912b13e866c8f434b2479820011d40ee0ae615cdbbe8485604962d1f643159" },
 ]
+
+[package.metadata]
+requires-dist = [
+    { name = "ansys-hps-data-transfer-client", git = "https://github.com/ansys/pyhps-data-transfer.git" },
+    { name = "ansys-sphinx-theme", marker = "extra == 'doc'", specifier = "==1.9.0" },
+    { name = "autodoc-pydantic", marker = "extra == 'doc'", specifier = "==2.2.0" },
+    { name = "backoff", specifier = ">=2.0.0" },
+    { name = "build", marker = "extra == 'build'", specifier = "==1.6.1" },
+    { name = "coverage", marker = "extra == 'tests'", specifier = "==7.16.2" },
+    { name = "datamodel-code-generator", marker = "extra == 'build'", specifier = "==0.92.0" },
+    { name = "jupyter-sphinx", marker = "extra == 'doc'", specifier = "==0.5.3" },
+    { name = "marshmallow", specifier = ">=3.0.0" },
+    { name = "marshmallow-oneofschema", specifier = ">=2.0.1" },
+    { name = "myst-parser", marker = "extra == 'doc'", specifier = "==4.0.1" },
+    { name = "nbsphinx", marker = "extra == 'doc'", specifier = "==0.9.8" },
+    { name = "numpydoc", marker = "extra == 'doc'", specifier = "==1.11.0" },
+    { name = "packaging" },
+    { name = "pydantic", specifier = ">=1.10.0" },
+    { name = "pyjwt", specifier = ">=2.8.0" },
+    { name = "pytest", marker = "extra == 'tests'", specifier = "==9.2.0" },
+    { name = "pytest-asyncio", marker = "extra == 'tests'", specifier = ">=0.23.0" },
+    { name = "pytest-playwright", marker = "extra == 'tests'", specifier = ">=0.4.0" },
+    { name = "python-keycloak", marker = "extra == 'tests'", specifier = ">=3.9.1,<4.0.0" },
+    { name = "requests", specifier = ">=2.21.0" },
+    { name = "sphinx", marker = "extra == 'doc'", specifier = "==8.1.3" },
+    { name = "sphinx-autodoc-typehints", marker = "extra == 'doc'", specifier = "==3.0.1" },
+    { name = "sphinx-copybutton", marker = "extra == 'doc'", specifier = "==0.5.2" },
+    { name = "sphinx-design", marker = "extra == 'doc'", specifier = "==0.6.1" },
+    { name = "sphinx-jinja", marker = "extra == 'doc'", specifier = "==2.0.2" },
+    { name = "sphinx-tabs", marker = "extra == 'doc'", specifier = "==3.5.0" },
+    { name = "sphinxcontrib-globalsubs", marker = "extra == 'doc'", specifier = "==1.1.0" },
+    { name = "sphinxcontrib-httpdomain", marker = "extra == 'doc'", specifier = "==2.2.1" },
+    { name = "sphinxnotes-strike", marker = "extra == 'doc'", specifier = "==1.2.1" },
+    { name = "twine", marker = "extra == 'build'", specifier = "==7.0.0" },
+    { name = "websocket-client", specifier = ">=1.8.0" },
+    { name = "wheel", marker = "extra == 'build'" },
+]
+provides-extras = ["build", "doc", "tests"]
 
 [[package]]
 name = "ansys-hps-data-transfer-client"
-version = "0.5.0"
-source = { registry = "https://pypi.org/simple" }
+version = "0.6.dev0"
+source = { git = "https://github.com/ansys/pyhps-data-transfer.git#4bb211825eeabe47f95a0980b1ad13918f878a21" }
 dependencies = [
     { name = "asyncio-atexit" },
     { name = "backoff" },
     { name = "filelock" },
     { name = "httpx" },
     { name = "humanize" },
-    { name = "portend" },
     { name = "psutil" },
     { name = "pydantic" },
     { name = "requests" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/65/61/737deba539d76d95b5875022d48c49fec3f64845565d07da638409b5ccff/ansys_hps_data_transfer_client-0.5.0.tar.gz", hash = "sha256:b38a3120017793c7c0e0f3305e130c395a997461bd8b58b34ef205e294cd82df", size = 29925, upload-time = "2026-07-31T13:14:08.087Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/36/14/c020929afbfd00e151740e5a4804881776794ac9dafdee133066f493a1f5/ansys_hps_data_transfer_client-0.5.0-py3-none-any.whl", hash = "sha256:b7fcef29f8371646a02189e6e240778c0dca522520fd5d6c5959f193b3706f9c", size = 45016, upload-time = "2026-07-31T13:14:06.585Z" },
 ]
 
 [[package]]
@@ -1014,8 +1046,8 @@ requires-dist = [
     { name = "aiosqlite", specifier = ">=0.19.0,<1.0" },
     { name = "ansys-bdm-api", editable = "packages/bdm-python-api" },
     { name = "ansys-bdm-shared-volume", editable = "packages/bdm-python-shared-volume" },
-    { name = "ansys-hps-client", marker = "extra == 'dash'", specifier = ">=0.13,<1.0" },
-    { name = "ansys-hps-client", marker = "extra == 'hps'", specifier = ">=0.13,<1.0" },
+    { name = "ansys-hps-client", marker = "extra == 'dash'", path = "vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl" },
+    { name = "ansys-hps-client", marker = "extra == 'hps'", path = "vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl" },
     { name = "ansys-iam-oidc", editable = "packages/saf-iam-oidc" },
     { name = "ansys-platform-instancemanagement", marker = "extra == 'dash'", specifier = ">=1.0.2,<2.0" },
     { name = "ansys-platform-instancemanagement", marker = "extra == 'pim'", specifier = ">=1.0.2,<2.0" },
@@ -1467,8 +1499,8 @@ selenium = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ansys-hps-client", marker = "extra == 'all'", specifier = ">=0.13,<1.0" },
-    { name = "ansys-hps-client", marker = "extra == 'hps'", specifier = ">=0.13,<1.0" },
+    { name = "ansys-hps-client", marker = "extra == 'all'", path = "vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl" },
+    { name = "ansys-hps-client", marker = "extra == 'hps'", path = "vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl" },
     { name = "ansys-saf-product-configuration", marker = "extra == 'all'", editable = "packages/saf-product-configuration" },
     { name = "ansys-saf-product-configuration", marker = "extra == 'hps'", editable = "packages/saf-product-configuration" },
     { name = "ansys-saf-product-configuration", marker = "extra == 'pim'", editable = "packages/saf-product-configuration" },
@@ -1521,6 +1553,7 @@ build-saf-projects-dashboard = [
     { name = "pyyaml" },
 ]
 dev = [
+    { name = "ansys-hps-client" },
     { name = "ansys-saf-glow-engine", extra = ["dash"] },
     { name = "ansys-sphinx-theme", extra = ["autoapi"], marker = "python_full_version >= '3.12'" },
     { name = "authlib" },
@@ -1607,6 +1640,7 @@ style-desktop-installer = [
     { name = "pywebview" },
 ]
 tests = [
+    { name = "ansys-hps-client" },
     { name = "authlib" },
     { name = "coverage" },
     { name = "docker" },
@@ -1695,6 +1729,7 @@ build-saf-projects-dashboard = [
     { name = "pyyaml", specifier = ">=6.0,<7.0" },
 ]
 dev = [
+    { name = "ansys-hps-client", path = "vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl" },
     { name = "ansys-saf-glow-engine", extras = ["dash"], editable = "packages/glow-engine" },
     { name = "ansys-sphinx-theme", extras = ["autoapi"], marker = "python_full_version >= '3.12'", specifier = ">=1.9" },
     { name = "authlib", specifier = ">=1.8.0,<2" },
@@ -1777,6 +1812,7 @@ style-desktop-installer = [
     { name = "pywebview", specifier = ">=6.0,<7.0" },
 ]
 tests = [
+    { name = "ansys-hps-client", path = "vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl" },
     { name = "authlib", specifier = ">=1.8.0,<2" },
     { name = "coverage", specifier = ">=7.10.6,<8" },
     { name = "docker", specifier = ">=7.1.0,<8.0" },
@@ -4447,18 +4483,6 @@ wheels = [
 ]
 
 [[package]]
-name = "jaraco-collections"
-version = "5.2.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "jaraco-text" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/fa/d2/751000cf702676dbb78f97728f4d52b029e817e2b3c94088dfe5c70ff46d/jaraco_collections-5.2.1.tar.gz", hash = "sha256:dab81970bad6f0ab53b20745f1b01da37926e4c0fcd425046aa45e0d8efa18ed", size = 19729, upload-time = "2025-06-21T20:03:24.138Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b5/fe/570f6a7b4443a3548ab02ba88c77b64521452a2eed2c80449d13be8fd4d1/jaraco_collections-5.2.1-py3-none-any.whl", hash = "sha256:ea3415ddfc50206b6ba7d09c3deb358b76a5f8c1ddc82be788e8e8bd151ebfa8", size = 11588, upload-time = "2025-06-21T20:03:22.935Z" },
-]
-
-[[package]]
 name = "jaraco-context"
 version = "6.1.2"
 source = { registry = "https://pypi.org/simple" }
@@ -4480,21 +4504,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/6c/1f/c23395957d41ccf27c4e535c3d334c4051e5395b3752057ba4cbaec35c56/jaraco_functools-4.6.0.tar.gz", hash = "sha256:880c577ec9720b3a052d5bc611fb9f2269b3d87902ef42440df443b88e443280", size = 20837, upload-time = "2026-07-14T01:28:02.544Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/02/36/ecc85bc96c273dc8a11273ed4782272975e6338d4a3e9228621175edf0e3/jaraco_functools-4.6.0-py3-none-any.whl", hash = "sha256:99e3dc0060c5cbe8fcd1cdb36258e2a65ca40f1566b2033b12abb1bb44dd3c30", size = 11677, upload-time = "2026-07-14T01:28:01.59Z" },
-]
-
-[[package]]
-name = "jaraco-text"
-version = "4.3.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "jaraco-context" },
-    { name = "jaraco-functools" },
-    { name = "more-itertools" },
-    { name = "typer-slim" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/be/8c/c74f1107719400477289d99cd2c0b5b7809a45f60acecfb5ef961c3533c8/jaraco_text-4.3.0.tar.gz", hash = "sha256:ddd5eb6259d0701e08cb642c8d6b63bcc73947d03df9239ea67bbef911b3e4e1", size = 20673, upload-time = "2026-07-12T22:44:47.952Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/4f/cd038114e8ed88682eabe3123e598f8d236ab0f6b8c642d522438bfba175/jaraco_text-4.3.0-py3-none-any.whl", hash = "sha256:07a06a9eaf8b7eee54f2fec816565ef1eec5aa78fc81e4f1c3131ad09ff45a9a", size = 14328, upload-time = "2026-07-12T22:44:46.915Z" },
 ]
 
 [[package]]
@@ -6543,18 +6552,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/83/43/85ef45e8b36c6a48546af7b266592dc32d7f67837a6514d111bced6d7d75/pooch-1.9.0.tar.gz", hash = "sha256:de46729579b9857ffd3e741987a2f6d5e0e03219892c167c6578c0091fb511ed", size = 61788, upload-time = "2026-01-30T19:15:09.649Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/2d/d4bf65e47cea8ff2c794a600c4fd1273a7902f268757c531e0ee9f18aa58/pooch-1.9.0-py3-none-any.whl", hash = "sha256:f265597baa9f760d25ceb29d0beb8186c243d6607b0f60b83ecf14078dbc703b", size = 67175, upload-time = "2026-01-30T19:15:08.36Z" },
-]
-
-[[package]]
-name = "portend"
-version = "3.2.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "tempora" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/b7/57/be90f42996fc4f57d5742ef2c95f7f7bb8e9183af2cc11bff8e7df338888/portend-3.2.1.tar.gz", hash = "sha256:aa9d40ab1f9e14bdb7d401f42210df35d017c9b97991baeb18568cedfb8c6489", size = 12243, upload-time = "2025-05-29T20:27:45.091Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/49/11/b0b19077f80cb8972b44c96af983e8cfcdb1506090bacef137ed8b448af8/portend-3.2.1-py3-none-any.whl", hash = "sha256:bd2bb1cd8585e32f1f986c1b8eae2950c8622c648db163b711a2fc2ef8d8d492", size = 5653, upload-time = "2025-05-29T20:27:43.75Z" },
 ]
 
 [[package]]
@@ -9462,22 +9459,6 @@ wheels = [
 ]
 
 [[package]]
-name = "tempora"
-version = "5.12.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "jaraco-collections" },
-    { name = "jaraco-context" },
-    { name = "jaraco-functools" },
-    { name = "python-dateutil" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/fb/91/452a0eeae4a8745ded74cfba94e96a66f85fe0edf1d0697f031b0204ac07/tempora-5.12.0.tar.gz", hash = "sha256:b49b78cc7ec0b252bfbd74cef0187121b18e4f5a0c57e3b9c3d8fc15090af3b4", size = 20481, upload-time = "2026-07-14T01:28:10.642Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ec/9e/4d84da6edba51bab06be6ff8b1ccf93cc19b0ef4ab6ffcab1f873134bec3/tempora-5.12.0-py3-none-any.whl", hash = "sha256:0f313689c4d83341acc806d7e6693864729606868cbc7709c4c121969d0909cc", size = 19428, upload-time = "2026-07-14T01:28:09.743Z" },
-]
-
-[[package]]
 name = "tenacity"
 version = "8.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -9763,18 +9744,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/03/51/d33db42cc72ffd8c30777547b42d01f0cbf9d95a770457698d0174b3ed71/typer-0.27.3.tar.gz", hash = "sha256:d0396f770a560ab1b0a8504e13b5f254b728cedb05c61cf0359e944e50ce8901", size = 205303, upload-time = "2026-10-06T17:24:16.61Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/ea/2e31b67051e91a133189e9c000c222502ddc6969856416de0d095de4c0b0/typer-0.27.3-py3-none-any.whl", hash = "sha256:e50022f28b82a86313e54501317a1db64bf8f8d036ff8cfe5ca7e47675454aff", size = 123312, upload-time = "2026-10-06T17:24:15.054Z" },
-]
-
-[[package]]
-name = "typer-slim"
-version = "0.24.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "typer" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/a7/a7/e6aecc4b4eb59598829a3b5076a93aff291b4fdaa2ded25efc4e1f4d219c/typer_slim-0.24.0.tar.gz", hash = "sha256:f0ed36127183f52ae6ced2ecb2521789995992c521a46083bfcdbb652d22ad34", size = 4776, upload-time = "2026-02-16T22:08:51.2Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a7/24/5480c20380dfd18cf33d14784096dca45a24eae6102e91d49a718d3b6855/typer_slim-0.24.0-py3-none-any.whl", hash = "sha256:d5d7ee1ee2834d5020c7c616ed5e0d0f29b9a4b1dd283bdebae198ec09778d0e", size = 3394, upload-time = "2026-02-16T22:08:49.92Z" },
 ]
 
 [[package]]

@@ -71,6 +71,7 @@ style-desktop-installer = [
   "pywebview>=6.0,<7.0",
 ]
 tests = [
+  "ansys-hps-client==0.14.dev0",      # dev build with HpsLite support, from vendor/ (see [tool.uv] sources)
   "authlib>=1.8.0,<2",
   "coverage>=7.10.6,<8",
   "docker>=7.1.0,<8.0",               # lower versions are not compatible with requests >= 2.32 https://github.com/docker/docker-py/pull/3257
@@ -140,6 +141,7 @@ py-modules = []
 [tool.uv]
 sources.ansys-bdm-api = { workspace = true }
 sources.ansys-bdm-shared-volume = { workspace = true }
+sources.ansys-hps-client = { path = "vendor/ansys_hps_client-0.14.dev0-py3-none-any.whl" }
 sources.ansys-iam-oidc = { workspace = true }
 sources.ansys-saf-cli = { workspace = true }
 sources.ansys-saf-desktop-installer = { workspace = true }

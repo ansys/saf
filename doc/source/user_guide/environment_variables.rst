@@ -363,6 +363,7 @@ Product Instance Manager
 
        -  ``PIM`` (default)
        -  ``HPS``
+       -  ``HPSLite``: HPS served by a local HpsLite, as if :envvar:`GLOW_HPS_TYPE` were ``HPSLite``
 
    * - :envvar:`GLOW_PRODUCT_INSTANCE_SYSTEM_HOST`
      - Specifies the host on which the Product Instance Manager system runs.
@@ -452,6 +453,20 @@ HPS system for job and parametric study submission
 
    * - :envvar:`GLOW_HPS_PORT`
      - Specifies the port on which the HPS system listens.
+     - ``None``
+
+   * - :envvar:`GLOW_HPS_URL`
+     - Specifies the base URL of the HPS server, for example ``http://127.0.0.1:60551`` (GLOW adds ``/hps``). Takes
+       precedence over :envvar:`GLOW_HPS_HOST` and :envvar:`GLOW_HPS_PORT`.
+     - ``None``
+
+   * - :envvar:`GLOW_HPS_TYPE`
+     - Specifies the kind of HPS server. ``HPS`` is a full HPS deployment (HTTPS). ``HPSLite`` is a local HpsLite
+       (plain HTTP, API-key authentication), and requires ``GLOW_DEPLOYMENT=Desktop``.
+     - ``HPS``
+
+   * - :envvar:`GLOW_HPS_API_KEY`
+     - Specifies the API key to authenticate against HpsLite. Requires ``GLOW_HPS_TYPE=HPSLite``.
      - ``None``
 
 .. note::

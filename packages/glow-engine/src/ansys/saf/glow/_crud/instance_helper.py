@@ -19,7 +19,7 @@ from pathlib import Path
 import shutil
 from typing import TypeVar
 
-from ansys.saf.glow._config.const import ProductInstanceSystemType
+from ansys.saf.glow._config.const import HPS_INSTANCE_SYSTEMS
 from ansys.saf.glow._config.settings import Settings
 from ansys.saf.glow._core.instance.iinstance_system import IProductInstanceSystem
 from ansys.saf.glow._core.instance.null_system import NullSystem
@@ -40,7 +40,7 @@ def shutdown_instance(
             "The product instance system is not configured. Skipping the deletion of the product instance.",
         )
         return
-    if settings.glow_product_instance_system == ProductInstanceSystemType.HPS:
+    if settings.glow_product_instance_system in HPS_INSTANCE_SYSTEMS:
         # deliberate conditional import because REP/HPS is an optional dependency
         from ansys.saf.glow._core.instance.hps_system import HpsSystem
 

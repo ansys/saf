@@ -17,6 +17,7 @@
 import os
 from pathlib import Path
 import platform
+from typing import TYPE_CHECKING
 from unittest import mock
 
 import grpc
@@ -33,7 +34,7 @@ from ansys.saf.glow._core.instance.iinstance_system import (
 from ansys.saf.glow._core.instance.mock_system import MockProductInstance, MockSystemFactory
 from ansys.saf.glow._core.instance.null_system import NullSystemFactory
 from ansys.saf.glow._core.instance.pim_system import ExternalPimSystemFactory, LocalPimSystemFactory
-from ansys.saf.glow._hps_auth.hps_authenticator import DesktopHpsAuthenticator
+from ansys.saf.glow._hps_auth.hps_authenticator import DesktopHpsAuthenticator, HpsLiteAuthenticator
 from ansys.saf.glow._utilities.ip_utilities import get_random_free_port, wait_for_response
 from ansys.saf.testing.common import YieldFixture
 from ansys.saf.testing.process import Process
@@ -45,6 +46,9 @@ from tests.mocks.mock_products.client import (
     MockSystemProductClient,
     MockTcpProductClient,
 )
+
+if TYPE_CHECKING:
+    from ansys.hps.client import HpsLiteStatus  # pyright: ignore[reportMissingTypeStubs]
 
 LATEST_PRODUCT_VERSION = "222"
 
@@ -109,6 +113,7 @@ def product_instance_system_factory(
     instance_system_type: TestProductInstanceSystemType | None,
     certificates_directory: Path,
     pim_host: str,
+    session_hps_lite: "HpsLiteStatus | None",
 ) -> IProductInstanceSystemFactory:
     match instance_system_type:
         case TestProductInstanceSystemType.HPS:
@@ -120,6 +125,9 @@ def product_instance_system_factory(
                 glow_hps_password="repadmin",
             )
             return HpsSystemFactory(hps_authenticator)
+        case TestProductInstanceSystemType.HPSLite:
+            assert session_hps_lite is not None
+            return HpsSystemFactory(HpsLiteAuthenticator(api_key=session_hps_lite.api_key))
         case TestProductInstanceSystemType.PIM:
             if pim_host in LOCALHOST_HOSTS:
                 return LocalPimSystemFactory()
@@ -136,10 +144,13 @@ def product_instance_system_uri(
     product_instance_system_factory: IProductInstanceSystemFactory,
     pim_uri: str | None,
     hps_port: int | None,
+    session_hps_lite: "HpsLiteStatus | None",
 ) -> str:
     if isinstance(product_instance_system_factory, LocalPimSystemFactory | ExternalPimSystemFactory):
         return pim_uri  # type: ignore
     elif isinstance(product_instance_system_factory, HpsSystemFactory):
+        if session_hps_lite is not None:
+            return f"{session_hps_lite.url}/hps"
         return f"https://localhost:{hps_port}/hps"
     else:
         return ""  # not needed for Mock or Null systems

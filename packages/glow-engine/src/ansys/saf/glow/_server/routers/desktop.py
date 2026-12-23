@@ -21,6 +21,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from ansys.saf.glow._bdm.multiplexor import SafMultiplexorStorageScopeFactory
+from ansys.saf.glow._config.const import HpsType
 from ansys.saf.glow._config.settings import Settings
 from ansys.saf.glow._core.instance.identification import DirectReadOnlyInstanceIdentificationClient, InstanceRecord
 from ansys.saf.glow._core.instance.iinstance_system import IProductInstanceSystemFactory
@@ -139,7 +140,9 @@ async def get_hps_auth_info(
 
     hps_url_authenticated = auth_info_url in hps_auth_info
 
-    if settings.glow_hps_username and settings.glow_hps_password:
+    if settings.computed_glow_hps_type == HpsType.HPSLite or (
+        settings.glow_hps_username and settings.glow_hps_password
+    ):
         # this can be called from the Client API, without knowing which type of HPS auth
         # is configured. Pass if we don't actually require to acquire tokens.
         # Let HpsAuthInfo handle the default data when no auth tokens have been stored yet.

@@ -47,6 +47,7 @@ def instance_system_type(
     is_hps_requested: bool,
     is_hps_enabled: bool,
     is_pim_enabled: bool,
+    is_hps_lite_enabled: bool,
     num_pytest_workers: int,
 ) -> TestProductInstanceSystemType | None:
     # a single place to parametrize the type of instance system and skip if not available.
@@ -54,6 +55,11 @@ def instance_system_type(
         return None
     if request.param == "PIM" and not is_pim_enabled:
         pytest.skip("PIM tests disabled. Either add the 'use_pim' marker or remove 'not use_pim'.")
+    if request.param == "HPSLite":
+        if not is_hps_lite_enabled:
+            pytest.skip("HpsLite tests disabled. Either add the 'use_hps_lite' marker or remove 'not use_hps_lite'.")
+        # Skips with install instructions when HpsLite is not installed.
+        request.getfixturevalue("hps_lite_executable")
     if request.param == "HPS" and not is_hps_enabled:
         if not is_docker_requested and platform.system() == "Linux":
             # We don't care about this on Windows

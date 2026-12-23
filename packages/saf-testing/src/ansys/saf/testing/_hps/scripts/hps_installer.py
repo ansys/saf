@@ -38,6 +38,11 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 HPS_DEPLOYMENTS_VERSION = "v1.2.217"
 DEST_ROOT_DIR = Path.cwd() / "hps_deployment" / HPS_DEPLOYMENTS_VERSION
 
+# HpsLite: a local, single-binary HPS used for desktop deployments and their tests.
+HPS_LITE_VERSION = "v0.0.48"
+HPS_LITE_REPOSITORY = os.getenv("HPS_LITE_REPOSITORY")
+HPS_LITE_ROOT_DIR = Path.cwd() / "hps_lite" / HPS_LITE_VERSION
+
 HPS_DEPLOYMENTS_REPOSITORY = str(os.getenv("HPS_DEPLOYMENTS_REPOSITORY"))
 HPS_DEPLOYMENTS_ARTIFACT_NAME = "docker-compose-customer.tar.gz"
 HPS_DEPLOYMENTS_DIRECTORY = DEST_ROOT_DIR / HPS_DEPLOYMENTS_ARTIFACT_NAME.removesuffix(".tar.gz")
@@ -79,10 +84,10 @@ def cli():
     pass
 
 
-def _download_repo_release_artifact(repo: str, version: str, artifact_name: str):
+def _download_repo_release_artifact(repo: str, version: str, artifact_name: str, dest_dir: Path = DEST_ROOT_DIR):
     """Download the artifact of a repo release."""
-    if Path(DEST_ROOT_DIR / artifact_name).is_file():
-        print(f"Artifact {artifact_name} already exists in {DEST_ROOT_DIR}. Skipping download.")
+    if Path(dest_dir / artifact_name).is_file():
+        print(f"Artifact {artifact_name} already exists in {dest_dir}. Skipping download.")
         return
 
     print(f"Downloading {artifact_name} from release {version} of {repo}...")
@@ -111,11 +116,11 @@ def _download_repo_release_artifact(repo: str, version: str, artifact_name: str)
     )
     response.raise_for_status()
 
-    with Path(DEST_ROOT_DIR / artifact_name).open("wb") as file:
+    with Path(dest_dir / artifact_name).open("wb") as file:
         file.write(response.content)
 
 
-def _unpack_artifact(source_file_name: str, target_directory: Path):
+def _unpack_artifact(source_file_name: str, target_directory: Path, source_dir: Path = DEST_ROOT_DIR):
     """Unpack an artifact."""
     if target_directory.is_dir():
         print(f"Cleaning up {target_directory}...")
@@ -125,7 +130,7 @@ def _unpack_artifact(source_file_name: str, target_directory: Path):
     print(f"Unpacking {source_file_name} to {target_directory}...")
     target_directory.parent.mkdir(parents=True, exist_ok=True)
 
-    with tarfile.open(DEST_ROOT_DIR / source_file_name, "r") as file:
+    with tarfile.open(source_dir / source_file_name, "r") as file:
         # healthy check to be sure that the content will generate a subdir with the expected name
         assert all(name.startswith(target_directory.name) for name in file.getnames()), (
             f"Expected files in the tar to be within a subdir named {target_directory.name}"
@@ -442,6 +447,19 @@ def _add_geometry_as_hps_application(available_applications: list[dict[str, str]
             )
 
 
+def get_hps_applications(python_in_saf_product_environment: None | Path = None) -> list[dict[str, str]]:
+    """Applications that test HPS evaluators offer: this Python, the SAF Product Environment and installed products."""
+    available_applications: list[dict[str, str]] = []
+    _add_local_python_as_hps_application(available_applications)
+    _add_mechanical_as_hps_application(available_applications)
+    _add_aedt_as_hps_application(available_applications)
+    _add_saf_product_wrappers_as_hps_application(available_applications)
+    _add_saf_product_environment_as_hps_application(available_applications, python_in_saf_product_environment)
+    _add_geometry_as_hps_application(available_applications)
+    _add_visor_as_hps_application(available_applications)
+    return available_applications
+
+
 def configuring_scalar(
     python_in_saf_product_environment: None | Path = None,
     hps_external_name: str = "",
@@ -497,16 +515,10 @@ def configuring_scalar(
     scaling_config_data["compute_resource_sets"][0]["available_resources"]["num_cores"] = 100
     scaling_config_data["compute_resource_sets"][0]["available_resources"]["num_instances"] = 100
 
-    available_applications = scaling_config_data["compute_resource_sets"][0]["available_applications"]
-
     # Add custom applications to HPS Scaling configuration
-    _add_local_python_as_hps_application(available_applications)
-    _add_mechanical_as_hps_application(available_applications)
-    _add_aedt_as_hps_application(available_applications)
-    _add_saf_product_wrappers_as_hps_application(available_applications)
-    _add_saf_product_environment_as_hps_application(available_applications, python_in_saf_product_environment)
-    _add_geometry_as_hps_application(available_applications)
-    _add_visor_as_hps_application(available_applications)
+    scaling_config_data["compute_resource_sets"][0]["available_applications"].extend(
+        get_hps_applications(python_in_saf_product_environment)
+    )
 
     target_scaling_config = HPS_SCALING_CONFIG_FILE
     target_scaling_config.parent.mkdir(parents=True, exist_ok=True)
@@ -551,6 +563,43 @@ def install_hps():
     configuring_hps_deployment()
     configuring_scalar()
     update_postgres_image()
+
+
+def _hps_lite_artifact_name() -> str:
+    machine = platform.machine().lower()
+    if machine not in ("x86_64", "amd64"):
+        raise RuntimeError(f"HpsLite is only installed for x64 machines, not {machine}.")
+    system = platform.system()
+    if system == "Windows":
+        return "hps-lite-win-x64.tar.gz"
+    if system == "Linux":
+        return "hps-lite-lin-x64.tar.gz"
+    raise RuntimeError(f"HpsLite is only installed on Windows and Linux, not {system}.")
+
+
+def get_installed_hps_lite_executable() -> Path:
+    """Where the ``install-hps-lite`` command puts the HpsLite executable. It may not exist yet."""
+    directory = HPS_LITE_ROOT_DIR / _hps_lite_artifact_name().removesuffix(".tar.gz")
+    return directory / ("hps-lite.exe" if platform.system() == "Windows" else "hps-lite")
+
+
+@cli.command()
+def install_hps_lite():
+    """Install HpsLite and print the path of its executable (what HPS_LITE_PATH must point to)."""
+    if not HPS_LITE_REPOSITORY:
+        raise RuntimeError(
+            "Set the HPS_LITE_REPOSITORY environment variable to the GitHub repository of the HpsLite releases."
+        )
+    artifact_name = _hps_lite_artifact_name()
+    directory = HPS_LITE_ROOT_DIR / artifact_name.removesuffix(".tar.gz")
+    executable = get_installed_hps_lite_executable()
+    if not executable.is_file():
+        HPS_LITE_ROOT_DIR.mkdir(parents=True, exist_ok=True)
+        _download_repo_release_artifact(HPS_LITE_REPOSITORY, HPS_LITE_VERSION, artifact_name, HPS_LITE_ROOT_DIR)
+        _unpack_artifact(artifact_name, directory, HPS_LITE_ROOT_DIR)
+    if not executable.is_file():
+        raise RuntimeError(f"{executable} not found after unpacking {artifact_name}.")
+    print(f"HpsLite {HPS_LITE_VERSION} installed. Set HPS_LITE_PATH={executable}")
 
 
 @cli.command()

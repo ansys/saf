@@ -81,6 +81,21 @@ tasks:
     options:
       cache: false
 
+  install-hps-lite:
+    description: "Install HpsLite (HPS_LITE_VERSION in hps_installer.py) and print
+      the path to its executable"
+    command: "uv"
+    args:
+      - "run"
+      - "--project"
+      - "$workspaceRoot"
+      - "python"
+      - "-m"
+      - "ansys.saf.testing.hps.scripts.hps_installer"
+      - "install-hps-lite"
+    options:
+      cache: false
+
   pre-commit:
     description: "Run pre-commit against this package's files only (root-level files
       are handled by root:pre-commit)"

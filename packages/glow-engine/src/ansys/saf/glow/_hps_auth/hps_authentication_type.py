@@ -28,3 +28,5 @@ class HpsAuthenticationType(Enum):
     """Acquires new auth tokens from auth issuer using input access token."""
     USER_PASSWORD = "USER_PASSWORD"  # noqa: S105  #nosec
     """Uses user and password to authenticated."""
+    API_KEY = "API_KEY"  # nosec
+    """Uses the API key of a local HpsLite. Only available for HpsLite on Desktop."""

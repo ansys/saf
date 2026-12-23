@@ -30,6 +30,7 @@ from ansys.saf.glow._config.const import (
     DEFAULT_HPS_CLIENT_CACHE_TTL_SECONDS,
     TEST_HPS_CLIENT_CACHE_TTL_SECONDS,
     Deployment,
+    HpsType,
 )
 from ansys.saf.glow._hps_auth.hps_authentication_type import HpsAuthenticationType
 from ansys.saf.glow._hps_auth.ihps_authenticator import IHpsAuthenticator
@@ -183,6 +184,41 @@ class DesktopHpsAuthenticator(IHpsAuthenticator):
             client = Client(url=hps_server_url, client_id=client_id or self._client_id, refresh_token=refresh_token)
 
         # Cache the new client
+        self._client_cache.set(hps_server_url, client)  # pyright: ignore[reportUnknownMemberType]
+        yield client
+
+
+class HpsLiteAuthenticator(IHpsAuthenticator):
+    """Authenticates against a local HpsLite, which only accepts an API key.
+
+    This is deliberately not a mode of the other authenticators: the API key is offered only when the HPS server is a
+    HpsLite (see ``create_hps_authenticator``), and HpsLite does not accept tokens or username and password.
+    """
+
+    def __init__(self, api_key: str | None = None) -> None:
+        # A HpsLite started with --no-auth needs no key.
+        self._api_key = api_key or None
+        self._client_cache = CachedClients()
+
+    @property
+    def auth_type(self) -> HpsAuthenticationType:
+        return HpsAuthenticationType.API_KEY
+
+    @contextmanager
+    def get_hps_client(  # pyright: ignore[reportUnknownParameterType]
+        self,
+        hps_server_url: str,
+        client_id: str | None = None,
+    ) -> Client:  # noqa: F821  # pyright: ignore[reportUndefinedVariable]
+        from ansys.hps.client import Client  # pyright: ignore[reportMissingTypeStubs]
+
+        cache_ttl = float(os.environ.get(TEST_HPS_CLIENT_CACHE_TTL_SECONDS, DEFAULT_HPS_CLIENT_CACHE_TTL_SECONDS))
+        if cached_client := self._client_cache.get(hps_server_url, cache_ttl):  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType]
+            yield cached_client
+            return
+
+        logger.debug(f"Creating new HPS client for {hps_server_url}")
+        client = Client(url=hps_server_url, api_key=self._api_key)
         self._client_cache.set(hps_server_url, client)  # pyright: ignore[reportUnknownMemberType]
         yield client
 
@@ -427,7 +463,10 @@ class NullHpsAuthenticator(IHpsAuthenticator):
 
 
 def create_hps_authenticator(settings: Settings, access_token: str | None = None) -> IHpsAuthenticator:
-    if settings.glow_deployment == Deployment.Desktop:
+    if settings.computed_glow_hps_type == HpsType.HPSLite:
+        # Settings only allow HpsLite on Desktop. It is the only case where an API key is used.
+        hps_authenticator = HpsLiteAuthenticator(api_key=settings.glow_hps_api_key)
+    elif settings.glow_deployment == Deployment.Desktop:
         hps_authenticator = DesktopHpsAuthenticator(
             glow_api_url=f"http://localhost:{settings.glow_api_port}",
             client_id=settings.glow_hps_client_id,

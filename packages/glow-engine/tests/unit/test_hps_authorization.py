@@ -25,9 +25,14 @@ from pytest_mock.plugin import MockerFixture
 
 from ansys.saf.glow._config.const import (
     DEFAULT_HPS_CLIENT_CACHE_TTL_SECONDS,
+    GLOW_DEPLOYMENT,
+    GLOW_HPS_API_KEY,
     GLOW_HPS_CLIENT_ID,
     GLOW_HPS_PASSWORD,
+    GLOW_HPS_TYPE,
+    GLOW_HPS_URL,
     GLOW_HPS_USERNAME,
+    GLOW_PRODUCT_INSTANCE_SYSTEM,
     TEST_HPS_CLIENT_CACHE_TTL_SECONDS,
     Deployment,
 )
@@ -37,6 +42,7 @@ from ansys.saf.glow._hps_auth.hps_authenticator import (
     CachedClient,
     CachedClients,
     DesktopHpsAuthenticator,
+    HpsLiteAuthenticator,
     NullHpsAuthenticator,
     OnPremHpsAuthenticator,
     create_hps_authenticator,
@@ -826,3 +832,49 @@ def test_null_authenticator_raises_error_on_get_client():
     with pytest.raises(InternalError, match="Unknown deployment type."):  # noqa: SIM117
         with authenticator.get_hps_client("https://localhost:8443/hps"):
             pass
+
+
+def _hps_lite_settings(monkeypatch: pytest.MonkeyPatch, **env: str) -> Settings:
+    monkeypatch.setenv(GLOW_HPS_TYPE, "HPSLite")
+    monkeypatch.setenv(GLOW_HPS_URL, "http://127.0.0.1:60551")
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    return Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+
+
+def test_hps_lite_authenticator_uses_api_key(mocker: MockerFixture):
+    hps_authenticator = HpsLiteAuthenticator(api_key="secret")
+    assert hps_authenticator.auth_type == HpsAuthenticationType.API_KEY
+
+    mocked_hps_client = mocker.patch("ansys.hps.client.client.Client.__init__", return_value=None)
+    with hps_authenticator.get_hps_client("http://127.0.0.1:60551/hps"):
+        ...
+    mocked_hps_client.assert_called_once_with(url="http://127.0.0.1:60551/hps", api_key="secret")
+
+
+def test_create_hps_authenticator_hps_lite_uses_api_key(monkeypatch: pytest.MonkeyPatch):
+    settings = _hps_lite_settings(monkeypatch, **{GLOW_HPS_API_KEY: "secret"})
+    hps_authenticator = create_hps_authenticator(settings)
+    assert isinstance(hps_authenticator, HpsLiteAuthenticator)
+    assert hps_authenticator.auth_type == HpsAuthenticationType.API_KEY
+
+
+def test_create_hps_authenticator_hps_lite_instance_system(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(GLOW_PRODUCT_INSTANCE_SYSTEM, "HPSLite")
+    settings = _hps_lite_settings(monkeypatch)
+    assert isinstance(create_hps_authenticator(settings), HpsLiteAuthenticator)
+
+
+@pytest.mark.parametrize("deployment", [Deployment.Desktop, Deployment.MultiContainer, Deployment.SingleContainer])
+def test_create_hps_authenticator_without_hps_lite_never_uses_api_key(
+    monkeypatch: pytest.MonkeyPatch, deployment: Deployment
+):
+    monkeypatch.setenv(GLOW_DEPLOYMENT, deployment.value)
+    settings = Settings(glow_solution_definition="tests.mocks.solutions.minimal_solution")
+    assert not isinstance(create_hps_authenticator(settings), HpsLiteAuthenticator)
+    assert create_hps_authenticator(settings).auth_type != HpsAuthenticationType.API_KEY
+
+
+def test_hps_lite_rejects_username_and_password(monkeypatch: pytest.MonkeyPatch):
+    with pytest.raises(ValueError, match="only supports API-key authentication"):
+        _hps_lite_settings(monkeypatch, **{GLOW_HPS_USERNAME: "user", GLOW_HPS_PASSWORD: "pwd"})

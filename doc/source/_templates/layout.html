@@ -23,6 +23,12 @@ limitations under the License.
 {% block extrahead %}
 {{ super() }}
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+{# Breadcrumbs render in the header nav row, so hide the theme's in-article copy. #}
+<style>
+body:not(.page-index) .bd-header-article {
+    display: none !important;
+}
+</style>
 {% if pagename in (right_sidebar_exclude | default([])) %}
 <style>
 #pst-secondary-sidebar,

@@ -17,12 +17,15 @@
 
 from datetime import datetime
 import os
+from pathlib import Path
 import shutil
 import subprocess
 
 from ansys_sphinx_theme import ansys_favicon, get_version_match
 
 from ansys.saf.glow import __version__
+
+SAF_CUSTOM_CSS = Path(__file__).resolve().parents[4] / "doc" / "source" / "_static" / "css" / "custom.css"
 
 # ============================================================================
 # Project information
@@ -155,7 +158,7 @@ notfound_urls_prefix = "/../"
 html_theme = "ansys_sphinx_theme"
 html_short_title = html_title = "SAF GLOW"
 html_favicon = ansys_favicon
-html_static_path = ["_static"]
+html_static_path = ["_static", str(SAF_CUSTOM_CSS)]
 templates_path = ["_templates"]
 html_show_sourcelink = False
 html_compact_lists = False
@@ -201,7 +204,7 @@ html_theme_options["switcher"] = {
 }
 
 html_css_files = [
-    "css/custom.css",
+    "custom.css",
 ]
 
 # ============================================================================

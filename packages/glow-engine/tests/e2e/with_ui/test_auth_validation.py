@@ -212,13 +212,6 @@ class TestAuthenticatedSolution:
             self._assert_error_page(session_glow, session_selenium_webdriver, auth_token_type)
         else:
             # page loads project info, step fields can be set and transactions work as expected.
-            if deployment_type == Deployment.Desktop:
-                request.node.add_marker(  # type: ignore
-                    pytest.mark.xfail(
-                        condition=platform.system() == "Windows" and is_ci_run(),
-                        reason="Background callback tests fails on windows CI Desktop.",
-                    ),
-                )
             wait_for_text(
                 session_selenium_webdriver,
                 "project-name",

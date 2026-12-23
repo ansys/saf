@@ -34,7 +34,6 @@ from ansys.saf.glow.solution import (
     MethodStatus,
     StepModel,
 )
-from ansys.saf.testing.platform_specific import xfail_for_ci
 from ansys.saf.testing.solution.end_to_end import EnvVarDebug, GlowBaseProcess, ProjectFixture
 from tests.mocks.solutions.has_methods import HasMethods
 
@@ -245,7 +244,6 @@ def test_invoking_async_method_has_the_expected_side_effect_on_another_step(
     assert function_project.project.steps.method_step.x == 89
 
 
-@xfail_for_ci(reason="fails with 3.12 consistently in github-hosted windows runners. OK locally.")
 def test_long_running_wait_timeout_raises_exception(
     function_project: ProjectFixture[HasMethods],
 ):
@@ -314,7 +312,6 @@ def test_get_method_state(
     _check_no_exception_state(step, [MethodStatus.Completed], method_id)
 
 
-@xfail_for_ci(reason="Flaky")
 @pytest.mark.parametrize("execution_number", range(3))
 def test_invoking_async_method_concurrently_raises_a_conflict_exception(
     session_glow: GlowBaseProcess[HasMethods],

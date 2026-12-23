@@ -17,12 +17,30 @@ from enum import Enum
 from pathlib import Path
 import subprocess
 
+import httpx2
 import pytest
 from pytest_mock import MockerFixture
 from tenacity import Future, RetryError, TryAgain
 
 from ansys.saf.testing._hps.process import hps_deployment_process
 from ansys.saf.testing._hps.process.hps_deployment_process import HpsDeploymentProcess
+
+
+def test_wait_for_rms_api_until_available(mocker: MockerFixture) -> None:
+    request = httpx2.Request("GET", "https://localhost:8443/hps/rms/api/v1")
+    get = mocker.patch.object(
+        httpx2,
+        "get",
+        side_effect=[
+            httpx2.Response(404, request=request),
+            httpx2.Response(200, request=request),
+        ],
+    )
+
+    HpsDeploymentProcess._wait_for_rms_ready("localhost")
+
+    assert get.call_count == 2
+    assert get.call_args_list[0].args == ("https://localhost:8443/hps/rms/api/v1",)
 
 
 class Deployment(Enum):

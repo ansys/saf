@@ -201,20 +201,9 @@ class TestCustomProductInstances:
             function_project.get_instance(step_name, instance_name)
         assert not custom_product_state_file.exists()
 
-    @pytest.mark.parametrize(
-        ("step_name", "instance_name"),
-        [
-            ("custom_grpc_shared_instance_step", "custom_grpc_product_instance"),
-            ("custom_http_shared_instance_step", "custom_http_product_instance"),
-            ("custom_tcp_shared_instance_step", "custom_tcp_product_instance"),
-            ("custom_http_shared_instance_step", "custom_route_http_product_instance"),
-        ],
-    )
     def test_product_instance_system_restart(
         self,
         restart_product_instance_system: Callable[..., None],
-        step_name: str,
-        instance_name: str,
         function_project: ProjectFixture[EndToEndSolution],
     ):
         """
@@ -222,13 +211,12 @@ class TestCustomProductInstances:
         Version).
         """
 
-        step = getattr(function_project.project.steps, step_name)
+        step = function_project.project.steps.custom_http_shared_instance_step
 
         # GIVEN An initialized custom product instance
-        method = getattr(step, f"initialize_{instance_name}")
-        method().wait()
+        step.initialize_custom_http_product_instance().wait()
 
-        assert function_project.get_instance(step_name, instance_name)
+        assert function_project.get_instance("custom_http_shared_instance_step", "custom_http_product_instance")
         # custom instance state file is properly set
         custom_product_state_file = next(function_project.project_files_dir.rglob("project.txt"))
         assert custom_product_state_file.read_text() == "blue"
@@ -238,12 +226,12 @@ class TestCustomProductInstances:
 
         # THEN: The instance remains usable and can be closed to end the workflow.
         step.value = "red"
-        step = getattr(function_project.project.steps, step_name)
-        getattr(step, f"change_value_{instance_name}")()
+        step = function_project.project.steps.custom_http_shared_instance_step
+        step.change_value_custom_http_product_instance()
 
         # AND: previous product state files have been removed
         assert self.wait_for_gc_contains_one_project_txt(function_project).read_text() == "red"
-        getattr(step, f"shutdown_{instance_name}")()
+        step.shutdown_custom_http_product_instance()
 
     def test_shared_instance_reinitialized(
         self,

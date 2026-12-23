@@ -32,7 +32,6 @@ from ansys.saf.glow._config.directories import find_product_instance_configs_dir
 from ansys.saf.glow._core.instance.healthcheck import create_health_client_factory
 from ansys.saf.glow._core.instance.hps_system import HpsProductInstanceService, HpsSystem
 from ansys.saf.product_configuration.manager.configurations_manager import ProductInstanceConfigurationsManager
-from ansys.saf.testing.platform_specific import xfail_for_ci
 from tests.conftest import MOCKS_DIR
 
 
@@ -53,7 +52,6 @@ def get_instance_configurations(hps_system: Any, product_type: str) -> list[Any]
     ]
 
 
-@xfail_for_ci(reason="recent flakiness")
 @pytest.mark.usefixtures("clean_hps_system")
 def test_load_hps_configurations():
     # GIVEN: A clean HpsSystem, without mechanical instance configurations

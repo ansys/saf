@@ -35,15 +35,6 @@ solution = solution_assets
 
 
 @pytest.fixture
-def method_tmpdir(tmp_path: Path) -> Generator[Path, None, None]:
-    with patch.object(tempfile, "mkdtemp") as mock:
-        method_dir = tmp_path / "method_dir"
-        method_dir.mkdir()
-        mock.return_value = str(method_dir)
-        yield method_dir
-
-
-@pytest.fixture
 def asset_cache_dir(project_fixture: ProjectFixture) -> Path:
     return project_fixture.project_files_dir / ".asset_cache"
 

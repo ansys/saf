@@ -132,6 +132,7 @@ filterwarnings = [
   "ignore::UserWarning",
   "ignore::ResourceWarning",
   "ignore:Certificate verification is disabled",
+  "ignore:Unverified HTTPS request is being made to host .*:urllib3.exceptions.InsecureRequestWarning",
   "ignore::DeprecationWarning:protoc_gen_swagger.*:",
   "ignore::DeprecationWarning:google.*:",
   "ignore::DeprecationWarning:grpc_health.*:",

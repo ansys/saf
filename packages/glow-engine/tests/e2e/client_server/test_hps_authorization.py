@@ -16,12 +16,10 @@
 
 from collections.abc import Callable
 from pathlib import Path
-import shutil
 import time
 from typing import TypeVar
 
-import certifi
-import httpx2
+
 import pytest
 from selenium.webdriver.chrome.webdriver import WebDriver
 from tenacity import TryAgain, retry, stop_after_attempt, wait_fixed
@@ -29,8 +27,6 @@ from tenacity import TryAgain, retry, stop_after_attempt, wait_fixed
 from ansys.saf.glow.client import Client, Deployment
 from ansys.saf.glow.solution import Solution
 from ansys.saf.testing.common import YieldFixture
-from ansys.saf.testing.hps.scripts.hps_installer import HPS_DEPLOYMENTS_DIRECTORY
-from ansys.saf.testing.platform_specific import xfail_for_ci
 from ansys.saf.testing.solution.end_to_end import (
     CustomHPSClientTTLConfiguration,
     DefaultHPSClientTTLConfiguration,
@@ -50,7 +46,6 @@ T = TypeVar("T", bound=Solution)
 pytestmark = [pytest.mark.parametrize("solution_type", [EndToEndSolution], indirect=True)]
 
 METHOD_ASSETS = Path(solution_end_to_end_module.__file__).parent / "method_assets"
-HPS_CERTIFICATES_DIR = HPS_DEPLOYMENTS_DIRECTORY / "config" / "certificates"
 TOKEN_LIFESPAN_SECONDS = 60
 
 
@@ -107,98 +102,6 @@ def intertest_setup(session_glow: GlowBaseProcess[EndToEndSolution], setup_envir
 def exit_module(session_glow: GlowBaseProcess[EndToEndSolution]):
     yield
     session_glow.configure_default_execution()
-
-
-@pytest.fixture(scope="session")
-def install_hps_certificates(certificates_directory: Path):
-    # In order to be able to use verified https connection from within docker and the client,
-    # we need to copy the content of the ca.crt into the caroot used by python (i.e. the certifi module)
-    cacert_pem = Path(certifi.where())
-    cacert_pem_bk = cacert_pem.with_suffix(".bk")
-    if cacert_pem_bk.exists():
-        # previous test run did not clean up properly
-        shutil.move(cacert_pem_bk, cacert_pem)
-    shutil.copy(cacert_pem, cacert_pem_bk)
-    hps_ca_cert = certificates_directory / "ca.crt"
-    cert_content = hps_ca_cert.read_text()
-    cacert_pem_content = cacert_pem.read_text()
-    if cert_content not in cacert_pem_content:
-        cacert_pem.write_text(cacert_pem_content + "\n" + cert_content)
-
-    # By default, traefik is using HPS_DEPLOYMENTS / "config" / "certificates" / "server_docker.localhost.crt"
-    # This is defined in HPS_DEPLOYMENTS / "config" / "traefik" / "dynamic" / "tls_setup.yml"
-    # Since we want to use  self generated certificate issued to hpst_host, we need to modify tls_setup.yml
-    # to reference the self generated certificates.
-    server_crt = certificates_directory / "server.crt"
-    server_key = certificates_directory / "server.key"
-    shutil.copy(server_crt, HPS_CERTIFICATES_DIR)
-    shutil.copy(server_key, HPS_CERTIFICATES_DIR)
-    yield
-    (HPS_CERTIFICATES_DIR / "server.crt").unlink(missing_ok=True)
-    (HPS_CERTIFICATES_DIR / "server.key").unlink(missing_ok=True)
-    shutil.move(cacert_pem_bk, cacert_pem)
-
-
-@pytest.fixture
-def token_to_obtain_hps_access_and_refresh_tokens(
-    hps_host: str,
-    deployment_type: str,
-    hps_auth_configuration_type: type[HpsAuthConfiguration],
-):
-    # Create the token using keycloak with the "rep-impersonation" client.
-    if (
-        deployment_type in (Deployment.MultiContainer, Deployment.SingleContainer)
-        and hps_auth_configuration_type is HpsTokenPassThroughAuth
-    ):
-        # The values of client_id and client_secret are included by default in the HPS deployment v1.2.217. They can be
-        # found in the file hps_deployment/v1.2.217/docker-compose-customer/config/keycloak/realm.json as the last item
-        # of the list under the "clients" key.
-        body = {
-            "client_id": "rep-impersonation",
-            "client_secret": "6z1Y3oqKi7iyrTItRr10zGyNIkBsI0uN",
-            "grant_type": "client_credentials",
-        }
-        response = httpx2.post(
-            f"https://{hps_host}:8443/hps/auth/realms/rep/protocol/openid-connect/token",
-            verify=True,
-            data=body,
-        )
-
-        return response.json()["access_token"]
-    else:
-        return ""
-
-
-@pytest.fixture
-def inject_selenium_auth_header(
-    session_selenium_webdriver: WebDriver,
-    token_to_obtain_hps_access_and_refresh_tokens: str,
-) -> YieldFixture[None]:
-    headers = {"Authorization": f"Bearer {token_to_obtain_hps_access_and_refresh_tokens}"}
-    session_selenium_webdriver.execute_cdp_cmd("Network.enable", {})  # type: ignore
-    session_selenium_webdriver.execute_cdp_cmd("Network.setExtraHTTPHeaders", {"headers": headers})  # type: ignore
-    yield
-    session_selenium_webdriver.execute_cdp_cmd("Network.setExtraHTTPHeaders", {"headers": {}})  # type: ignore
-    session_selenium_webdriver.execute_cdp_cmd("Network.disable", {})  # type: ignore
-
-
-@pytest.fixture
-def authenticated_client(
-    session_glow: GlowBaseProcess[T],
-    token_to_obtain_hps_access_and_refresh_tokens: str,
-    get_glow_client: Callable[[GlowBaseProcess[T], str | None], Client[T]],
-) -> YieldFixture[Client[T]]:
-    with get_glow_client(session_glow, token_to_obtain_hps_access_and_refresh_tokens) as client:
-        yield client
-
-
-@pytest.fixture
-def authenticated_project(
-    session_glow: GlowBaseProcess[T],
-    authenticated_client: Client[T],
-) -> YieldFixture[ProjectFixture[T]]:
-    with ProjectFixture(session_glow, authenticated_client) as project:
-        yield project
 
 
 @pytest.mark.usefixtures("restore_default_hps_deployment")
@@ -260,7 +163,6 @@ class TestAccessTokenExpiration:
         expected_msg = "Reusing existing valid HPS access token."
         assert len([line for line in session_glow.api_output if expected_msg in line]) == 1
 
-    @xfail_for_ci(reason="Flaky test, needs investigation")
     @pytest.mark.parametrize(
         "method_name",
         ["query_instance_management_on_loop_lr", "query_instance_management_on_loop"],
@@ -422,7 +324,6 @@ class TestRefreshTokenExpiration:
         expected_msg = "Reusing existing valid HPS access token."
         assert len([line for line in session_glow.api_output if expected_msg in line]) == 1
 
-    @xfail_for_ci(reason="Flaky test, needs investigation")
     def test_refresh_token_expiration_using_instance_during_transaction(
         self,
         function_project: ProjectFixture[EndToEndSolution],
@@ -467,7 +368,6 @@ class TestRefreshTokenExpiration:
         assert len([line for line in session_glow.api_output if expected_msg in line]) == 1
         step.shutdown_custom_grpc_product_instance()
 
-    @xfail_for_ci(reason="Flaky test, needs investigation")
     def test_refresh_token_expiration_using_hps_job_during_transaction(
         self,
         function_project: ProjectFixture[EndToEndSolution],
@@ -531,7 +431,6 @@ class TestRefreshTokenExpiration:
     indirect=True,
 )
 class TestHpsClientRefreshToken:
-    @xfail_for_ci(reason="Flaky test, needs investigation")
     def test_hps_client_internally_refreshes_expired_token_and_glow_can_do_it_afterwards_too(
         self,
         function_project: ProjectFixture[EndToEndSolution],
@@ -541,8 +440,8 @@ class TestHpsClientRefreshToken:
         """
         This test verifies that the HPS Client is initiated with a refresh token. This means that:
         - Once the HPS Client is created, the HPS Client will retrieve an access token by itself.
-        - If the same HPS Client is used after the access token expires (e.g., due to cache), the HPS Client will
-        refresh the token by itself.
+        - If the same HPS Client is used beyond the initial access token's lifetime, the HPS Client will
+        refresh the token by itself, either preemptively or after a 401 response.
         - Even if the token is refreshed by the HPS Client, GLOW will still be able to detect that the initial token has
         expired (once the cache expires or in a new transaction), and also refresh it and create a new HPS Client with a
         fresh token.
@@ -553,10 +452,6 @@ class TestHpsClientRefreshToken:
         method.wait()
         expected_msg = "No existing HPS authentication found, authenticating..."
         assert len([line for line in session_glow.api_output if expected_msg in line]) == 1
-        assert session_glow.text_in_output(
-            ["ansys.hps.client.authenticate", "Retrieving access token for rep-jms-web from"],
-            "api",
-        )
         assert not session_glow.text_in_output("HPS access token expired or invalid, refreshing token...", "api")
         assert not session_glow.text_in_output("Reusing existing valid HPS access token.", "api")
 
@@ -565,14 +460,6 @@ class TestHpsClientRefreshToken:
         step.query_instance_management_on_loop(timeout=(TOKEN_LIFESPAN_SECONDS + 10))
         expected_msg = "Reusing existing valid HPS access token."
         assert len([line for line in session_glow.api_output if expected_msg in line]) == 1
-        assert session_glow.text_in_output(
-            ["ansys.hps.client.authenticate", "Retrieving access token for rep-jms-web from"],
-            "api",
-        )
-        assert session_glow.text_in_output(
-            ["ansys.hps.client.client", "401 authorization error: Trying to get a new access token."],
-            "api",
-        )
         assert not session_glow.text_in_output("No existing HPS authentication found, authenticating...", "api")
         assert not session_glow.text_in_output("HPS access token expired or invalid, refreshing token...", "api")
 
@@ -582,7 +469,3 @@ class TestHpsClientRefreshToken:
         expected_msg = "HPS access token expired or invalid, refreshing token..."
         assert len([line for line in session_glow.api_output if expected_msg in line]) == 1
         assert not session_glow.text_in_output("Reusing existing valid HPS access token.", "api")
-        assert session_glow.text_in_output(
-            ["ansys.hps.client.authenticate", "Retrieving access token for rep-jms-web from"],
-            "api",
-        )

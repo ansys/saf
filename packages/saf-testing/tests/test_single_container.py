@@ -31,7 +31,13 @@ from ansys.saf.testing._solution.end_to_end import glow_server
 from ansys.saf.testing._solution.end_to_end._typing import SolutionProtocol
 from ansys.saf.testing._solution.end_to_end.glow_server import _get_glow_docker_process
 from ansys.saf.testing._solution.end_to_end.log_manager import LogContainer
-from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import BaseGlowConfiguration, EnvVars, Ports
+from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import (
+    BaseGlowConfiguration,
+    EnvVars,
+    HpsTokenPassThroughAuth,
+    Ports,
+    WithGrpcCertificates,
+)
 
 
 class ScopedConfiguration(BaseGlowConfiguration):
@@ -166,6 +172,19 @@ def test_single_container_configuration_targets_one_service(tmp_path: Path):
         "REMOVE": None,
     }
     assert "REMOVE: !reset null" in override.read_text()
+
+
+def test_multicontainer_hps_auth_trusts_ca_in_api_and_ui(tmp_path: Path):
+    auth_file = tmp_path / "auth.yaml"
+    certs_file = tmp_path / "certs.yaml"
+    HpsTokenPassThroughAuth(Deployment.MultiContainer).setup(compose_override_file=auth_file)
+    WithGrpcCertificates(Deployment.MultiContainer, tmp_path).setup(compose_override_file=certs_file)
+
+    auth_services = yaml.safe_load(auth_file.read_text())["services"]
+    cert_services = yaml.safe_load(certs_file.read_text())["services"]
+    for service in ("my-solution-api", "my-solution-ui"):
+        assert auth_services[service]["environment"]["SSL_CERT_FILE"] == "/certs/ca.crt"
+        assert f"{tmp_path.as_posix()}:/certs:ro" in cert_services[service]["volumes"]
 
 
 @pytest.mark.parametrize("ui_enabled", [False, True])

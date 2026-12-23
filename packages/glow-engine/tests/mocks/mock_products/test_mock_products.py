@@ -18,7 +18,6 @@ from pathlib import Path
 
 import pytest
 
-from ansys.saf.testing.platform_specific import xfail_for_ci_on_linux
 from tests.mocks.mock_products.client import (
     MockGrpcProductClient,
     MockHttpProductClient,
@@ -27,7 +26,6 @@ from tests.mocks.mock_products.client import (
 from tests.mocks.mock_products.conftest import ProductServerInfo
 
 
-@xfail_for_ci_on_linux(reason="Fails with 3.12 consistently in github-hosted linux runners. OK locally.")
 @pytest.mark.parametrize(
     "product_server_info",
     [

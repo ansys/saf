@@ -31,9 +31,9 @@ Supported software refers to software components that are actively tested in the
      - 0.3.12
      -
    * - HPS
-     - - ``rep-deployments``: 1.2.217
-       - ``rep-scaling-service``: 1.2.217
-       - ``rep-evaluator``: 1.2.217
+     - - ``rep-deployments``: 1.5.12
+       - ``rep-scaling-service``: 1.5.12
+       - ``rep-evaluator``: 1.5.12
      - Used via PyHPS for remote job execution. Requires an Ansys HPS deployment.
    * - Minerva
      - - Minerva: 2025R1

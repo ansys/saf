@@ -62,16 +62,6 @@ pytestmark = pytest.mark.parametrize(
 solution = transactions
 
 
-@pytest.fixture
-def method_tmpdir(tmp_path: Path) -> Generator[Path, None, None]:
-    # We are assuming that the patched function is used exclusively
-    # in the transaction logic as the method temp directory.
-    with patch.object(tempfile, "mkdtemp") as mock:
-        method_dir = tmp_path / "method_dir"
-        method_dir.mkdir()
-        mock.return_value = str(method_dir)
-        yield method_dir
-
 
 @pytest.fixture
 def project_file(project_fixture: ProjectFixture) -> Generator[Path, None, None]:

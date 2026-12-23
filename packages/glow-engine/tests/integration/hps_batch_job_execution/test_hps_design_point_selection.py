@@ -28,12 +28,7 @@ from ansys.saf.glow.solution.hps import (
 )
 import tests.mocks.solution_with_hps_python_script.hps_parametric_study as hps_parametric_study_module
 
-pytestmark = [
-    pytest.mark.filterwarnings(
-        "ignore:Unverified HTTPS request is being made to host 'localhost'.*:urllib3.exceptions.InsecureRequestWarning",
-    ),
-    pytest.mark.use_batch_job,
-]
+pytestmark = pytest.mark.use_batch_job
 
 
 X = [4.0, 3.0, 5.0, 6.0, 7.0, 8.0]

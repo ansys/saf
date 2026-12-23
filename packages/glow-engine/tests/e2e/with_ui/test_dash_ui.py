@@ -24,7 +24,6 @@ from tenacity import TryAgain, retry, stop_after_attempt, wait_fixed
 from ansys.bdm.api import NO_ENTITY
 from ansys.saf.glow.client import Deployment
 from ansys.saf.glow.solution import MethodStatus
-from ansys.saf.testing.platform_specific import xfail_for_ci
 from ansys.saf.testing.selenium import (
     move_to_element,
     wait_for_element,
@@ -142,7 +141,6 @@ class TestDashUI:
         )
         assert return_button.is_enabled()
 
-    @xfail_for_ci(reason="Fix test_dash_background_callbacks CI failures.")
     def test_dash_background_callbacks(
         self,
         session_selenium_webdriver: WebDriver,
@@ -372,7 +370,6 @@ class TestDashUI:
 
         # THEN: No error has occurred and all websockets connected and disconnected properly
 
-    @xfail_for_ci(reason="Consistently fails in github-hosted runner.")
     def test_multithread_graphql_on_dashclient(
         self,
         session_selenium_webdriver: WebDriver,

@@ -18,6 +18,7 @@ from enum import Enum
 from pathlib import Path
 import subprocess
 
+import httpx2
 from tenacity import RetryError, TryAgain, retry, stop_after_attempt, wait_fixed
 
 from ansys.saf.testing._hps.scripts.hps_installer import (
@@ -35,19 +36,21 @@ class HpsDeploymentProcess:
 
     @classmethod
     def run(cls, deployment_type: Enum) -> None:
-        configuring_hps_deployment(get_hps_external_name(deployment_type))
+        hps_external_name = get_hps_external_name(deployment_type)
+        configuring_hps_deployment(hps_external_name)
         cmd = ["docker", "compose", "-f", cls.compose_file.as_posix(), "up", "-d", "--wait-timeout", "200"]
         if is_ci_run():
             cmd.append("--pull=never")
         try:
             subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True)
             cls._wait_for_healthy()
+            cls._wait_for_rms_ready(hps_external_name)
         except subprocess.CalledProcessError as err:
             logger.exception(err.output)
             cls._collect_logs(log_output=True)
             raise
         except RetryError:
-            logger.exception("HPS JMS worker did not report ready after startup")
+            logger.exception("HPS services did not become ready after startup")
             cls._collect_logs(log_output=True)
             raise
 
@@ -57,6 +60,17 @@ class HpsDeploymentProcess:
         cmd = ["docker", "compose", "-f", cls.compose_file.as_posix(), "logs", "jms"]
         result = subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True)
         if "Worker is running, reporting ready" not in result:
+            raise TryAgain
+
+    @classmethod
+    @retry(stop=stop_after_attempt(300), wait=wait_fixed(1))
+    def _wait_for_rms_ready(cls, hps_external_name: str) -> None:
+        url = f"https://{hps_external_name}:8443/hps/rms/api/v1"
+        try:
+            response = httpx2.get(url, timeout=5)
+        except httpx2.RequestError as err:
+            raise TryAgain from err
+        if response.status_code != 200:
             raise TryAgain
 
     @classmethod

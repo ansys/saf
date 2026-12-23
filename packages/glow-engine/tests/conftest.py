@@ -190,6 +190,7 @@ def _clean_hps_docker_resources(items: list[pytest.Item], external_hps_deploymen
 
 @pytest.fixture(scope="session")
 def python_in_saf_product_environment(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    # This fixture is loaded dynamically by another fixture in saf-testing. Do not remove.
     # FIXME: this should be done only for the tests that need it, not for the entire session
 
     print("Creating virtual environment, simulating SAF Product Environment...")
@@ -226,21 +227,6 @@ def dummy_jwt_token() -> str:
         "preferred_username": "admin",
         "email": "admin@glow.com",
         "roles": ["admin"],
-        "groups": ["admin"],
-    }
-    return jwt.encode(payload, "my_secret_key", algorithm="HS256")
-
-
-@pytest.fixture
-def dummy_jwt_token_with_incompatible_info() -> str:
-    payload = {
-        "iss": "glow_tests",
-        "sid": "fake_session_id",
-        "exp": datetime.datetime.now() + datetime.timedelta(hours=1),
-        "iat": datetime.datetime.now(),
-        "preferred_username": "admin",
-        "email": "admin@glow.com",
-        "roles": {"admin": "whatever_value"},
         "groups": ["admin"],
     }
     return jwt.encode(payload, "my_secret_key", algorithm="HS256")

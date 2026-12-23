@@ -86,12 +86,6 @@ def mock_appdata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def mock_product_instance_system() -> MockProductInstanceSystem:
-    client = MockProductInstanceSystem()
-    return client
-
-
-@pytest.fixture
 def mock_pim_version_client() -> MockPimVersionClient:
     client = MockPimVersionClient()
     return client
@@ -100,12 +94,6 @@ def mock_pim_version_client() -> MockPimVersionClient:
 @pytest.fixture
 def mock_pim_version_client_factory() -> MockPimVersionClientFactory:
     return MockPimVersionClientFactory()
-
-
-@pytest.fixture
-def mock_pim_multiple_version_client() -> MockPimMultipleVersionClient:
-    client = MockPimMultipleVersionClient()
-    return client
 
 
 @pytest.fixture

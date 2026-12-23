@@ -32,20 +32,6 @@ pytestmark = [pytest.mark.use_ui, pytest.mark.parametrize("ui_enabled", [True], 
 T = TypeVar("T", bound=Solution)
 
 
-@pytest.fixture
-def env_file(tmp_path: Path) -> Path:
-    # Don't create in pytest's CWD. Even if we unlink it at the end, that CWD is shared by all pytest workers
-    # and it would affect their GLOW procs.
-    env_file = tmp_path / ".env"
-    env_file.write_text(
-        "GLOW_SOLUTION_DEFINITION='tests.mocks.solution_end_to_end.solution.definition'\n"
-        "GLOW_UI_MODULE='tests.mocks.solution_end_to_end.ui.app'\n"
-        "GLOW_API_PORT='5434'\n"
-        "GLOW_UI_PORT='5435'\n",
-    )
-    return env_file
-
-
 class TestProductionEntrypoints:
     @pytest.mark.parametrize(
         "deployment_type",

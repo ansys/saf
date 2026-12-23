@@ -94,7 +94,12 @@ def setup_environment(
         # Add shared HPS settings to the test process; API/UI-only paths may not exist on the host.
         auth_env_vars = hps_auth_configuration_type(deployment_type).env_vars_to_configure
         for env_name, env_value in auth_env_vars.env_vars.items():
-            if env_value and env_name not in auth_env_vars.only_api and env_name not in auth_env_vars.only_ui:
+            if (
+                env_value
+                and env_name != "SSL_CERT_FILE"
+                and env_name not in auth_env_vars.only_api
+                and env_name not in auth_env_vars.only_ui
+            ):
                 mp.setenv(env_name, env_value)
 
         mp.setenv("GLOW_HPS_HOST", hps_host)

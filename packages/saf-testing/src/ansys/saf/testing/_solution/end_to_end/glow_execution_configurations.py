@@ -592,11 +592,9 @@ class HpsTokenPassThroughAuth(HpsAuthConfiguration):
             "GLOW_HPS_HOST": self._hps_host,
             "GLOW_HPS_PORT": "8443",
         }
-        only_api = []
         if is_containerized_deployment(self._deployment_type):
             env_vars["SSL_CERT_FILE"] = "/certs/ca.crt"
-            only_api.append("SSL_CERT_FILE")
-        return EnvVars(env_vars=env_vars, only_api=only_api)
+        return EnvVars(env_vars=env_vars)
 
 
 # ================================================= [TRANSACTIONS] ================================================= #

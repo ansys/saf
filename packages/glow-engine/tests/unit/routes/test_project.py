@@ -471,14 +471,6 @@ def test_create_project_invalid_description(client: TestClient, create_project: 
     assert len(response.json()["projects"]) == 0
 
 
-@pytest.fixture
-def unknown_minimal_project(project_fixture: ProjectFixture, unknown_project: Callable[[ProjectFixture], Path]) -> Path:
-    new_values = {"x": 1, "name": "this is a new value"}
-    project_fixture.client.patch(url=f"{project_fixture.properties['name']}/steps/minimal-step", json=new_values)
-    unknown_project_path = unknown_project(project_fixture)
-    return unknown_project_path
-
-
 def test_export_project_openapi_spec(project_fixture: ProjectFixture):
     # Verify that the OpenAPI spec declares the export endpoint as returning application/zip,
     # not application/json, so that API clients and code generators treat the response as a binary download.
@@ -697,17 +689,6 @@ def test_project_delete_removes_project_directory(
     my_file.write_bytes(b"hello world")
     client.delete(create_response.json()["name"])
     assert not project_dir.exists()
-
-
-@pytest.fixture
-def create_file(request: pytest.FixtureRequest, tmp_path: Path) -> Generator[Path, None, None]:
-    filepath: str = str(request.param[0])  # type: ignore
-    content: str = str(request.param[1])  # type: ignore
-    myfile = tmp_path / filepath
-    myfile.parent.mkdir(exist_ok=True, parents=True)
-    myfile.write_text(content)
-    yield myfile
-    myfile.unlink()
 
 
 def test_import_project_with_incompatible_field_is_prohibited(

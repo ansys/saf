@@ -61,18 +61,6 @@ def project_file(function_project: ProjectFixture[TransactionsSolution]) -> Gene
     project_file.unlink(missing_ok=True)
 
 
-@pytest.fixture
-def custom_method_execution_dir(
-    session_glow: GlowDesktopProcess[TransactionsSolution],
-    tmp_path: Path,
-) -> Generator[Path, None, None]:
-    custom_dir = tmp_path / "transactions"
-    custom_dir.mkdir()
-    session_glow.change_configuration(CustomMethodExecutionDirectory, tmp_path=custom_dir)
-    yield custom_dir
-    session_glow.configure_default_execution()
-
-
 def test_method_transaction_increment_get_and_set_step_field(
     function_project: ProjectFixture[TransactionsSolution],
 ):

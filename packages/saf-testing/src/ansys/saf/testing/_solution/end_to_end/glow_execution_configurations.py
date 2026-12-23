@@ -561,6 +561,22 @@ class HpsUserPswdAuth(HpsAuthConfiguration):
         )
 
 
+class HpsLiteAuth(HpsAuthConfiguration):
+    """HpsLite only supports API keys (GLOW_HPS_API_KEY): leave no other credentials configured."""
+
+    @property
+    def env_vars_to_configure(self) -> EnvVars:
+        return EnvVars(
+            env_vars={
+                "GLOW_HPS_CLIENT_ID": None,
+                "GLOW_HPS_KC_REALM": None,
+                "GLOW_HPS_KC_RELATIVE_PATH": None,
+                "GLOW_HPS_USERNAME": None,
+                "GLOW_HPS_PASSWORD": None,
+            },
+        )
+
+
 class HpsKeyCloakAuth(HpsAuthConfiguration):
     @property
     def env_vars_to_configure(self) -> EnvVars:

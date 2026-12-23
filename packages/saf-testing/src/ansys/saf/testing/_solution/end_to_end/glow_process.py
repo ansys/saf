@@ -46,6 +46,7 @@ from ansys.saf.testing._solution.end_to_end.glow_execution_configurations import
     DefaultLogLevel,
     DefaultProjectFilesConfig,
     EnvVarDebug,
+    HpsLiteAuth,
     HpsUserPswdAuth,
     MethodExecutionDirConfiguration,
     ProjectFilesConfiguration,
@@ -864,6 +865,8 @@ class GlowDesktopProcess(GlowBaseProcess[T]):
         self._applied_configurations.clear()
 
         configs_to_apply = DEFAULT_CONFIGURATIONS.copy()
+        if self._env.get("GLOW_PRODUCT_INSTANCE_SYSTEM") == "HPSLite":
+            configs_to_apply = [HpsLiteAuth if config == HpsUserPswdAuth else config for config in configs_to_apply]
         if self.debug_mode_override:
             configs_to_apply.append(EnvVarDebug)  # pyright: ignore[reportArgumentType]
         for config in configs_to_apply:

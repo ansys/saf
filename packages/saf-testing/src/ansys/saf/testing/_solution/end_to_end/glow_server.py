@@ -43,6 +43,7 @@ from ansys.saf.testing._solution.end_to_end.log_manager import LogContainerManag
 
 if TYPE_CHECKING:
     from ansys.saf.glow.client import Deployment  # pyright: ignore[reportMissingImports]
+    from ansys.hps.client import HpsLiteStatus  # pyright: ignore[reportMissingTypeStubs]
 
 T = TypeVar("T", bound=SolutionProtocol)
 
@@ -149,6 +150,7 @@ def session_glow(
     deployment_type: Deployment,
     instance_system_type: TestProductInstanceSystemType | None,
     hps_port: int | None,
+    session_hps_lite: "HpsLiteStatus | None",
     session_pim: PimProcess | None,
     pim_port: int | None,
     pim_socket_path: Path | None,
@@ -178,6 +180,7 @@ def session_glow(
         tmp_path_factory=tmp_path_factory,
         instance_system_type=instance_system_type,
         hps_port=hps_port,
+        hps_lite=session_hps_lite,
         pim_port=pim_port,
         pim_socket_path=pim_socket_path,
         deployment_type=deployment_type,
@@ -234,6 +237,7 @@ def run_glow(
     deployment_type: Deployment,
     instance_system_type: TestProductInstanceSystemType | None,
     hps_port: int | None,
+    session_hps_lite: "HpsLiteStatus | None",
     session_pim: PimProcess | None,
     pim_port: int | None,
     pim_socket_path: Path | None,
@@ -270,6 +274,7 @@ def run_glow(
             tmp_path_factory=tmp_path_factory,
             instance_system_type=instance_system_type,
             hps_port=hps_port,
+            hps_lite=session_hps_lite,
             pim_port=pim_port,
             pim_socket_path=pim_socket_path,
             deployment_type=deployment_type,
@@ -332,6 +337,7 @@ def _run_glow(
     tmp_path_factory: pytest.TempPathFactory,
     instance_system_type: TestProductInstanceSystemType | None,
     hps_port: int | None,
+    hps_lite: "HpsLiteStatus | None",
     pim_port: int | None,
     pim_socket_path: Path | None,
     deployment_type: Deployment,
@@ -360,6 +366,7 @@ def _run_glow(
         glow_server_process = _get_glow_desktop_process(
             instance_system_type=instance_system_type,
             hps_port=hps_port,
+            hps_lite=hps_lite,
             pim_port=pim_port,
             pim_socket_path=pim_socket_path,
             ui_enabled=ui_enabled,
@@ -377,6 +384,8 @@ def _run_glow(
             shutdown_api_server_first=shutdown_api_server_first,
         )
     elif is_containerized_deployment(deployment_type):
+        if instance_system_type == TestProductInstanceSystemType.HPSLite:
+            pytest.skip(reason="HpsLite is only supported in Desktop deployments.")
         if obfuscated_glow_pythonpath:
             pytest.fail(reason="GLOW src obfuscation not supported for DockerDeployment.")
         if shutdown_api_server_first is not None:
@@ -418,6 +427,7 @@ def _run_glow(
 def _get_glow_desktop_process(
     instance_system_type: TestProductInstanceSystemType | None,
     hps_port: int | None,
+    hps_lite: "HpsLiteStatus | None",
     pim_port: int | None,
     pim_socket_path: Path | None,
     ui_enabled: bool,
@@ -440,6 +450,18 @@ def _get_glow_desktop_process(
         env["GLOW_PRODUCT_INSTANCE_SYSTEM"] = "HPS"
         env["GLOW_PRODUCT_INSTANCE_SYSTEM_HOST"] = "127.0.0.1"
         env["GLOW_PRODUCT_INSTANCE_SYSTEM_PORT"] = str(hps_port)
+    elif instance_system_type == TestProductInstanceSystemType.HPSLite and hps_lite:
+        env["GLOW_PRODUCT_INSTANCE_SYSTEM"] = "HPSLite"
+        env["GLOW_HPS_URL"] = hps_lite.url
+        env["GLOW_HPS_API_KEY"] = hps_lite.api_key or ""
+        # HpsLite only supports API keys: settings reject credentials left over from other configurations.
+        for name in (
+            "GLOW_PRODUCT_INSTANCE_SYSTEM_HOST",
+            "GLOW_PRODUCT_INSTANCE_SYSTEM_PORT",
+            "GLOW_HPS_USERNAME",
+            "GLOW_HPS_PASSWORD",
+        ):
+            env.pop(name, None)
     elif instance_system_type == TestProductInstanceSystemType.PIM and pim_port:
         env["GLOW_PRODUCT_INSTANCE_SYSTEM"] = "PIM"
         env["GLOW_PRODUCT_INSTANCE_SYSTEM_HOST"] = "127.0.0.1"

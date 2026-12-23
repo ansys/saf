@@ -144,6 +144,7 @@ def pim_uri(session_pim: PimProcess | None) -> str | None:
 
 @pytest.fixture(scope="session")
 def restart_product_instance_system(
+    request: pytest.FixtureRequest,
     session_pim: PimProcess | None,
     hps_scaler: HpsScalerProcess | None,
     instance_system_type: TestProductInstanceSystemType,
@@ -157,6 +158,10 @@ def restart_product_instance_system(
             if not hps_scaler:
                 pytest.fail("HPS scaler is not running, can't restart.")
             hps_scaler.restart()
+        elif instance_system_type == TestProductInstanceSystemType.HPSLite:
+            # Looked up here so that the other systems don't need HpsLite to be installed.
+            request.getfixturevalue("session_hps_lite")  # running
+            request.getfixturevalue("hps_lite_server").restart()
         else:
             pytest.fail("Unknown product instance system.")
 

@@ -1014,8 +1014,13 @@ def test_hps_api_key_requires_hps_lite(monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.mark.parametrize("deployment", ["MultiContainer", "SingleContainer"])
-def test_hps_lite_requires_desktop(monkeypatch: pytest.MonkeyPatch, deployment: str):
-    monkeypatch.setenv(GLOW_HPS_TYPE, "HPSLite")
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [(GLOW_HPS_TYPE, "HPSLite"), (GLOW_PRODUCT_INSTANCE_SYSTEM, "HPSLite")],
+    ids=["hps-type", "instance-system"],
+)
+def test_hps_lite_requires_desktop(monkeypatch: pytest.MonkeyPatch, deployment: str, variable: str, value: str):
+    monkeypatch.setenv(variable, value)
     monkeypatch.setenv(GLOW_DEPLOYMENT, deployment)
     with pytest.raises(ValueError, match="HPSLite can only be used with GLOW_DEPLOYMENT=Desktop"):
         _hps_settings()

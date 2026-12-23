@@ -267,26 +267,92 @@ def _wait_until(condition: Callable[[], bool], error: str) -> None:
         time.sleep(1)
 
 
+class HpsLiteServer:
+    """A local HpsLite with its own data directory. The evaluator gets the same applications and environment as the
+    Docker HPS scaler (see ``hps_scaler``): this Python, the SAF Product Environment when there is one, and the
+    installed products."""
+
+    def __init__(
+        self,
+        executable: Path,
+        data_dir: Path,
+        python_path: Path,
+        saf_product_environment: Path | None,
+        python_in_saf_product_environment: Path | None,
+    ) -> None:
+        from ansys.hps.client import HpsLite  # pyright: ignore[reportMissingTypeStubs]
+
+        self._launcher = HpsLite(executable=executable, data_dir=data_dir)
+        self._python_path = python_path
+        self._saf_product_environment = saf_product_environment
+        self._python_in_saf_product_environment = python_in_saf_product_environment
+
+    def start(self) -> "HpsLiteStatus":
+        """Start HpsLite (or find it running) and offer the test applications on its evaluator."""
+        from ansys.hps.client.rms import RmsApi  # pyright: ignore[reportMissingTypeStubs]
+        from ansys.hps.client.rms.models import (  # pyright: ignore[reportMissingTypeStubs]
+            ApplicationInfo,
+            EvaluatorConfigurationUpdate,
+        )
+
+        # The evaluator inherits this environment; GLOW's job scripts read it, as with the Docker HPS scaler.
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setenv("PYTHONPATH", str(self._python_path))
+            if self._saf_product_environment is not None:
+                monkeypatch.setenv("SAF_PRODUCT_ENVIRONMENT", str(self._saf_product_environment))
+            status = self._launcher.run()
+        try:
+            rms = RmsApi(self._launcher.client())
+            _wait_until(
+                lambda: bool(rms.get_evaluators_count()),
+                "HpsLite started but its local evaluator did not register.",
+            )
+            evaluator_id = rms.get_evaluators()[0].id
+            test_applications = [
+                ApplicationInfo.model_validate(app)
+                for app in get_hps_applications(self._python_in_saf_product_environment)
+            ]
+            test_keys = {(app.name, app.version) for app in test_applications}
+            applications = rms.get_evaluator_configuration(evaluator_id).applications or []
+            # Replace any auto-detected application with the same name and version.
+            applications = [app for app in applications if (app.name, app.version) not in test_keys]
+            rms.update_evaluator_configuration(
+                evaluator_id,
+                EvaluatorConfigurationUpdate.model_validate({"applications": [*applications, *test_applications]}),
+            )
+            _wait_until(
+                lambda: (
+                    test_keys
+                    <= {
+                        (app.name, app.version)
+                        for app in rms.get_evaluator_configuration(evaluator_id).applications or []
+                    }
+                ),
+                "The HpsLite evaluator did not apply the test applications.",
+            )
+        except BaseException:
+            self.stop()
+            raise
+        return status
+
+    def stop(self) -> None:
+        self._launcher.stop()
+
+    def restart(self) -> "HpsLiteStatus":
+        """Stop and start HpsLite on the same data directory. Its URL and API key stay the same."""
+        self.stop()
+        return self.start()
+
+
 @pytest.fixture(scope="session")
-def hps_lite(
+def hps_lite_server(
     request: pytest.FixtureRequest,
     hps_lite_executable: Path,
     tmp_path_factory: pytest.TempPathFactory,
-) -> Generator["HpsLiteStatus"]:
-    """Start an HpsLite with its own data directory, offer the test applications on its evaluator and stop it at the
-    end of the session. Yields its status (``url`` and ``api_key``).
-
-    The evaluator gets the same applications and environment as the Docker HPS scaler (see ``hps_scaler``): this
-    Python, the SAF Product Environment when a ``python_in_saf_product_environment`` fixture exists, and the installed
-    products. Tests that submit jobs also need ``hps_lite_env``.
-    """
-    from ansys.hps.client import HpsLite  # pyright: ignore[reportMissingTypeStubs]
-    from ansys.hps.client.rms import RmsApi  # pyright: ignore[reportMissingTypeStubs]
-    from ansys.hps.client.rms.models import (  # pyright: ignore[reportMissingTypeStubs]
-        ApplicationInfo,
-        EvaluatorConfigurationUpdate,
-    )
-
+) -> HpsLiteServer:
+    """A not yet started HpsLite. Use ``hps_lite`` to have it running."""
+    # A 'python_in_saf_product_environment' fixture, if the project defines it, returns a tuple:
+    # (saf_product_environment, python_in_saf_product_environment).
     try:
         saf_product_environment, python_in_saf_product_environment = request.getfixturevalue(
             "python_in_saf_product_environment",
@@ -294,42 +360,25 @@ def hps_lite(
     except pytest.FixtureLookupError:
         saf_product_environment = None
         python_in_saf_product_environment = None
+    return HpsLiteServer(
+        hps_lite_executable,
+        tmp_path_factory.mktemp("hps-lite"),
+        request.config.rootpath,
+        saf_product_environment,
+        python_in_saf_product_environment,
+    )
 
-    launcher = HpsLite(executable=hps_lite_executable, data_dir=tmp_path_factory.mktemp("hps-lite"))
-    # The evaluator inherits this environment; GLOW's job scripts read it, as with the Docker HPS scaler.
-    with pytest.MonkeyPatch.context() as monkeypatch:
-        monkeypatch.setenv("PYTHONPATH", str(request.config.rootpath))
-        if saf_product_environment is not None:
-            monkeypatch.setenv("SAF_PRODUCT_ENVIRONMENT", str(saf_product_environment))
-        status = launcher.run()
+
+@pytest.fixture(scope="session")
+def hps_lite(hps_lite_server: HpsLiteServer) -> Generator["HpsLiteStatus"]:
+    """Start an HpsLite with its own data directory, offer the test applications on its evaluator and stop it at the
+    end of the session. Yields its status (``url`` and ``api_key``). Tests that submit jobs also need ``hps_lite_env``.
+    """
+    status = hps_lite_server.start()
     try:
-        rms = RmsApi(launcher.client())
-        _wait_until(
-            lambda: bool(rms.get_evaluators_count()),
-            "HpsLite started but its local evaluator did not register.",
-        )
-        evaluator_id = rms.get_evaluators()[0].id
-        test_applications = [
-            ApplicationInfo.model_validate(app) for app in get_hps_applications(python_in_saf_product_environment)
-        ]
-        test_keys = {(app.name, app.version) for app in test_applications}
-        applications = rms.get_evaluator_configuration(evaluator_id).applications or []
-        # Replace any auto-detected application with the same name and version.
-        applications = [app for app in applications if (app.name, app.version) not in test_keys]
-        rms.update_evaluator_configuration(
-            evaluator_id,
-            EvaluatorConfigurationUpdate.model_validate({"applications": [*applications, *test_applications]}),
-        )
-        _wait_until(
-            lambda: (
-                test_keys
-                <= {(app.name, app.version) for app in rms.get_evaluator_configuration(evaluator_id).applications or []}
-            ),
-            "The HpsLite evaluator did not apply the test applications.",
-        )
         yield status
     finally:
-        launcher.stop()
+        hps_lite_server.stop()
 
 
 @pytest.fixture(scope="session")

@@ -42,7 +42,11 @@ DOCKER_GATEWAY_IP = get_docker_gateway_ip() if platform.system() == "Linux" else
 
 @pytest.mark.parametrize(
     "instance_system_type",
-    [pytest.param("PIM", marks=pytest.mark.use_pim), pytest.param("HPS", marks=pytest.mark.use_hps)],
+    [
+        pytest.param("PIM", marks=pytest.mark.use_pim),
+        pytest.param("HPS", marks=pytest.mark.use_hps),
+        pytest.param("HPSLite", marks=pytest.mark.use_hps_lite),
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize(

@@ -106,7 +106,7 @@ jobs:
       - ubuntu-latest
     steps:
       - id: verify-tag
-        uses: ansys/saf-devops/verify-tag-and-commit@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/verify-tag-and-commit@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           tag: certified-${{ inputs.library-name }}
 
@@ -273,7 +273,7 @@ jobs:
       - name: Get production dependencies
         if: ${{ contains(env.UV_BASED_PACKAGES, needs.pre-certification.outputs.library-name)
           }}
-        uses: ansys/saf-devops/get-production-dependencies@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/get-production-dependencies@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           poetry-version: ${{ vars.POETRY_VERSION }}
           poetry-parent-directory: packages/${{ needs.pre-certification.outputs.library-name
@@ -284,7 +284,7 @@ jobs:
         if: ${{ contains(env.UV_BASED_PACKAGES, needs.pre-certification.outputs.library-name)
           }}
         id: analyze-dependabot
-        uses: ansys/saf-devops/analyze-dependabot-alerts@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/analyze-dependabot-alerts@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           severity-level: high
           manifest-path: packages/${{ needs.pre-certification.outputs.library-name
@@ -482,7 +482,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check if wheel can be pip installed
-        uses: ansys/saf-devops/pip-install-production-wheel@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/pip-install-production-wheel@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           python-version: ${{ matrix.python-version }}
           wheel-artifact: '${{ needs.pre-certification.outputs.library-name }}-${{
@@ -567,6 +567,6 @@ jobs:
       - ubuntu-latest
     steps:
       - name: tagging commit
-        uses: ansys/saf-devops/apply-tag-on-commit@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/apply-tag-on-commit@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           tag: certified-${{ needs.pre-certification.outputs.library-name }}

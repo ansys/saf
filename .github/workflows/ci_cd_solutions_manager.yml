@@ -333,7 +333,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: tagging commit
-        uses: ansys/saf-devops/apply-tag-on-commit@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/apply-tag-on-commit@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           tag: certified-saf-solutions-manager
 

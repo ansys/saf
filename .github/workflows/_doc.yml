@@ -105,13 +105,13 @@ jobs:
           github.event_name == 'workflow_dispatch' ||
           github.ref == 'refs/heads/main'
         id: info
-        uses: ansys/saf-devops/get-information-from-pyproject@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/get-information-from-pyproject@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           pyproject-path: packages/${{ matrix.package }}/pyproject.toml
 
       - name: Deploy dev doc
         if: ${{ contains(steps.info.outputs.patch-version, 'dev') }}
-        uses: ansys/actions/doc-deploy-dev@06390ed64756cfc992121a6d6626a811e352c0e9 # v11.2.1
+        uses: ansys/actions/doc-deploy-dev@0d6b85c113763118d54066303e7fb187249b582a # v11.2.2
         with:
           cname: ${{ vars.CNAME }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
@@ -124,7 +124,7 @@ jobs:
       - name: Deploy stable doc
         if: ${{ !contains(steps.info.outputs.patch-version, 'dev') && env.MOON_ARGS
           == '' }}
-        uses: ansys/saf-devops/doc-deploy-stable@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/doc-deploy-stable@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           cname: ${{ vars.CNAME }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
@@ -252,12 +252,12 @@ jobs:
     steps:
       - name: Get version
         id: info
-        uses: ansys/saf-devops/get-information-from-pyproject@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/get-information-from-pyproject@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           pyproject-path: packages/saf-sdk/pyproject.toml
 
       - name: Deploy stable doc
-        uses: ansys/saf-devops/doc-deploy-stable@9b5b6480324c65bbda1f2c786d238b9abce185c9 # v1.5.0
+        uses: ansys/saf-devops/doc-deploy-stable@369ca897ddd1140bc6528d22874af48e9fcffa8a # v1.5.1
         with:
           cname: ${{ vars.CNAME }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
